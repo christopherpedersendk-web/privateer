@@ -1,0 +1,50 @@
+// The chart camera uses world coordinates for steering and CSS pixels for gestures.
+const chartBounds={left:369,top:51,width:400,height:430};
+const camera={zoom:1.25,scale:1,x:0,y:0,follow:true,center:null};
+function sizeChart(){
+  const sailing=!s.fight&&!s.harbour&&!s.smuggle;
+  const width=sailing?Math.max(1,Math.round(canvas.clientWidth)):W;
+  const height=sailing?Math.max(1,Math.round(canvas.clientHeight)):H;
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+}
+function applyCamera(){
+  const scale=Math.min(canvas.width/chartBounds.width,canvas.height/chartBounds.height)*camera.zoom;
+  const center=camera.follow?(s.voyage||at(DENMARK.ports[s.p])):camera.center;
+  const bound=(n,visible,total)=>visible>=total?(total-visible)/2:Math.max(0,Math.min(total-visible,n-visible/2));
+  camera.x=chartBounds.left+bound(center.x-chartBounds.left,canvas.width/scale,chartBounds.width);
+  camera.y=chartBounds.top+bound(center.y-chartBounds.top,canvas.height/scale,chartBounds.height);
+  camera.scale=scale;
+  ctx.fillStyle='#315f63';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(scale,0,0,scale,-camera.x*scale,-camera.y*scale);
+  ctx.beginPath();ctx.rect(chartBounds.left,chartBounds.top,chartBounds.width,chartBounds.height);ctx.clip();
+}
+function chartPoint(x,y){return {x:camera.x+x/camera.scale,y:camera.y+y/camera.scale}}
+function chartToolbar(action){
+  if(action==='overview'){camera.zoom=1;camera.follow=false;camera.center={x:chartBounds.left+chartBounds.width/2,y:chartBounds.top+chartBounds.height/2}}
+  if(action==='follow'){camera.zoom=Math.max(camera.zoom,1.25);camera.follow=true}
+  if(action==='zoomIn'||action==='zoomOut')camera.zoom=Math.max(1,Math.min(6,camera.zoom*(action==='zoomIn'?1.4:1/1.4)));
+  frame.docked=false;
+}
+function installCamera(){
+  for(const id of ['overview','follow','zoomIn','zoomOut'])el(id).addEventListener('click',()=>chartToolbar(id));
+  let drag=null;
+  canvas.addEventListener('pointerdown',e=>{
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:camera.x,originY:camera.y,moved:false};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId||s.fight||s.harbour||s.smuggle)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)<6&&!drag.moved)return;
+    drag.moved=true;camera.follow=false;
+    camera.center={x:drag.originX+(canvas.width/2-dx)/camera.scale,y:drag.originY+(canvas.height/2-dy)/camera.scale};frame.docked=false;
+  });
+  canvas.addEventListener('pointercancel',()=>drag=null);
+  canvas.addEventListener('pointerup',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const moved=drag.moved;drag=null;if(moved)return;
+    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
+    steerChart(s.smuggle||s.harbour||s.fight?{x,y}:chartPoint(x,y));
+  });
+  window.addEventListener('resize',()=>frame.docked=false);
+}
