@@ -1,0 +1,293 @@
+const fittings=['Improved rigging','Reinforced hull','Expanded hold'],fitCosts=[95,120,85];
+const abilities=['Gunnery','Sailing','Trading'],titles=['Commissioned privateer','Royal commendation','Order of the Crown','Ennobled captain'];
+function initialiseCampaign(){
+  const defaults={crew:24,grain:18,debt:0,halfRations:false,standing:0,rank:0,skills:[0,0,0],fits:[false,false,false],prizes:[],clock:0,serial:0,speed:1};
+  for(const [key,value] of Object.entries(defaults))s[key]??=value;
+  if(!s.edition){s.edition=3;s.won=false;s.logs=s.logs.filter(x=>!x.includes('1,000'));s.logs.unshift('Royal commission: deliver British prizes to Copenhagen and earn ennoblement.')}
+}
+function capacity(){return s.fits[2]?36:24}
+function maxHull(){return s.fits[1]?135:100}
+function ration(){const base=Math.max(1,Math.ceil(s.crew/10));return s.halfRations?Math.max(1,Math.ceil(base/2)):base}
+function supplyDays(){return Math.floor(s.grain/ration())}
+function campaignPanel(name,away){
+  const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
+  if(name==='Crew'){
+    const neededSacks=Math.max(0,ration()*10-s.grain);
+    const packs=Math.ceil(neededSacks/6);
+    const topUpCost=packs*mod.rationCost;
+    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost)+(packs>0?act('restock','Top up 10d stores · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0])+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
+    if(!away&&portInfo[s.p]?.faction==='Danish'&&s.cash<25&&(s.debt||0)<120){
+      html+=act('advance','Admiralty advance · +40 rdl., +6 sacks (55 rdl. debt)');
+    }
+    if(!away&&portInfo[s.p]?.faction==='Danish'&&(s.debt||0)>0&&s.cash>0){
+      const payAmt=Math.min(s.cash,s.debt);
+      html+=act('payDebt','Repay Admiralty debt · '+payAmt+' rdl.');
+    }
+    return html;
+  }
+  if(name==='Shipyard')return fittings.map((x,i)=>'<h3>'+x+'</h3><p>'+['Faster passage and more responsive harbour steering.','Raises hull capacity from 100 to 135.','Adds 12 crates and twelve crew berths.'][i]+'</p>'+act('fit'+i,s.fits[i]?'Installed':'Fit · '+fitCosts[i]+' rdl.',away||s.fits[i]||s.cash<fitCosts[i])).join('');
+  if(name!=='Crown')return '';
+  return '';
+}
+
+function campaignAction(a){
+  if(a==='harbourBack'&&s.harbour){const h=s.harbour;delete s.harbour;s.voyage.route=[];s.voyage.stopped=true;s.voyage.clearPort=h.port;tip='Outside the harbour. Steer away or re-enter.';return true}
+  if(a==='enterAgain'&&s.voyage&&s.voyage.clearPort!=null&&gap(s.voyage,at(DENMARK.ports[s.voyage.clearPort]))<=15){enterHarbour(s.voyage.clearPort);return true}
+  if(a==='speed'&&s.voyage){s.speed=s.speed===1?.5:1;return true}
+  if(a==='halfRations'){s.halfRations=!s.halfRations;record(s.halfRations?'Half rations ordered: grain lasts longer, speed slightly reduced.':'Full rations restored.');return true}
+  if(a==='free'&&!s.voyage){travel(false);return true}
+  if(a==='smuggle'&&!s.voyage&&!s.fight&&!s.smuggle){startSmuggleRun();return true}
+  if(a==='smuggleAbort'&&s.smuggle){endSmuggleRun('Aborted the night run and slipped back to port.',false);return true}
+  if(a==='brace'&&s.fight){return triggerBrace()}
+  if(a==='parley'&&s.fight){return demandSurrender()}
+  if(a==='board'&&s.fight){board();return true}
+  if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
+  if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
+  if(a.startsWith('contact-')&&s.voyage&&!s.fight){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
+  if(s.voyage||s.fight)return false;
+  if(a==='advance')return takeAdmiraltyAdvance();
+  if(a==='payDebt')return payAdmiraltyDebt();
+  if(a==='repairAll')return fullRefit();
+  if(a==='restock')return restockProvisions();
+  const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
+  let i=+a.slice(-1);
+  if(a==='hire'&&s.cash>=mod.hireCost&&s.crew+4<=crewCapacity()){s.cash-=mod.hireCost;s.crew+=4;GameAudio.play('trade');record('Four sailors signed on.')}
+  else if(a==='ration'&&s.cash>=mod.rationCost){s.cash-=mod.rationCost;s.grain+=6;GameAudio.play('trade');record('Six sacks stowed.')}
+  else if(a==='convert'&&s.cargo[0]){s.cargo[0]--;s.grain+=6;record('One crate transferred to provisions.')}
+  else if(a.startsWith('fit')&&!s.fits[i]&&s.cash>=fitCosts[i]){s.cash-=fitCosts[i];s.fits[i]=true;if(i===1)s.hull+=35;GameAudio.play('trade');record(fittings[i]+' installed.')}
+  else return false;
+  return true;
+}
+function seaDay(){advance(1);if(s.grain<ration()){s.crew=Math.max(6,s.crew-1);record('Short rations. One sailor is unfit for duty.')}s.grain=Math.max(0,s.grain-ration());trackPrizes();render()}
+const classicApproach={gate:450,half:95,berth:450,start:450,wind:7,phase:0,moorings:[[325,440],[548,368],[370,190]]};
+function newApproach(){
+  const between=(a,b)=>a+random()*(b-a);
+  const start=between(310,590),gate=between(330,570),berth=between(290,610);
+  const channelX=y=>y>285?gate+(start-gate)*(y-285)/285:berth+(gate-berth)*(y-110)/175;
+  const moorings=[450,380,190].map((y,i)=>{
+    y+=between(-18,18);
+    const offset=(i%2===0?-1:1)*between(65,112);
+    return [Math.max(155,Math.min(745,channelX(y)+offset)),y];
+  });
+  return {start,gate,berth,half:between(72,105),wind:between(4,13),phase:between(0,6.28),moorings};
+}
+function enterHarbour(port){
+  if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
+  const layout=newApproach();
+  s.harbour={port,layout,x:layout.start,y:570,angle:-Math.PI/2,time:0,passed:false,bumps:0};
+  s.speed=.5;tip='Pass between the breakwaters. Berth at the gold ring under reduced sail.';render();
+}
+function harbourStep(dt){
+  let h=s.harbour,layout=h.layout||classicApproach;if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
+  if(h.target)angleToward(h,bearing(h,h.target),dt*(2+s.skills[1]*.3+(s.fits[0]?.4:0)));
+  const old={x:h.x,y:h.y};move(h,72*s.speed,dt);h.time+=dt;
+  const driftMult=typeof seaWeather==='function'?seaWeather().driftMult:1;
+  h.x+=Math.sin(h.time*1.3+layout.phase)*dt*layout.wind*driftMult/(1+s.skills[1]);
+  if(h.target&&gap(h,h.target)<4)h.target=null;
+  if(h.y<298&&old.y>=298&&Math.abs(h.x-layout.gate)<layout.half-12)h.passed=true;
+  if(h.x<140||h.x>760||h.y<64||h.y>619||(Math.abs(h.y-285)<16&&Math.abs(h.x-layout.gate)>layout.half-12)||layout.moorings.some(p=>gap(h,at(p))<29)){
+    s.hull=Math.max(1,s.hull-4);Object.assign(h,{x:layout.start,y:570,angle:-Math.PI/2,target:null,passed:false,bumps:h.bumps+1});GameAudio.play('hit');notify('Collision. Four hull points lost. Approach again.');render();return}
+  if(h.passed&&gap(h,{x:layout.berth,y:110})<33){if(s.speed<=.5){arrive(h.port);return}notify('Reduce sail to berth.')}
+}
+function harbourDraw(){
+  const h=s.harbour,layout=h.layout||classicApproach;
+  drawHarbourScene(ctx,h.port,W,H,layout);
+  const left=layout.gate-layout.half,right=layout.gate+layout.half;
+  const pulse=Math.sin(h.time*3)*2.5;
+  ctx.save();ctx.strokeStyle='rgba(225,244,240,.35)';ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(0,297+pulse*.4);ctx.lineTo(Math.max(0,left-4),297+pulse*.4);
+  ctx.moveTo(Math.min(W,right+4),297-pulse*.4);ctx.lineTo(W,297-pulse*.4);
+  ctx.stroke();
+  const drift=Math.sin(h.time*1.3+layout.phase)*layout.wind*(typeof seaWeather==='function'?seaWeather().driftMult:1);
+  const ax=layout.gate,ay=322,len=Math.max(10,Math.abs(drift)*3.2)*Math.sign(drift||1);
+  ctx.strokeStyle='#ffe39c';ctx.fillStyle='#ffe39c';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(ax-len*.5,ay);ctx.lineTo(ax+len*.5,ay);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ax+len*.5+Math.sign(len)*6,ay);ctx.lineTo(ax+len*.5-Math.sign(len)*2,ay-4);ctx.lineTo(ax+len*.5-Math.sign(len)*2,ay+4);ctx.closePath();ctx.fill();
+  ctx.restore();
+  for(const p of layout.moorings)ship({...at(p),angle:-1.7},true,1.25,{kind:'Neutral merchant',speed:0});
+  // Bobbing channel buoys at breakwater entrance
+  const bob=Math.sin(h.time*3.2)*2;
+  ctx.fillStyle='#d9534f';ctx.beginPath();ctx.arc(left+10,295+bob,4,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#5cb85c';ctx.beginPath();ctx.arc(right-10,295-bob,4,0,Math.PI*2);ctx.fill();
+  // Animated warm waterfront lanterns
+  const glow=.55+.25*Math.sin(h.time*4.5);
+  for(let lx=80;lx<=820;lx+=148){
+    ctx.fillStyle='rgba(255,214,120,'+glow+')';ctx.beginPath();ctx.arc(lx,54,7,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff4cc';ctx.beginPath();ctx.arc(lx,54,2.5,0,Math.PI*2);ctx.fill();
+  }
+  // Animated harbour seagulls
+  ctx.strokeStyle='rgba(255,250,235,.75)';ctx.lineWidth=1.5;
+  for(let i=0;i<3;i++){
+    const gx=((h.time*(22+i*7)+i*290)%960)-30;
+    const gy=95+i*52+Math.sin(h.time*2.5+i)*12;
+    const flap=Math.sin(h.time*7+i*2)*4;
+    ctx.beginPath();ctx.moveTo(gx-6,gy+flap);ctx.quadraticCurveTo(gx-3,gy-3,gx,gy);ctx.quadraticCurveTo(gx+3,gy-3,gx+6,gy+flap);ctx.stroke();
+  }
+  ctx.strokeStyle='#f1cb72';ctx.lineWidth=3;ctx.beginPath();ctx.arc(layout.berth,110,30,0,Math.PI*2);ctx.stroke();
+  ship(h,false,1.05,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
+}
+const shipNames=['Lark','Freja','Indefatigable','Fortune','Mercury','Union'];
+function makeTraffic(id,from,to,kind){
+  const points=DENMARK.lanes[from][to].map(at);
+  return {id,kind,faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
+}
+function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
+  const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
+function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
+function sailTraffic(dt){let v=s.voyage;populateTraffic();for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
+  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<36&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
+  else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
+  else moveContact(c,dt*(c.kind==='British warship'?8:6));
+}const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115).sort((a,b)=>gap(a,v)-gap(b,v))[0];
+  const report=threat?(gap(threat,v)<36?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
+  if(el('lookout').textContent!==report)el('lookout').textContent=report;
+  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);let box=el('contacts');if(box){let html=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');if(box.innerHTML!==html)box.innerHTML=html}}
+function drawTraffic(v){
+  for(const c of s.traffic||[]){
+    const distance=gap(c,v);
+    if(distance>220)continue;
+    const warship=c.kind==='British warship'&&distance<115;
+    ctx.save();
+    if(warship){
+      ctx.strokeStyle='#f2ad83';ctx.lineWidth=1.5/camera.scale;ctx.setLineDash([4/camera.scale,4/camera.scale]);
+      ctx.beginPath();ctx.arc(c.x,c.y,36,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.translate(c.x,c.y);ctx.scale(1/camera.scale,1/camera.scale);
+    ship({x:0,y:0,angle:c.angle},c.kind!=='Neutral merchant',.6,{kind:c.kind,speed:1});
+    ctx.textAlign='center';ctx.font='bold 14px Georgia';ctx.lineWidth=3;ctx.strokeStyle='#284a49';ctx.fillStyle=warship?'#ffdab3':'#fff1cf';
+    const label=warship?'Warship':distance<65?c.name:'Sail';
+    ctx.strokeText(label,0,-13);ctx.fillText(label,0,-13);ctx.restore();
+  }
+}
+
+
+// === Smuggler's Night Run Mini-Game (v15) ===
+function startSmuggleRun(){
+  if(s.voyage||s.fight||s.smuggle)return;
+  const reefs=[];
+  for(let i=0;i<7;i++){
+    reefs.push({x:150+random()*600,y:170+random()*310,r:20+random()*18});
+  }
+  const crates=[];
+  for(let i=0;i<5;i++){
+    crates.push({x:140+random()*620,y:140+random()*350,taken:false,val:18+Math.floor(random()*16)});
+  }
+  const patrols=[
+    {x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
+    {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32}
+  ];
+  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,reefs,crates,patrols,target:null,cove:{x:450,y:72,r:40}};
+  paused=false;
+  tip='Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
+  record('Launched a Smuggler’s Night Run from '+ports[s.p]+'.');
+  render();
+}
+function endSmuggleRun(msg,success){
+  const sm=s.smuggle;if(!sm)return;
+  delete s.smuggle;
+  advance(1);
+  if(success){
+    const bonus=25+sm.loot;
+    s.cash+=bonus;
+    if(sm.cratesTaken>=3&&hold()<capacity()){s.cargo[3]++;}
+    logTransaction('SmuggleRun',{total:bonus,crates:sm.cratesTaken});
+    GameAudio.play('prize');
+    record(msg+' Earned '+bonus+' rdl.'+(sm.cratesTaken>=3?' and 1 crate of contraband coffee!':''));
+  }else{
+    GameAudio.play('hit');
+    record(msg);
+  }
+  tip=msg;
+  trackPrizes();
+  render();
+}
+function smuggleStep(dt){
+  const sm=s.smuggle;if(!sm)return;
+  sm.time=Math.max(0,sm.time-dt);
+  if(sm.time<=0){endSmuggleRun('Dawn broke before you reached the cove! Run failed.',false);return;}
+  if(keys.has('ArrowLeft'))sm.angle-=2.6*dt;
+  if(keys.has('ArrowRight'))sm.angle+=2.6*dt;
+  if(sm.target){angleToward(sm,bearing(sm,sm.target),3*dt);if(gap(sm,sm.target)<8)sm.target=null;}
+  const spd=95*(s.fits[0]?1.12:1)*skillFactor(1);
+  move(sm,spd,dt);
+  sm.x=Math.max(24,Math.min(W-24,sm.x));
+  sm.y=Math.max(24,Math.min(H-24,sm.y));
+  for(const r of sm.reefs){
+    if(gap(sm,r)<r.r+12){
+      s.hull=Math.max(1,s.hull-4);
+      GameAudio.play('hit');
+      if(typeof triggerShake==='function')triggerShake(.18);
+      endSmuggleRun('Struck a submerged reef in the dark! Lost 4 hull.',false);
+      return;
+    }
+  }
+  for(const c of sm.crates){
+    if(!c.taken&&gap(sm,c)<24){
+      c.taken=true;sm.loot+=c.val;sm.cratesTaken++;
+      GameAudio.play('trade');
+      notify('Hauled contraband crate (+'+c.val+' rdl.)!');
+    }
+  }
+  for(const pt of sm.patrols){
+    pt.angle+=pt.speed*dt;
+    const d=gap(sm,pt);
+    if(d<pt.range&&Math.abs(wrap(bearing(pt,sm)-pt.angle))<pt.arc){
+      sm.caught+=dt;
+      if(sm.caught>.55){
+        GameAudio.play('warning');
+        endSmuggleRun('Spotted by a British patrol lantern! Forced to dump cargo and flee.',false);
+        return;
+      }
+    }
+  }
+  if(gap(sm,sm.cove)<sm.cove.r){
+    endSmuggleRun('Slipped into the hidden cove with '+sm.cratesTaken+' crate(s)!',true);
+  }
+}
+function smuggleDraw(){
+  const sm=s.smuggle;if(!sm)return;
+  // Moonlit night sea gradient
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#0c1c28');g.addColorStop(.5,'#142c3b');g.addColorStop(1,'#0b1922');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // Moonlight shimmer across water
+  ctx.fillStyle='rgba(210,230,255,.07)';
+  for(let i=0;i<18;i++){
+    const sy=40+i*32+Math.sin(wavePhase*2+i)*4;
+    const sw=35+Math.sin(wavePhase*3+i*1.7)*14;
+    ctx.fillRect(450-sw/2,sy,sw,3);
+  }
+  // Hidden cove landing zone
+  ctx.save();
+  ctx.fillStyle='rgba(92,190,145,.18)';ctx.beginPath();ctx.arc(sm.cove.x,sm.cove.y,sm.cove.r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#7ee0b0';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#c8ffe4';ctx.textAlign='center';ctx.font='bold 14px Georgia';ctx.fillText('HIDDEN COVE',sm.cove.x,sm.cove.y+5);
+  ctx.restore();
+  // Rocky reefs
+  for(const r of sm.reefs){
+    ctx.fillStyle='#2a3338';ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(170,210,220,.32)';ctx.lineWidth=2;ctx.stroke();
+  }
+  // Contraband crates
+  for(const c of sm.crates){
+    if(c.taken)continue;
+    const bob=Math.sin(wavePhase*4+c.x)*2;
+    ctx.fillStyle='#d49b4b';ctx.fillRect(c.x-7,c.y-7+bob,14,14);
+    ctx.strokeStyle='#ffe7a8';ctx.lineWidth=1.5;ctx.strokeRect(c.x-7,c.y-7+bob,14,14);
+  }
+  // British patrol boats & sweeping lantern cones
+  for(const pt of sm.patrols){
+    ctx.save();
+    ctx.fillStyle=sm.caught>0?'rgba(255,95,75,.34)':'rgba(255,230,140,.22)';
+    ctx.beginPath();ctx.moveTo(pt.x,pt.y);ctx.arc(pt.x,pt.y,pt.range,pt.angle-pt.arc,pt.angle+pt.arc);ctx.closePath();ctx.fill();
+    ctx.restore();
+    ship({x:pt.x,y:pt.y,angle:pt.angle},true,.9,{kind:'British privateer',speed:.4});
+  }
+  // Player longboat
+  ship(sm,false,.9,{speed:.8,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
+  // HUD timer overlay
+  ctx.fillStyle='rgba(10,24,32,.75)';ctx.fillRect(14,14,220,30);
+  ctx.fillStyle='#ffe8a8';ctx.font='bold 14px monospace';ctx.textAlign='left';
+  ctx.fillText('NIGHT RUN · '+Math.ceil(sm.time)+'s · +'+sm.loot+' rdl.',24,34);
+}

@@ -1,0 +1,37 @@
+✔ T01 wind response and frame-rate independent sailing (61.399852ms)
+✔ T02 all ten actual ports have navigable route legs and randomized recoverable harbour approaches (1123.067851ms)
+✔ T03 atomic trade, dated journal and no local arbitrage at all levels (32.299073ms)
+✔ T04 repair, rigging, damaged guns and recruitment capacity (13.897499ms)
+✔ T05 moving contact classes and persistent dated merchant intelligence (15.08806ms)
+✔ T06 invalid shots preserve inventory; distinct effects; one debit per broadside (16.645326ms)
+✔ T07 sink, retreat, enemy escape and surrender resolve once (15.492553ms)
+✔ T08 capture crew guard, travel, loss, settlement idempotency across reload (25.467006ms)
+✔ T09 Crown meaningful service and duplicate/stale intelligence rejection (16.612229ms)
+✔ T10 total 8–32 guns, crew-limited broadsides and atomic upgrade purchase (13.699676ms)
+✔ T11 all ten skill levels are monotonic and grant spending capped (12.693117ms)
+✔ T12 save scene preservation, legacy migration and corrupted recovery (17.473203ms)
+✔ T14 integrated trade, battle, dispatch, Crown training, ship upgrade, next voyage (16.766364ms)
+✔ T15 fresh game resets progression and save validation bounds invalid values (19.194704ms)
+✔ T13 recorded soundtrack transitions, mute, stale loading and background suspension (29.64683ms)
+Controlled balance benchmark [{"style":"peaceful","cash":380,"net":80,"service":0,"grants":0,"losses":0,"crew":24},{"style":"mixed","cash":1070,"net":770,"service":210,"grants":4,"losses":0,"crew":24},{"style":"aggressive","cash":993,"net":693,"service":210,"grants":4,"losses":0,"crew":24}]
+✔ Economy benchmark compares peaceful, mixed and aggressive commissions (126.095735ms)
+✔ Harbour collision is bounded and resets to safe entrance; closed port rejected (44.666759ms)
+✔ Boarding requires range and speed and can fail before crew is weakened (27.054934ms)
+✔ Every skill/cannon combination preserves bounded prices, crew and salvo size (24.57ms)
+✔ Ports remain usable without money, food or ammunition (17.319901ms)
+✔ Restored combat retains hull ammo enemy state and settlement ledger (18.736615ms)
+✔ Malformed harbour and route saves recover without a crash (16.482067ms)
+✔ Routine merchant prizes and repeated scuttles cannot generate royal grants (15.974548ms)
+✔ Contacts return safely from either route endpoint (15.26228ms)
+✔ Random harbour layouts can be sailed from entrance to berth at all ten ports (387.833285ms)
+✔ Plotted voyage reaches a second port by simulation without position shortcuts (38.244296ms)
+✔ Seeded projectiles travel, hit their intended target and weaken a low-level opponent (17.189693ms)
+✔ Combat applies wind response to both ships (23.995251ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1614.143539
