@@ -12,6 +12,23 @@ const GameSave = (() => {
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
   }
   function point(p) {return p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.angle);}
+  function validCircle(o) {return o && Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.r) && o.r>0;}
+  function hydrateSmuggle(sm) {
+    if(!sm || typeof sm!=='object' || !point(sm) || !validCircle(sm.cove) || !Array.isArray(sm.reefs) || !Array.isArray(sm.crates) || !Array.isArray(sm.patrols))return undefined;
+    if(!sm.reefs.every(validCircle))return undefined;
+    if(!sm.crates.every(c=>c && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.val)))return undefined;
+    if(!sm.patrols.every(p=>p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.angle) && Number.isFinite(p.speed) && Number.isFinite(p.range) && Number.isFinite(p.arc)))return undefined;
+    const target=sm.target && Number.isFinite(sm.target.x) && Number.isFinite(sm.target.y)?{x:sm.target.x,y:sm.target.y}:null;
+    return {
+      x:number(sm.x,450,0,900),y:number(sm.y,580,0,630),angle:sm.angle,
+      time:number(sm.time,32,0,60),caught:number(sm.caught,0,0,5),
+      loot:Math.floor(number(sm.loot,0)),cratesTaken:Math.floor(number(sm.cratesTaken,0,0,sm.crates.length)),
+      reefs:sm.reefs.map(r=>({x:r.x,y:r.y,r:r.r})),
+      crates:sm.crates.map(c=>({x:c.x,y:c.y,taken:!!c.taken,val:Math.floor(number(c.val,0))})),
+      patrols:sm.patrols.map(p=>({x:p.x,y:p.y,angle:p.angle,speed:p.speed,range:p.range,arc:p.arc})),
+      target,cove:{x:sm.cove.x,y:sm.cove.y,r:sm.cove.r}
+    };
+  }
   function hydrate(raw, stock) {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Array.isArray(raw.stock) || !Array.isArray(raw.cargo))throw Error('Invalid campaign structure');
     if(raw.schemaVersion>schemaVersion)throw Error('Save is from a newer game');
@@ -36,6 +53,8 @@ const GameSave = (() => {
     value.voyage=point(raw.voyage)?{...raw.voyage,dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))}:null;
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...raw.fight,h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?raw.harbour:null;
+    const smuggle=!value.voyage&&!value.fight?hydrateSmuggle(raw.smuggle):undefined;
+    if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
     value.schemaVersion=schemaVersion;value.progressionEdition=1;
     return value;

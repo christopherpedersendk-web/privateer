@@ -30,11 +30,6 @@ const server = http.createServer((req, res) => {
 
   fs.readFile(filePath, (err, data) => {
     if (err) {
-      if (err.code === 'ENOENT' && urlPath === '/favicon.ico') {
-        res.writeHead(204);
-        res.end();
-        return;
-      }
       res.writeHead(err.code === 'ENOENT' ? 404 : 500);
       res.end(err.code === 'ENOENT' ? 'Not Found' : 'Server Error');
       return;

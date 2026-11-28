@@ -29,6 +29,15 @@ scenario('Malformed harbour and route saves recover without a crash',`
 travel(false);enterHarbour(1);var raw=JSON.parse(JSON.stringify(s));raw.harbour.layout.moorings='bad';raw.voyage.route='bad';
 var copy=GameSave.hydrate(raw,initial);copy.harbour===null&&copy.voyage.route.length===0;
 `);
+scenario('Smuggler night-run saves validate cleanly and reject malformed or conflicting state',`
+startSmuggleRun();s.smuggle.loot=42;s.smuggle.cratesTaken=2;
+var good=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+var badRaw=JSON.parse(JSON.stringify(s));badRaw.smuggle.reefs='corrupt';
+var bad=GameSave.hydrate(badRaw,initial);
+var conflictRaw=JSON.parse(JSON.stringify(s));conflictRaw.voyage={x:100,y:100,angle:0,dest:1,route:[]};
+var conflict=GameSave.hydrate(conflictRaw,initial);
+good.smuggle&&good.smuggle.loot===42&&good.smuggle.cratesTaken===2&&good.smuggle.reefs.length===7&&bad.smuggle===undefined&&conflict.smuggle===undefined;
+`);
 scenario('Routine merchant prizes and repeated scuttles cannot generate royal grants',`
 travel(false);engage({id:710,name:'Merchant',kind:'British merchant'});s.fight.level=1;surrender();resolvePrize('scuttle');
 engage({id:711,name:'Merchant',kind:'British merchant'});s.fight.level=1;surrender();resolvePrize('take');s.prizes[0].lost=false;s.day=99;arrive(0);

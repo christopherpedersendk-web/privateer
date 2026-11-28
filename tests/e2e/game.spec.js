@@ -16,11 +16,13 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
     await expect(page.locator('#status .gauge')).toHaveCount(10);
     await expect(page.locator('#status .shot')).toHaveCount(4);
 
-    // Verify port SVG loaded properly
+    // Verify port SVG and favicon loaded properly
     const imgLoaded = await page.locator('#portPicture img').evaluate(
       (img) => img.complete && img.naturalWidth > 0,
     );
     expect(imgLoaded).toBe(true);
+    const faviconResp = await page.request.get('/favicon.svg');
+    expect(faviconResp.status()).toBe(200);
 
     // Switch through all ledger tabs
     const tabs = ['Market', 'Crew', 'Armoury', 'Shipyard', 'Crown', 'Journal', 'Logbook', 'Help', 'Credits'];
