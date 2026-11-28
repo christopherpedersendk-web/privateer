@@ -10,6 +10,7 @@ Buildless HTML, Canvas 2D and plain JavaScript. Node 24 is used for the tests. N
 - Outside that environment, serve `dist` through a static HTTP server.
 - Run `node --test tests/acceptance.cjs tests/audio.cjs tests/edge-cases.cjs tests/balance.cjs`.
 - Run `node tests/baseline.cjs` for the original baseline probes against the current source.
+- Or run both suites with `npm test`, and run browser E2E tests with Playwright via `npm ci && npx playwright install chromium && npm run test:e2e`.
 
 The source belongs to Sites project `appgprj_6b05f94a4cb881919ee104408bd63b20`. Preserve `.openai/hosting.json` and this identity.
 
