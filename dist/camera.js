@@ -14,7 +14,7 @@ function applyCamera(){
   camera.x=chartBounds.left+bound(center.x-chartBounds.left,canvas.width/scale,chartBounds.width);
   camera.y=chartBounds.top+bound(center.y-chartBounds.top,canvas.height/scale,chartBounds.height);
   camera.scale=scale;
-  ctx.fillStyle='#315f63';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#2d5c62';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(scale,0,0,scale,-camera.x*scale,-camera.y*scale);
   ctx.beginPath();ctx.rect(chartBounds.left,chartBounds.top,chartBounds.width,chartBounds.height);ctx.clip();
 }
@@ -30,7 +30,7 @@ function installCamera(){
   let drag=null;
   canvas.addEventListener('pointerdown',e=>{
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:camera.x,originY:camera.y,moved:false};
-    canvas.setPointerCapture(e.pointerId);
+    if(canvas.setPointerCapture)canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     if(!drag||drag.id!==e.pointerId||s.fight||s.harbour||s.smuggle)return;
