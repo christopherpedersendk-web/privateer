@@ -13,14 +13,24 @@ function migrateProgression(){
 }
 function captainLevel(id){return 1+((id??0)*7)%10}
 
-function marketAsk(port,i){return Math.max(4,Math.round(base[i]*(1.65-s.stock[port][i]/30)+2*Math.sin(s.day+i)))}
+function marketAsk(port,i){return Math.max(4,Math.round((base[i]*(1.65-s.stock[port][i]/30)+2*Math.sin(s.day+i))*(typeof portPriceMultiplier==='function'?portPriceMultiplier(port,i):1)))}
+function marketTrendBadge(i){
+  const ask=price(i),avg=base[i];
+  const pct=Math.round((ask-avg)/avg*100);
+  const cls=pct<=-10?'price-cheap':pct>=12?'price-high':'price-fair';
+  const tag=pct<=-10?'Cheap':pct>=12?'High':'Fair';
+  const sign=pct>0?'+':'';
+  return ' <span class="pl-badge price-tag '+cls+'" data-pl="'+pct+'" title="Compared to Kattegat average ('+avg+' rdl.)">'+tag+' '+sign+pct+'%</span>';
+}
 function priceComparison(i){
   const last=s.lastPaid?.[i];
   if(!last)return '';
   const margin=bid(i)-last.paid;
   const dailyShare=Math.ceil(ration()*1.5/Math.max(1,hold()));
   const suppliedMargin=margin-dailyShare;
-  return '<small class="basis">Paid '+last.paid+' · sale '+(margin>=0?'+':'')+margin+' after spread · '+(suppliedMargin>=0?'+':'')+suppliedMargin+' after one sea day of shared supplies</small>';
+  const mCls=margin>=0?'basis-pos':'basis-neg';
+  const sCls=suppliedMargin>=0?'basis-pos':'basis-neg';
+  return '<small class="basis">Paid '+last.paid+' · sale <span class="'+mCls+'">'+(margin>=0?'+':'')+margin+'</span> after spread · <span class="'+sCls+'">'+(suppliedMargin>=0?'+':'')+suppliedMargin+'</span> after one sea day of shared supplies</small>';
 }
 
 function canPromote(){

@@ -35,7 +35,7 @@ function campaignAction(a){
   if(a==='enterAgain'&&s.voyage&&s.voyage.clearPort!=null&&gap(s.voyage,at(DENMARK.ports[s.voyage.clearPort]))<=15){enterHarbour(s.voyage.clearPort);return true}
   if(a==='speed'&&s.voyage){s.speed=s.speed===1?.5:1;return true}
   if(a==='halfRations'){s.halfRations=!s.halfRations;record(s.halfRations?'Half rations ordered: grain lasts longer, speed slightly reduced.':'Full rations restored.');return true}
-  if(a==='free'&&!s.voyage){travel(false);return true}
+  if(a==='free'&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){travel(false);return true}
   if(a==='smuggle'&&!s.voyage&&!s.fight&&!s.smuggle){startSmuggleRun();return true}
   if(a==='smuggleAbort'&&s.smuggle){endSmuggleRun('Aborted the night run and slipped back to port.',false);return true}
   if(a==='brace'&&s.fight){return triggerBrace()}
@@ -44,7 +44,7 @@ function campaignAction(a){
   if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
   if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
   if(a.startsWith('contact-')&&s.voyage&&!s.fight){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
-  if(s.voyage||s.fight)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
   if(a==='repairAll')return fullRefit();
@@ -58,7 +58,7 @@ function campaignAction(a){
   else return false;
   return true;
 }
-function seaDay(){advance(1);if(s.grain<ration()){s.crew=Math.max(6,s.crew-1);record('Short rations. One sailor is unfit for duty.')}s.grain=Math.max(0,s.grain-ration());trackPrizes();render()}
+function seaDay(){advance(1);if(s.grain<ration()){s.crew=Math.max(6,s.crew-1);record('Short rations. One sailor is unfit for duty.')}s.grain=Math.max(0,s.grain-ration());if(typeof tickSeaHazards==='function')tickSeaHazards();if(typeof tickSeaSystems==='function')tickSeaSystems();trackPrizes();render()}
 const classicApproach={gate:450,half:95,berth:450,start:450,wind:7,phase:0,moorings:[[325,440],[548,368],[370,190]]};
 function newApproach(){
   const between=(a,b)=>a+random()*(b-a);
@@ -135,28 +135,36 @@ function makeTraffic(id,from,to,kind){
 function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
   const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
-function sailTraffic(dt){let v=s.voyage;populateTraffic();for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
-  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<36&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
+function sailTraffic(dt){let v=s.voyage;populateTraffic();
+  const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
+  const blockadedPts=Object.entries(s.blockades||{}).filter(([,b])=>b&&b.kind==='blockade'&&b.untilDay>=s.day).map(([pid])=>at(DENMARK.ports[Number(pid)]));
+  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
+  const nearBlockade=blockadedPts.some(pt=>gap(c,pt)<75);
+  const chaseR=(nearBlockade?44:36)*vis;
+  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
   else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));
-}const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115).sort((a,b)=>gap(a,v)-gap(b,v))[0];
-  const report=threat?(gap(threat,v)<36?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
+}const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
+  const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
+  const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
   const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);let box=el('contacts');if(box){let html=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');if(box.innerHTML!==html)box.innerHTML=html}}
 function drawTraffic(v){
+  const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
+  const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
   for(const c of s.traffic||[]){
     const distance=gap(c,v);
-    if(distance>220)continue;
-    const warship=c.kind==='British warship'&&distance<115;
+    if(distance>220*lookoutMult)continue;
+    const warship=c.kind==='British warship'&&distance<115*lookoutMult;
     ctx.save();
     if(warship){
       ctx.strokeStyle='#f2ad83';ctx.lineWidth=1.5/camera.scale;ctx.setLineDash([4/camera.scale,4/camera.scale]);
-      ctx.beginPath();ctx.arc(c.x,c.y,36,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(c.x,c.y,36*vis,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
     }
     ctx.translate(c.x,c.y);ctx.scale(1/camera.scale,1/camera.scale);
     ship({x:0,y:0,angle:c.angle},c.kind!=='Neutral merchant',.6,{kind:c.kind,speed:1});
     ctx.textAlign='center';ctx.font='bold 14px Georgia';ctx.lineWidth=3;ctx.strokeStyle='#284a49';ctx.fillStyle=warship?'#ffdab3':'#fff1cf';
-    const label=warship?'Warship':distance<65?c.name:'Sail';
+    const label=warship?'Warship':distance<65*lookoutMult?c.name:'Sail';
     ctx.strokeText(label,0,-13);ctx.fillText(label,0,-13);ctx.restore();
   }
 }
@@ -173,14 +181,16 @@ function startSmuggleRun(){
   for(let i=0;i<5;i++){
     crates.push({x:140+random()*620,y:140+random()*350,taken:false,val:18+Math.floor(random()*16)});
   }
+  const blockaded=!!(s.blockades&&s.blockades[s.p]&&s.blockades[s.p].kind==='blockade'&&s.blockades[s.p].untilDay>=s.day);
   const patrols=[
     {x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
     {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32}
   ];
-  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,reefs,crates,patrols,target:null,cove:{x:450,y:72,r:40}};
+  if(blockaded)patrols.push({x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.30});
+  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,blockaded,reefs,crates,patrols,target:null,cove:{x:450,y:72,r:40}};
   paused=false;
   tip='Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
-  record('Launched a Smuggler’s Night Run from '+ports[s.p]+'.');
+  record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();
 }
 function endSmuggleRun(msg,success){
@@ -188,12 +198,13 @@ function endSmuggleRun(msg,success){
   delete s.smuggle;
   advance(1);
   if(success){
-    const bonus=25+sm.loot;
+    const baseBonus=25+sm.loot;
+    const bonus=sm.blockaded?Math.round(baseBonus*1.5):baseBonus;
     s.cash+=bonus;
     if(sm.cratesTaken>=3&&hold()<capacity()){s.cargo[3]++;}
     logTransaction('SmuggleRun',{total:bonus,crates:sm.cratesTaken});
     GameAudio.play('prize');
-    record(msg+' Earned '+bonus+' rdl.'+(sm.cratesTaken>=3?' and 1 crate of contraband coffee!':''));
+    record(msg+' Earned '+bonus+' rdl.'+(sm.blockaded?' (Blockade-runner bonus!)':'')+(sm.cratesTaken>=3?' and 1 crate of contraband coffee!':''));
   }else{
     GameAudio.play('hit');
     record(msg);

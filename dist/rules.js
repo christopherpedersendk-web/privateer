@@ -1,6 +1,7 @@
 // Shared simulation rules used by port UI, sailing, combat and deterministic tests.
 const BALANCE = Object.freeze({servicePerGrant:50,minCrew:6,crewCap:60,ammoCap:800,dayDistance:85,
-  gunTiers:[8,12,16,20,24,28,32],shotRange:[410,360,165,900],rakingBonus:1.35,weatherGageBonus:1.1,braceDuration:2.5,braceCooldown:7});
+  gunTiers:[8,12,16,20,24,28,32],shotRange:[410,360,165,900],ballSpeed:168,telegraphDuration:.55,
+  rakingBonus:1.35,weatherGageBonus:1.1,braceDuration:2.5,braceCooldown:7});
 const PORT_MODIFIERS = Object.freeze({
   Danish:{repairRate:.6,hireCost:16,rationCost:9},
   Swedish:{repairRate:.78,hireCost:20,rationCost:11}
@@ -16,7 +17,7 @@ function random() {
   s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0;
   return s.rng/4294967296;
 }
-function skillFactor(i,level=s.skills[i]) {return SKILL_CURVES[['gunnery','sailing','trading'][i]][level-1];}
+function skillFactor(i,level=s.skills[i]) {const curve=SKILL_CURVES[['gunnery','sailing','trading'][i]]||SKILL_CURVES.sailing;return curve[Math.max(1,Math.min(10,Math.round(Number(level)||1)))-1];}
 function crewCapacity() {return BALANCE.crewCap+(s.fits[2]?12:0);}
 function windDirection() {return -.6+.55*Math.sin(s.day*.8);}
 function seaWeather() {
@@ -29,11 +30,11 @@ function hasWeatherGage(a,b) {
   const wd=windDirection();
   return ((b.x-a.x)*Math.cos(wd)+(b.y-a.y)*Math.sin(wd))>12;
 }
-function windFactor(angle) {return .48+.52*(1-Math.cos(angle-windDirection()))/2;}
+function windFactor(angle,pos) {const wd=pos&&typeof localWindDirection==='function'?localWindDirection(pos):windDirection();return .48+.52*(1-Math.cos(angle-wd))/2;}
 function effectiveGuns() {return Math.min(Math.floor((s.cannons-s.damagedGuns)/2),Math.floor(s.crew/3));}
 function volleySize(i) {return i===3?Math.min(s.ammo[i],1):Math.min(s.ammo[i],effectiveGuns());}
 function shotDamage(i) {return Math.max(1,Math.round([6,10,12][i]*skillFactor(0)));}
-function saleRate() {return .78+skillFactor(2);}
+function saleRate() {return Math.min(.94,.78+skillFactor(2)+(typeof instrumentBonus==='function'?instrumentBonus('trade'):0)+(typeof officerBonus==='function'?officerBonus('quartermaster'):0));}
 function gunCost() {return 100+(s.cannons-8)*12;}
 function nextGunTier() {return BALANCE.gunTiers.find(n=>n>s.cannons);}
 function eventOnce(id,type,value) {
@@ -52,7 +53,7 @@ function logTransaction(type,values) {
   s.transactions.push({id:'transaction-'+s.serial++,type,day:s.day,...values});
 }
 function observeMarket() {
-  if(s.voyage||s.fight)return;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return;
   for(let i=0;i<goods.length;i++)s.observations[s.p+'/'+i]={port:s.p,good:i,ask:price(i),stock:s.stock[s.p][i],day:s.day,source:'Dockside exchange',confidence:'Observed'};
 }
 function portRumour() {
@@ -115,7 +116,7 @@ function fullRefitCost() {
   return hullFee+rigFee+gunFee;
 }
 function fullRefit() {
-  if(s.voyage||s.fight)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   const total=fullRefitCost();
   if(total<=0||s.cash<total)return true;
   s.cash-=total;s.hull=maxHull();s.rigging=100;s.damagedGuns=0;
@@ -124,7 +125,7 @@ function fullRefit() {
   return true;
 }
 function restockProvisions() {
-  if(s.voyage||s.fight)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   const mod=portMod();
   const needed=Math.max(0,ration()*10-s.grain);
   const packs=Math.ceil(needed/6);
@@ -136,7 +137,7 @@ function restockProvisions() {
   return true;
 }
 function takeAdmiraltyAdvance() {
-  if(s.voyage||s.fight||portInfo[s.p]?.faction!=='Danish')return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||portInfo[s.p]?.faction!=='Danish')return false;
   if(s.cash>=25||(s.debt||0)>=120){notify('Admiralty credit is only granted to distressed captains under 120 rdl. debt.');return true;}
   s.cash+=40;s.grain+=6;s.debt=(s.debt||0)+55;
   logTransaction('Advance',{total:40,debtAdded:55});
@@ -145,7 +146,7 @@ function takeAdmiraltyAdvance() {
   return true;
 }
 function payAdmiraltyDebt() {
-  if(s.voyage||s.fight||portInfo[s.p]?.faction!=='Danish'||!(s.debt>0)||s.cash<=0)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||portInfo[s.p]?.faction!=='Danish'||!(s.debt>0)||s.cash<=0)return false;
   const amount=Math.min(s.cash,s.debt);
   s.cash-=amount;s.debt-=amount;
   logTransaction('DebtRepayment',{total:amount});
@@ -156,7 +157,7 @@ function payAdmiraltyDebt() {
 function handlePortTransaction(action) {
   const match=/^(buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
   if(!match&&!['repair','repairRig','repairGuns'].includes(action))return false;
-  if(s.voyage||s.fight)return true;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
   if(action==='repair'||action==='repairRig'||action==='repairGuns') {
     const key={repair:'hull',repairRig:'rigging',repairGuns:'damagedGuns'}[action];
     const limit=key==='hull'?maxHull():100;
@@ -246,19 +247,23 @@ function board() {
   GameAudio.play('board');
   const loss=Math.min(s.crew-BALANCE.minCrew,Math.max(1,Math.ceil(f.c/35)));
   s.crew-=loss;
-  const power=Math.max(5,s.crew*skillFactor(0)*(.7+random()*.6)/(1+.11*f.level));
+  const mMult=typeof moraleFactor==='function'?moraleFactor():1;
+  const power=Math.max(5,s.crew*skillFactor(0)*mMult*(.7+random()*.6)/(1+.11*f.level));
   f.c=Math.max(0,f.c-power);f.morale=Math.max(0,(f.morale??100)-power*.7);
   record('Boarding action · '+loss+' sailors lost · enemy crew '+Math.ceil(f.c)+'%.');
-  if(f.c<=18||f.morale<12)surrender();else render();
+  if(f.c<=18||f.morale<12){f.boarded=true;surrender();}else render();
 }
 function surrender() {
   const f=s.fight;if(!f||f.surrender)return;
   f.surrender=true;f.balls=[];
+  clearEnemyTelegraph(f);
   GameAudio.play('surrender');
   if((f.kind==='British warship'||f.level>=7)&&!s.dispatches.some(d=>d.id==='intel-'+f.id)) {
     s.dispatches.push({id:'intel-'+f.id,name:f.name,filed:false,day:s.day,expires:s.day+12,verified:true});
     record('English naval intelligence recovered from '+f.name+'. File within twelve days.');
   }
+  if(typeof onEnemySurrender==='function')onEnemySurrender(f);
+  if(typeof onSystemsVictory==='function')onSystemsVictory(f);
   tip='The enemy has struck its colours.';render();
 }
 function resolvePrize(action) {
@@ -273,7 +278,7 @@ function resolvePrize(action) {
     const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
     s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
     finish(f.name+' dispatched to Copenhagen · '+days+' day(s) · '+Math.round(risk*100)+'% loss risk.');
-  } else if(action==='scuttle')finish(f.name+' scuttled. No captured-vessel settlement.');
+  } else if(action==='scuttle'){if(typeof scuttleSalvage==='function')scuttleSalvage(f);else finish(f.name+' scuttled. No captured-vessel settlement.');}
   else if(action==='release')finish(f.name+' released.');
 }
 function crownEvidence() {
@@ -310,7 +315,7 @@ function progressionPanel(tab,away) {
   return html;
 }
 function progressionAction(action) {
-  if(s.voyage||s.fight)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}
   if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
   if(action==='guns') {
@@ -321,7 +326,96 @@ function progressionAction(action) {
   }
   return false;
 }
-function playerBattleSpeed() {return 36*s.speed*(s.halfRations?.9:1)*(s.rigging/100)*skillFactor(1)*(s.fits[0]?1.15:1)*windFactor(s.fight?.player.angle||0);}
+function shipHullDimensions(kind) {
+  const k=String(kind||'').toLowerCase();
+  if(k.includes('warship'))return {halfLen:31.5,halfBeam:14.2,radius:14.2,segHalf:17.3};
+  if(k.includes('merchant'))return {halfLen:24.3,halfBeam:14.2,radius:14.2,segHalf:10.1};
+  return {halfLen:27.0,halfBeam:11.5,radius:11.5,segHalf:15.5};
+}
+function closestPointsOnSegments(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y) {
+  const d1x=q1x-p1x,d1y=q1y-p1y,d2x=q2x-p2x,d2y=q2y-p2y,rx=p1x-p2x,ry=p1y-p2y;
+  const a=d1x*d1x+d1y*d1y,e=d2x*d2x+d2y*d2y,f=d2x*rx+d2y*ry,EPS=1e-9;
+  const clamp01=v=>v<0?0:v>1?1:v;
+  let u=0,t=0;
+  if(a<=EPS&&e<=EPS){u=0;t=0;}
+  else if(a<=EPS){u=0;t=clamp01(f/e);}
+  else {
+    const c=d1x*rx+d1y*ry;
+    if(e<=EPS){t=0;u=clamp01(-c/a);}
+    else {
+      const b=d1x*d2x+d1y*d2y,denom=a*e-b*b;
+      u=denom>EPS?clamp01((b*f-c*e)/denom):.5;
+      t=(b*u+f)/e;
+      if(t<0){t=0;u=clamp01(-c/a);}
+      else if(t>1){t=1;u=clamp01((b-c)/a);}
+    }
+  }
+  const c1x=p1x+d1x*u,c1y=p1y+d1y*u,c2x=p2x+d2x*t,c2y=p2y+d2y*t;
+  return {c1x,c1y,c2x,c2y,dx:c2x-c1x,dy:c2y-c1y};
+}
+function resolveShipCollision(f,dt) {
+  const p=f.player,e=f.enemy;
+  const dP=shipHullDimensions('Danish brig'),dE=shipHullDimensions(f.kind);
+  const pc=Math.cos(p.angle),ps=Math.sin(p.angle),ec=Math.cos(e.angle),es=Math.sin(e.angle);
+  const cp=closestPointsOnSegments(
+    p.x-pc*dP.segHalf,p.y-ps*dP.segHalf,p.x+pc*dP.segHalf,p.y+ps*dP.segHalf,
+    e.x-ec*dE.segHalf,e.y-es*dE.segHalf,e.x+ec*dE.segHalf,e.y+es*dE.segHalf
+  );
+  const dist=Math.hypot(cp.dx,cp.dy),minDist=dP.radius+dE.radius+3;
+  if(dist>=minDist)return false;
+  let nx,ny,pen;
+  if(dist>1e-6){nx=cp.dx/dist;ny=cp.dy/dist;pen=minDist-dist;}
+  else {
+    const cdx=e.x-p.x,cdy=e.y-p.y,cd=Math.hypot(cdx,cdy);
+    if(cd>1e-6){nx=cdx/cd;ny=cdy/cd;}
+    else {nx=-Math.sin(p.angle);ny=Math.cos(p.angle);}
+    const cProj=(e.x-p.x)*nx+(e.y-p.y)*ny;
+    const extent=dP.segHalf*Math.abs(pc*nx+ps*ny)+dE.segHalf*Math.abs(ec*nx+es*ny)+minDist;
+    pen=Math.max(minDist,extent-cProj);
+  }
+  p.x-=nx*pen*.5;p.y-=ny*pen*.5;
+  e.x+=nx*pen*.5;e.y+=ny*pen*.5;
+  const ecx=Math.max(5,Math.min(W-5,e.x)),ecy=Math.max(5,Math.min(H-5,e.y));
+  const rx=ecx-e.x,ry=ecy-e.y;
+  e.x=ecx;e.y=ecy;
+  if(rx!==0||ry!==0){p.x+=rx;p.y+=ry;}
+  if(dt>0) {
+    const vp=playerBattleSpeed(),ve=enemyBattleSpeed(f);
+    const rvx=Math.cos(p.angle)*vp-Math.cos(e.angle)*ve;
+    const rvy=Math.sin(p.angle)*vp-Math.sin(e.angle)*ve;
+    const relNormal=rvx*nx+rvy*ny,relSpeed=Math.hypot(rvx,rvy);
+    if((f.scrapeCooldown||0)<=0&&(relNormal>8||relSpeed>18)) {
+      f.scrapeCooldown=.65;
+      const cx=(cp.c1x+cp.c2x)*.5,cy=(cp.c1y+cp.c2y)*.5;
+      GameAudio.play('scrape');
+      if(typeof spawnSplinters==='function')spawnSplinters(cx,cy,relNormal>22?8:5);
+      if(relNormal>22&&typeof triggerShake==='function')triggerShake(.12);
+      if(relNormal>18)f.scrapeSlow=.6;
+    }
+  }
+  return true;
+}
+function clearEnemyTelegraph(f) {
+  if(!f)return;
+  f.enemyTelegraph=0;f.enemyTelegraphMax=0;f.enemyTelegraphSide=0;f.enemyTelegraphShot=0;f.enemyTelegraphAngle=0;
+}
+function segmentHitsShipHull(x0,y0,x1,y1,ship,kind) {
+  const d=shipHullDimensions(kind);
+  const rx=d.halfLen*.92,ry=d.halfBeam*.88;
+  const cos=Math.cos(ship.angle),sin=Math.sin(ship.angle);
+  const dx0=x0-ship.x,dy0=y0-ship.y,dx1=x1-ship.x,dy1=y1-ship.y;
+  const u0=(dx0*cos+dy0*sin)/rx,v0=(-dx0*sin+dy0*cos)/ry;
+  const u1=(dx1*cos+dy1*sin)/rx,v1=(-dx1*sin+dy1*cos)/ry;
+  const du=u1-u0,dv=v1-v0,lenSq=du*du+dv*dv;
+  const t=lenSq>1e-9?Math.max(0,Math.min(1,-(u0*du+v0*dv)/lenSq)):0;
+  const cu=u0+t*du,cv=v0+t*dv;
+  return (cu*cu+cv*cv)<=1;
+}
+function playerBattleSpeed() {
+  const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
+  const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
+  return 36*s.speed*(s.halfRations?.9:1)*(s.rigging/100)*skillFactor(1)*(s.fits[0]?1.15:1)*windFactor(s.fight?.player.angle||0)*sailMult*disMult;
+}
 function enemyBattleSpeed(f) {return (12+f.s*.13)*(f.retreating?1.35:1)*windFactor(f.enemy.angle);}
 function isRakingAngle(shooter,target) {
   const approach=Math.abs(wrap(bearing(target,shooter)-target.angle));
@@ -344,14 +438,32 @@ function firingSolution(own=true) {
   if(!count)return {valid:false,reason:'No ammunition or available gun crew',range};
   if(i!==3&&(range>BALANCE.shotRange[i]||arc>.34))return {valid:false,reason:range>BALANCE.shotRange[i]?'Out of range':'Turn broadside to target',range};
   const gageBonus=own&&hasWeatherGage(p,target)?.08:0;
-  return {valid:true,range,count,accuracy:Math.round(100*Math.max(.12,Math.min(.95,.45+gageBonus+skillFactor(0)*.28-range/1600)))};
+  const gunInst=own&&typeof instrumentBonus==='function'?instrumentBonus('gunnery')*.5:0;
+  const gunOff=own&&typeof officerBonus==='function'?officerBonus('gunner')*.5:0;
+  return {valid:true,range,count,accuracy:Math.round(100*Math.max(.12,Math.min(.95,.45+gageBonus+gunInst+gunOff+skillFactor(0)*.28-range/1600)))};
 }
-function fire(own) {
+function fire(own,lockedOpts) {
   const f=s.fight;if(!f||f.surrender||paused)return;
-  const solution=firingSolution(own);
-  if(!solution.valid){if(own)notify(solution.reason);return;}
-  const p=own?f.player:f.enemy,target=own?f.enemy:f.player,i=own?selected:(f.enemyShot||0),count=solution.count;
-  if(own){s.ammo[i]-=count;f.reload=4.5/skillFactor(0)*(1+Math.max(0,s.cannons/2-s.crew/3)*.08);f.maxReload=f.reload;}
+  const p=own?f.player:f.enemy,target=own?f.enemy:f.player;
+  const locked=!own&&lockedOpts&&Number.isFinite(lockedOpts.angle);
+  const i=own?selected:(locked?(lockedOpts.shot??f.enemyShot??0):(f.enemyShot||0));
+  let count=0;
+  if(locked) {
+    f.enemyAmmo??=[60,30,30];
+    count=Math.min(f.enemyAmmo[i]??30,Math.max(1,Math.floor((f.guns||12)/2*f.c/100)));
+    if(!count)return;
+  } else {
+    const solution=firingSolution(own);
+    if(!solution.valid){if(own)notify(solution.reason);return;}
+    count=solution.count;
+  }
+  if(own){
+    const gunInst=typeof instrumentBonus==='function'?instrumentBonus('gunnery'):0;
+    const gunOff=typeof officerBonus==='function'?officerBonus('gunner'):0;
+    const mMult=typeof moraleFactor==='function'?moraleFactor():1;
+    const disReload=typeof diseasePenalty==='function'?diseasePenalty().reloadMult:1;
+    s.ammo[i]-=count;f.reload=4.5/skillFactor(0)*(1+Math.max(0,s.cannons/2-s.crew/3)*.08)*disReload/((1+gunInst+gunOff)*mMult);f.maxReload=f.reload;
+  }
   else {f.enemyAmmo??=[60,30,30];f.enemyAmmo[i]-=count;f.enemyReload=4.8/(.8+f.level*.055);}
   const raking=own&&isRakingAngle(p,target);
   const gage=own&&hasWeatherGage(p,target);
@@ -359,14 +471,16 @@ function fire(own) {
   else if(i===2)GameAudio.play('grape');
   else GameAudio.play(raking?'raking':'fire');
   if(i===3){if(random()<.45){finish('A patrol answers. The enemy disengages.');return;}notify('Signal fired. No patrol in sight.');render();return;}
-  const side=wrap(bearing(p,target)-p.angle)>=0?1:-1,angle=p.angle+side*Math.PI/2;
+  const side=wrap(bearing(p,target)-p.angle)>=0?1:-1;
+  const angle=locked?lockedOpts.angle:(p.angle+side*Math.PI/2);
   if(typeof spawnSmoke==='function')spawnSmoke(p.x+Math.cos(angle)*14,p.y+Math.sin(angle)*14,angle,count);
   if(typeof spawnMuzzle==='function')spawnMuzzle(p.x+Math.cos(angle)*12,p.y+Math.sin(angle)*12,angle,raking);
   p.recoilX=-Math.cos(angle)*4;p.recoilY=-Math.sin(angle)*4;
+  const speed=BALANCE.ballSpeed,maxLife=BALANCE.shotRange[i]/speed;
   for(let n=0;n<count;n++) {
     const spread=(i===2?.24:.2)/(own?skillFactor(0):(.7+f.level*.05));
     const aim=angle+(random()-.5)*spread;
-    f.balls.push({x:p.x,y:p.y,px:p.x,py:p.y,a:aim,life:BALANCE.shotRange[i]/235,i,own,raking,gage});
+    f.balls.push({x:p.x,y:p.y,px:p.x,py:p.y,a:aim,life:maxLife,maxLife,speed,i,own,raking,gage});
   }
   if(own){notify((raking?'Raking broadside fired · ':'Broadside fired · ')+count+' '+shots[i]+'.');render();}
 }
@@ -398,27 +512,55 @@ function battleStep(dt) {
   f.boardTimer=Math.max(0,(f.boardTimer||0)-dt);f.elapsed+=dt;
   f.parleyCooldown=Math.max(0,(f.parleyCooldown||0)-dt);
   f.braceTimer=Math.max(0,(f.braceTimer||0)-dt);f.braceCooldown=Math.max(0,(f.braceCooldown||0)-dt);
+  f.scrapeCooldown=Math.max(0,(f.scrapeCooldown||0)-dt);
+  f.scrapeSlow=Math.max(0,(f.scrapeSlow||0)-dt);
   if(f.braceTimer<=0)f.reload=Math.max(0,f.reload-dt);
-  f.enemyReload=Math.max(0,f.enemyReload-dt);
-  if(keys.has('ArrowLeft'))turn(-2.4*dt);if(keys.has('ArrowRight'))turn(2.4*dt);
-  if(f.closing)p.target={x:e.x,y:e.y};
-  if(p.target){angleToward(p,bearing(p,p.target),2.4*dt*skillFactor(1));if(gap(p,p.target)<10)p.target=null;}
-  move(p,playerBattleSpeed(),dt);
+  if(dt>0) {
+    if(keys.has('ArrowLeft'))turn(-2.4*dt);if(keys.has('ArrowRight'))turn(2.4*dt);
+    if(f.closing)p.target={x:e.x,y:e.y};
+    if(p.target){angleToward(p,bearing(p,p.target),2.4*dt*skillFactor(1));if(gap(p,p.target)<10)p.target=null;}
+    const pSlow=(f.scrapeSlow||0)>0?.78:1;
+    move(p,playerBattleSpeed()*pSlow,dt);
+  }
   if(p.x<0||p.y<0||p.x>W||p.y>H){finish('You escaped and resumed your voyage.');return;}
   const toward=bearing(e,p),distance=gap(e,p),side=wrap(toward-e.angle)>=0?1:-1;
   f.retreating=f.h<24&&f.s>25;
-  angleToward(e,f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2,1.3*dt);
-  move(e,enemyBattleSpeed(f),dt);
+  if(dt>0) {
+    angleToward(e,f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2,1.3*dt);
+    const eSlow=(f.scrapeSlow||0)>0?.85:1;
+    move(e,enemyBattleSpeed(f)*eSlow,dt);
+  }
   if(f.retreating&&(e.x<0||e.y<0||e.x>W||e.y>H)){finish(f.name+' escaped.');return;}
-  e.x=Math.max(5,Math.min(W-5,e.x));e.y=Math.max(5,Math.min(H-5,e.y));
-  f.enemyShot=distance<150?2:s.speed>.5&&s.rigging>40?1:0;
-  if(f.enemyReload<=0)fire(false);
+  if(dt>0) {
+    e.x=Math.max(5,Math.min(W-5,e.x));e.y=Math.max(5,Math.min(H-5,e.y));
+    resolveShipCollision(f,dt);
+    if((f.enemyTelegraph||0)>0) {
+      f.enemyTelegraph=Math.max(0,f.enemyTelegraph-dt);
+      if(f.enemyTelegraph<=1e-6) {
+        const locked={angle:f.enemyTelegraphAngle,shot:f.enemyTelegraphShot};
+        clearEnemyTelegraph(f);
+        fire(false,locked);
+      }
+    } else {
+      f.enemyReload=Math.max(0,f.enemyReload-dt);
+      f.enemyShot=distance<150?2:s.speed>.5&&s.rigging>40?1:0;
+      if(f.enemyReload<=0&&firingSolution(false).valid) {
+        const lockSide=wrap(bearing(e,p)-e.angle)>=0?1:-1;
+        f.enemyTelegraphMax=BALANCE.telegraphDuration;
+        f.enemyTelegraph=f.enemyTelegraphMax;
+        f.enemyTelegraphSide=lockSide;
+        f.enemyTelegraphShot=f.enemyShot||0;
+        f.enemyTelegraphAngle=e.angle+lockSide*Math.PI/2;
+        GameAudio.play('telegraph');
+      }
+    }
+  }
   for(const shot of f.balls) {
     shot.px=shot.x;shot.py=shot.y;
     moveBall(shot,dt);
     if(shot.life<=0){GameAudio.play('splash');if(typeof spawnRing==='function')spawnRing(shot.x,shot.y);}
     const target=shot.own?e:p;
-    if(shot.life>0&&gap(shot,target)<19){
+    if(shot.life>0&&segmentHitsShipHull(shot.px,shot.py,shot.x,shot.y,target,shot.own?f.kind:'Danish brig')){
       shot.life=0;GameAudio.play('hit');
       flashes.push({x:target.x,y:target.y,t:.4,raking:!!shot.raking});
       if(typeof spawnSplinters==='function')spawnSplinters(target.x,target.y,shot.raking?9:5);
@@ -453,20 +595,22 @@ function updateStats() {
     parleyBtn.disabled=!canParley;
     parleyBtn.textContent=(f.parleyCooldown||0)>0?'Parley ('+Math.ceil(f.parleyCooldown)+'s)':'Parley';
   }
-  const enemyShotName=['Round','Chain','Grape'][f.enemyShot||0];
-  const enemyIntent=f.retreating?'Enemy retreating':'Enemy loading '+enemyShotName+' ('+Math.ceil(f.enemyReload)+'s)';
+  const enemyShotName=['Round','Chain','Grape'][(f.enemyTelegraph||0)>0?(f.enemyTelegraphShot||0):(f.enemyShot||0)];
+  const enemyIntent=f.retreating?'Enemy retreating':(f.enemyTelegraph||0)>0?'Enemy aiming '+enemyShotName+'!':'Enemy loading '+enemyShotName+' ('+Math.ceil(f.enemyReload)+'s)';
   const gageHint=hasWeatherGage(f.player,f.enemy)?' · Weather gage (+10%)':'';
   const rakeHint=isRakingAngle(f.player,f.enemy)?' · Raking arc!':'';
   el('battleStats').textContent='Enemy hull '+Math.ceil(f.h)+'%, sails '+Math.ceil(f.s)+'%, crew '+Math.ceil(f.c)+'% · range '+Math.round(dist)+' · '+(solution.valid?'Aim '+solution.accuracy+'% · '+solution.count+' guns ready'+gageHint+rakeHint:solution.reason)+(f.reload>0?' '+Math.ceil(f.reload)+'s':'')+' · '+enemyIntent;
 }
 function voyageStep(dt) {
-  const v=s.voyage;sailTraffic(dt);if(s.fight)return;
+  const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
   updateDockPrompt(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
   const next=v.route[0];if(next)v.angle=bearing(v,next);
   if(v.stopped&&!next&&!keys.size)return;
-  const wx=seaWeather();
-  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle)*s.speed*(s.rigging/100)*(s.fits[0]?1.15:1)*(1-(s.cannons-8)*.003);
+  const wx=typeof localWeather==='function'?localWeather(v):seaWeather();
+  const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
+  const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
+  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*(s.fits[0]?1.15:1)*(1-(s.cannons-8)*.003)*sailMult*disMult;
   if(next)distance=Math.min(distance,gap(v,next));
   const p={x:v.x+Math.cos(v.angle)*distance,y:v.y+Math.sin(v.angle)*distance};
   if(!water(p.x,p.y)) {
@@ -475,13 +619,15 @@ function voyageStep(dt) {
     notify('Grounded · 3 hull damage. Turn toward open water and raise sail.');return;
   }
   Object.assign(v,p);v.stopped=false;v.sailed+=distance;s.clock+=distance;
+  if(typeof checkChartCaches==='function')checkChartCaches(v);
   if(s.clock>=85){s.clock-=85;seaDay();}
   if(v.clearPort!=null&&gap(v,at(DENMARK.ports[v.clearPort]))>15)delete v.clearPort;
   if(next&&gap(v,next)<1){v.route.shift();if(!v.route.length)v.stopped=true;}
 }
 function turn(delta) {
   const ship=s.harbour||s.fight?.player||s.voyage;if(!ship)return;
-  ship.angle+=delta*skillFactor(1)*(s.fits[0]?1.12:1);ship.target=null;
+  const navTurn=1+(typeof officerBonus==='function'?officerBonus('navigator')*.5:0);
+  ship.angle+=delta*skillFactor(1)*(s.fits[0]?1.12:1)*navTurn;ship.target=null;
   if(s.fight)s.fight.closing=false;
   if(!s.fight&&!s.harbour){ship.route=[];ship.auto=false;ship.stopped=false;}
 }

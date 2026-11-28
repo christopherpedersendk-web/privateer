@@ -1,13 +1,22 @@
 // Versioned local saves. Invalid data is retained for recovery before a fresh start.
 const GameSave = (() => {
-  const schemaVersion = 4;
+  const schemaVersion = 5;
   const number = (v, fallback, min=0, max=1000000) => Number.isFinite(v) ? Math.max(min,Math.min(max,v)) : fallback;
   const list = (v, defaults, max=100000) => defaults.map((d,i)=>Math.floor(number(v?.[i],d,0,max)));
+  const FORBIDDEN_KEYS = new Set(['__proto__','constructor','prototype','toString','toLocaleString','valueOf','hasOwnProperty','isPrototypeOf','propertyIsEnumerable']);
+  function cleanObj(src) {
+    const out = {};
+    if(!src || typeof src!=='object' || Array.isArray(src))return out;
+    for(const [k,v] of Object.entries(src))if(!FORBIDDEN_KEYS.has(k))out[k]=v;
+    return out;
+  }
   function fresh(stock) {
     return {schemaVersion,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
+      halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
+      rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
   }
@@ -32,7 +41,17 @@ const GameSave = (() => {
   function hydrate(raw, stock) {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Array.isArray(raw.stock) || !Array.isArray(raw.cargo))throw Error('Invalid campaign structure');
     if(raw.schemaVersion>schemaVersion)throw Error('Save is from a newer game');
-    const value={...fresh(stock),...raw};
+    const value={...fresh(stock),...cleanObj(raw)};
+    value.edition=raw.edition===0?0:3;value.won=!!raw.won;
+    if(raw.lastPaid&&typeof raw.lastPaid==='object'&&!Array.isArray(raw.lastPaid)){
+      const lp={};
+      for(const [k,v] of Object.entries(raw.lastPaid)){
+        if(!FORBIDDEN_KEYS.has(k)&&v&&typeof v==='object'&&!Array.isArray(v)&&Number.isFinite(v.paid)){
+          lp[k]={paid:Math.floor(number(v.paid,0)),port:Math.floor(number(v.port,0,0,stock.length-1)),day:Math.floor(number(v.day,1,1,100000))};
+        }
+      }
+      value.lastPaid=lp;
+    }else delete value.lastPaid;
     value.p=Math.floor(number(raw.p,0,0,stock.length-1));
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
@@ -45,14 +64,89 @@ const GameSave = (() => {
     value.stock=stock.map((r,p)=>list(raw.stock?.[p],r));value.practice=list(raw.practice,[0,0,0]);
     for(const key of ['prizes','dispatches','events','transactions','logs'])value[key]=Array.isArray(raw[key])?raw[key]:value[key];
     value.logs=value.logs.filter(x=>typeof x==='string').slice(0,40);
-    for(const key of ['marketBook','reports','observations'])value[key]=raw[key] && typeof raw[key]==='object' && !Array.isArray(raw[key])?raw[key]:{};
-    const unique = records => [...new Map(records.filter(x=>x&&typeof x==='object').map((x,i)=>[String(x.id??('legacy-'+i)),{...x,id:String(x.id??('legacy-'+i))}])).values()];
+    value.transactions=value.transactions.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(cleanObj);
+    for(const key of ['marketBook','reports','observations'])value[key]=cleanObj(raw[key]);
+    const unique = records => [...new Map(records.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map((x,i)=>{const c=cleanObj(x);const id=String(c.id??('legacy-'+i));c.id=id;return [id,c];})).values()];
     value.prizes=unique(value.prizes).map(p=>({...p,name:String(p.name||'Prize'),value:Math.floor(number(p.value,0)),crew:Math.floor(number(p.crew,6,0,12)),due:number(p.due,value.day+1),status:['In transit','Awaiting collection','Settled','Lost at sea','Rejected'].includes(p.status)?p.status:'Rejected'}));
     value.dispatches=unique(value.dispatches);value.events=unique(value.events);
+    // Phase 4-6 fields (schema v5)
+    value.halfRations=!!raw.halfRations;
+    value.seaStreak=Math.floor(number(raw.seaStreak,0,0,365));
+    value.rats=Math.floor(number(raw.rats,0,0,3));
+    value.hasCat=!!raw.hasCat;
+    value.morale=Math.floor(number(raw.morale,75,0,100));
+    value.prisoners=unique(Array.isArray(raw.prisoners)?raw.prisoners:[]).map(x=>({
+      id:x.id,name:String(x.name||'Captive Captain'),shipName:String(x.shipName||'British vessel'),
+      kind:String(x.kind||'British privateer'),level:Math.floor(number(x.level,1,1,10)),
+      ransom:Math.floor(number(x.ransom,60,10,5000)),service:Math.floor(number(x.service,10,0,100)),
+      capturedDay:Math.floor(number(x.capturedDay,value.day,1,100000))
+    }));
+    const validStats=['sailing','navigation','gunnery','lookout','trade','trading'];
+    const normStat=st=>st==='navigation'?'sailing':st==='trading'?'trade':st;
+    const equippedStats=new Set();
+    value.treasures=unique(Array.isArray(raw.treasures)?raw.treasures:[]).map(x=>{
+      const type=x.type==='instrument'?'instrument':'book';
+      const stat=validStats.includes(x.stat)?x.stat:'sailing';
+      const ns=normStat(stat);
+      const canEquip=type==='instrument'&&!!x.equipped&&!equippedStats.has(ns);
+      if(canEquip)equippedStats.add(ns);
+      return {id:x.id,type,name:String(x.name||'Rare Sea Atlas'),value:Math.floor(number(x.value,45,5,5000)),
+        stat,bonus:number(x.bonus,0.05,0,1),studied:!!x.studied,equipped:canEquip};
+    });
+    value.guests=unique(Array.isArray(raw.guests)?raw.guests:[]).map(x=>({
+      id:x.id,name:String(x.name||'Noble Envoy'),title:String(x.title||'Envoy'),
+      dest:Math.floor(number(x.dest,0,0,stock.length-1)),ransom:Math.floor(number(x.ransom,120,20,5000)),
+      deadline:Math.floor(number(x.deadline,value.day+10,1,100000)),
+      boardedDay:Math.floor(number(x.boardedDay,value.day,1,100000))
+    }));
+    const diseaseNames={scurvy:'Scurvy',fever:'Ship Fever',dysentery:'Dysentery'};
+    value.disease=raw.disease&&typeof raw.disease==='object'&&!Array.isArray(raw.disease)&&typeof raw.disease.id==='string'&&Object.prototype.hasOwnProperty.call(diseaseNames,raw.disease.id)
+      ?{id:raw.disease.id,name:String(raw.disease.name||diseaseNames[raw.disease.id]),
+        severity:Math.floor(number(raw.disease.severity,1,1,3)),days:Math.floor(number(raw.disease.days,0,0,99))}
+      :null;
+    const validRoles=['surgeon','gunner','navigator','quartermaster'];
+    const seenRoles=new Set(),seenOfficerIds=new Set();
+    value.officers=[];
+    for(const x of (Array.isArray(raw.officers)?raw.officers:[])){
+      if(!x||typeof x!=='object'||Array.isArray(x)||!validRoles.includes(x.role))continue;
+      const id=(x.id==null||x.id==='')?('officer-'+x.role):String(x.id);
+      if(seenRoles.has(x.role)||seenOfficerIds.has(id))continue;
+      seenRoles.add(x.role);seenOfficerIds.add(id);
+      value.officers.push({
+        id,name:String(x.name||'Ship Officer'),role:x.role,
+        hireCost:Math.floor(number(x.hireCost,60,0,5000)),upkeep:Math.floor(number(x.upkeep,4,0,500))
+      });
+      if(value.officers.length>=3)break;
+    }
+    value.bounties=unique(Array.isArray(raw.bounties)?raw.bounties:[]).map(x=>({
+      id:x.id,captainName:String(x.captainName||'Captain'),kind:String(x.kind||'British warship'),
+      level:Math.floor(number(x.level,5,1,10)),reward:Math.floor(number(x.reward,150,10,5000)),
+      expires:Math.floor(number(x.expires,value.day+15,1,100000)),
+      port:Math.floor(number(x.port,0,0,stock.length-1)),accepted:!!x.accepted,claimed:!!x.claimed
+    }));
+    value.charts=unique(Array.isArray(raw.charts)?raw.charts:[]).filter(x=>Number.isFinite(x.x)&&Number.isFinite(x.y)).map(x=>({
+      id:x.id,name:String(x.name||'Shoal Cache'),x:number(x.x,450,0,900),y:number(x.y,315,0,630),
+      reward:Math.floor(number(x.reward,100,10,5000)),found:!!x.found
+    }));
+    const cleanBlockades={};
+    if(raw.blockades&&typeof raw.blockades==='object'&&!Array.isArray(raw.blockades)){
+      for(const [k,b] of Object.entries(raw.blockades)){
+        const portId=Number(k);
+        if(String(portId)!==k||!Number.isInteger(portId)||portId<0||portId>=stock.length)continue;
+        if(!b||typeof b!=='object'||!['blockade','shortage'].includes(b.kind))continue;
+        if(portId===0&&b.kind==='blockade')continue;
+        cleanBlockades[k]={kind:b.kind,good:Math.floor(number(b.good,0,0,3)),untilDay:Math.floor(number(b.untilDay,value.day+5,1,100000))};
+      }
+    }
+    value.blockades=cleanBlockades;
+    value.weatherCells=(Array.isArray(raw.weatherCells)?raw.weatherCells:[]).filter(c=>validCircle(c)&&['fog','squall','gust'].includes(c.kind)).map(c=>({
+      x:number(c.x,450,0,900),y:number(c.y,315,0,630),r:number(c.r,50,15,220),kind:c.kind,
+      windShift:number(c.windShift,0,-Math.PI,Math.PI),vx:number(c.vx,0,-30,30),vy:number(c.vy,0,-30,30)
+    }));
     value.traffic=undefined; // Routes are reconstructed using current chart geometry.
-    value.voyage=point(raw.voyage)?{...raw.voyage,dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))}:null;
-    value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...raw.fight,h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
-    value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?raw.harbour:null;
+    value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
+    value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
+    value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
     const smuggle=!value.voyage&&!value.fight?hydrateSmuggle(raw.smuggle):undefined;
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;

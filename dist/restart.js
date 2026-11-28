@@ -16,6 +16,7 @@ restartDialog.addEventListener('close',()=>{
   restartDialog.returnValue='';
   s=fresh();
   delete s.smuggle;
+  delete s.harbour;
   initialiseCampaign();
   migrateProgression();
   populateTraffic();

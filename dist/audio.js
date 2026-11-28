@@ -11,7 +11,7 @@ window.GameAudio = (() => {
     }
   } catch {}
   let engine, musicBus, effectsBus, noise, lastHit=-1;
-  let deck=null, generation=0, pending=null, lastSplash=-1;
+  let deck=null, generation=0, pending=null, lastSplash=-1, lastScrape=-1, lastTelegraph=-1;
   let seaBed=null, seaLevel=0, weatherId='breeze';
   let shantyTimer=null, shantyStep=0;
   const fading=new Set();
@@ -203,6 +203,19 @@ window.GameAudio = (() => {
         tone(effectsBus,now+.075,.24,1270,'sine',.13); break;
       case 'prize':
         [62,66,69,74].forEach((note,i)=>tone(effectsBus,now+i*.115,.5,frequency(note),'sine',.26)); break;
+      case 'scrape':
+        if(now-lastScrape<.22)return;
+        lastScrape=now;
+        tone(effectsBus,now,.24,135,'sawtooth',.24,68);
+        tone(effectsBus,now+.03,.19,92,'triangle',.28,48);
+        burst(now,.26,1850,.32);
+        burst(now+.06,.16,2900,.18); break;
+      case 'telegraph':
+        if(now-lastTelegraph<.35)return;
+        lastTelegraph=now;
+        burst(now,.34,4200,.16);
+        tone(effectsBus,now,.11,880,'triangle',.20,1040);
+        tone(effectsBus,now+.11,.14,1040,'triangle',.16,960); break;
     }
   }
   function stopDeck(current) {

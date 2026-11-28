@@ -81,7 +81,7 @@ ok&&shotDamage(0)>7&&saleRate()<1;
 `);
 scenario('T12 save scene preservation, legacy migration and corrupted recovery',`
 travel(false);enterHarbour(1);var v=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
-var ok=!!v.harbour&&!!v.voyage&&v.schemaVersion===4;
+var ok=!!v.harbour&&!!v.voyage&&v.schemaVersion===5;
 var legacy={...s};delete legacy.schemaVersion;delete legacy.progressionEdition;legacy.skills=[0,0,0];
 var migrated=GameSave.hydrate(legacy,initial);ok=ok&&migrated.skills.every(n=>n===1);
 localStorage.kattegatVoyage='bad json';var recovered=GameSave.load(initial);ok&&recovered.cash===300&&recovered.logs[0].includes('damaged');
@@ -96,3 +96,218 @@ var old={...s,cash:-5,crew:-4,skills:[99,-1,NaN],ammo:[-1,-5,0,2],prizes:[null,{
 var v=GameSave.hydrate(old,initial);s=fresh();initialiseCampaign();migrateProgression();
 v.cash===0&&v.crew===6&&v.skills.every(n=>n>=1&&n<=10)&&v.prizes.length===1&&s.prizes.length===0&&s.standing===0&&s.cannons===8&&s.ammo[0]===72;
 `);
+scenario('T16 combat hull collision prevents overlap across ship classes and preserves grappling',`
+s.rng=12345;var ok=true;
+for(const kind of ['British warship','British merchant','British privateer']){
+ travel(false);engage({id:910,name:'Collision '+kind,kind});var f=s.fight;
+ f.enemyReload=999;f.enemyAmmo=[0,0,0];
+ f.player={x:400,y:300,angle:0};f.enemy={x:470,y:300,angle:Math.PI};s.speed=1;f.closing=true;
+ const dP=shipHullDimensions('Danish brig'),dE=shipHullDimensions(kind);
+ for(let tick=0;tick<80&&s.fight;tick++){
+  battleStep(.05);
+  const p=f.player,e=f.enemy;
+  if(![p.x,p.y,p.angle,e.x,e.y,e.angle].every(Number.isFinite)){ok=false;break;}
+  const pc=Math.cos(p.angle),ps=Math.sin(p.angle),ec=Math.cos(e.angle),es=Math.sin(e.angle);
+  const cp=closestPointsOnSegments(p.x-pc*dP.segHalf,p.y-ps*dP.segHalf,p.x+pc*dP.segHalf,p.y+ps*dP.segHalf,e.x-ec*dE.segHalf,e.y-es*dE.segHalf,e.x+ec*dE.segHalf,e.y+es*dE.segHalf);
+  if(Math.hypot(cp.dx,cp.dy)<dP.radius+dE.radius-.5){ok=false;break;}
+ }
+}
+travel(false);engage({id:911,name:'HMS Grapple',kind:'British warship'});var g=s.fight;
+g.enemyReload=999;g.enemyAmmo=[0,0,0];g.player={x:400,y:300,angle:0};g.enemy={x:400,y:310,angle:0};s.speed=.5;
+for(let tick=0;tick<5;tick++)battleStep(.05);
+var dist=gap(g.player,g.enemy),beforeCrew=s.crew;board();
+ok&&dist>=11.5+14.2-.5&&dist<=55&&s.crew<beforeCrew&&g.c<100;
+`);
+scenario('T17 enemy broadside telegraph delays fire and turning/trimming dodges locked volleys',`
+s.rng=24680;travel(false);engage({id:920,name:'HMS Telegraph',kind:'British warship'});var f=s.fight;
+f.player={x:300,y:460,angle:0};f.enemy={x:300,y:300,angle:0};s.speed=0;f.enemyReload=0;
+battleStep(.05);
+var ok=f.balls.length===0&&f.enemyTelegraph>0&&f.enemyTelegraph<=.65&&f.enemyTelegraphMax>=.45&&f.enemyTelegraphMax<=.65&&BALANCE.ballSpeed>=160&&BALANCE.ballSpeed<=175;
+var firedAt=0;
+for(let tick=1;tick<=16;tick++){battleStep(.05);if(f.balls.length>0){firedAt=tick;break;}}
+ok=ok&&firedAt>=8&&f.balls.length>0&&f.enemyTelegraph===0&&f.enemyReload>0;
+// Trial A: stationary broadside gets hit
+s=fresh();initialiseCampaign();migrateProgression();s.rng=55555;
+travel(false);engage({id:921,name:'HMS Broadside',kind:'British warship'});f=s.fight;
+f.player={x:300,y:490,angle:0};f.enemy={x:300,y:300,angle:0};s.speed=0;f.enemyReload=0;
+for(let tick=0;tick<45&&s.fight;tick++)battleStep(.05);
+var hitStationary=s.hull<100||s.rigging<100||s.crew<24;
+// Trial B: evasive sail trim + steer out of locked line of fire once telegraph starts
+s=fresh();initialiseCampaign();migrateProgression();s.rng=55555;
+travel(false);engage({id:922,name:'HMS Broadside',kind:'British warship'});f=s.fight;
+f.player={x:300,y:490,angle:Math.PI};f.enemy={x:300,y:300,angle:0};s.speed=0;f.enemyReload=0;
+for(let tick=0;tick<45&&s.fight;tick++){
+ if(f.enemyTelegraph>0)s.speed=1;
+ battleStep(.05);
+}
+ok&&hitStationary&&s.hull===100&&s.rigging===100&&s.crew===24;
+`);
+scenario('T18 save schema v5 migration (unversioned, v1-v4) and strict field clamping',`
+var ok=true;
+for(const ver of [undefined,1,2,3,4]){
+ var raw=JSON.parse(JSON.stringify(fresh()));
+ raw.day=7;raw.p=2;raw.cash=480;raw.cannons=12;raw.cargo=[2,1,0,0];
+ for(const k of ['halfRations','seaStreak','prisoners','treasures','guests','disease','rats','hasCat','morale','officers','bounties','charts','blockades','weatherCells'])delete raw[k];
+ if(ver===undefined){delete raw.schemaVersion;delete raw.progressionEdition;raw.skills=[0,0,0];}
+ else raw.schemaVersion=ver;
+ var m=GameSave.hydrate(raw,initial);
+ if(m.schemaVersion!==5||m.day!==7||m.p!==2||m.cash!==480||m.cannons!==12||m.cargo[0]!==2)ok=false;
+ if(m.halfRations!==false||m.seaStreak!==0||m.morale!==75||m.rats!==0||m.hasCat!==false||m.disease!==null)ok=false;
+ if(!Array.isArray(m.prisoners)||!Array.isArray(m.treasures)||!Array.isArray(m.guests)||!Array.isArray(m.officers)||!Array.isArray(m.bounties)||!Array.isArray(m.charts)||!Array.isArray(m.weatherCells))ok=false;
+ if(ver===undefined&&!m.skills.every(n=>n===1))ok=false;
+}
+var dirty={...fresh(),morale:999,rats:42,seaStreak:9999,
+ disease:{id:'scurvy',name:'Scurvy',severity:10,days:500},
+ officers:[{role:'surgeon'},{role:'surgeon'},{role:'gunner'},{role:'navigator'},{role:'quartermaster'},{role:'wizard'}],
+ blockades:{'0':{kind:'blockade',good:0,untilDay:999},'2':{kind:'shortage',good:1,untilDay:12},'99':{kind:'blockade',good:0,untilDay:50}},
+ fight:{...newBattle(),enemyTelegraph:4.2}
+};
+var h=GameSave.hydrate(dirty,initial);
+ok=ok&&h.morale===100&&h.rats===3&&h.seaStreak===365&&h.disease.severity===3&&h.disease.days===99;
+ok=ok&&h.officers.length===3&&new Set(h.officers.map(o=>o.role)).size===3&&h.officers.every(o=>['surgeon','gunner','navigator','quartermaster'].includes(o.role));
+ok=ok&&!h.blockades['0']&&!!h.blockades['2']&&!h.blockades['99']&&h.fight.enemyTelegraph===0;
+var low=GameSave.hydrate({...fresh(),morale:-80,rats:-7,seaStreak:-12,disease:{id:'bogus',severity:2,days:5}},initial);
+ok=ok&&low.morale===0&&low.rats===0&&low.seaStreak===0&&low.disease===null;
+var clean=fresh();
+ok&&clean.schemaVersion===5&&clean.morale===75&&clean.rats===0&&clean.hasCat===false&&clean.disease===null&&clean.prisoners.length===0&&clean.treasures.length===0&&clean.guests.length===0;
+`);
+scenario('T19 scuttle salvage restores hull, rigging, crew (capped) and shot without merchant Crown standing',`
+travel(false);s.hull=65;s.rigging=60;s.crew=14;s.ammo=[40,20,20,4];
+engage({id:960,name:'HMS Merchant Salvage',kind:'British merchant'});s.fight.level=1;s.fight.h=75;s.fight.s=70;s.fight.c=45;
+surrender();
+var pre=scuttleSalvagePreview(s.fight);
+resolvePrize('scuttle');
+var ammoSum=s.ammo.reduce((a,b)=>a+b,0);
+var ok=s.hull>65&&s.hull<=maxHull()&&s.rigging>60&&s.rigging<=100&&s.crew>14&&s.crew<=crewCapacity()&&ammoSum>84;
+ok=ok&&s.hull===65+pre.hullGain&&s.rigging===60+pre.rigGain&&s.crew===14+pre.crewGain&&s.standing===0&&s.grants===0&&s.dispatches.length===0;
+// Cap enforcement near maximum
+s.hull=98;s.rigging=99;s.crew=crewCapacity();
+engage({id:961,name:'Merchant Cap',kind:'British merchant'});s.fight.level=1;surrender();resolvePrize('scuttle');
+ok&&s.hull===100&&s.rigging===100&&s.crew===crewCapacity()&&s.standing===0&&s.grants===0&&s.dispatches.length===0;
+`);
+scenario('T20 enemy captain capture, ransom for exact rigsdaler, and Crown handover with zero cash',`
+s.rng=101;travel(false);engage({id:970,name:'HMS Defiant',kind:'British warship'});s.fight.level=5;
+surrender();var capCount=s.prisoners.length;
+onEnemySurrender(s.fight); // idempotent guard via eventOnce
+var ok=capCount===1&&s.prisoners.length===1;
+resolvePrize('release');arrive(0);
+var p1=s.prisoners[0];var cash0=s.cash;
+lootHazardsAction('ransom-'+p1.id);
+ok=ok&&s.cash===cash0+p1.ransom&&s.prisoners.length===0;
+s.prisoners.push({id:'cap-crown',name:'Capt. Rooke',shipName:'HMS Vigilant',kind:'British warship',level:6,ransom:220,service:35,capturedDay:s.day});
+var cash1=s.cash,stand1=s.standing;
+lootHazardsAction('handover-cap-crown');
+ok&&s.cash===cash1&&s.standing===stand1+35&&s.prisoners.length===0;
+`);
+scenario('T21 cabin treasures (study book once, equip/sell instrument) and noble guest delivery',`
+s.treasures=[
+ {id:'bk-1',type:'book',name:'Soundings Atlas',value:75,stat:'sailing',bonus:0.05,studied:false,equipped:false},
+ {id:'in-1',type:'instrument',name:'Brass Sextant',value:110,stat:'sailing',bonus:0.08,studied:false,equipped:false}
+];
+s.guests=[
+ {id:'g-ok',name:'Count Henrik',title:'Royal Envoy',dest:0,ransom:220,deadline:s.day+5,boardedDay:s.day},
+ {id:'g-exp',name:'Lord Late',title:'Diplomat',dest:0,ransom:350,deadline:s.day-1,boardedDay:1}
+];
+var sailBefore=s.skills[1];
+lootHazardsAction('study-bk-1');
+var ok=s.treasures[0].studied===true&&s.skills[1]===sailBefore+1;
+lootHazardsAction('study-bk-1'); // idempotent
+ok=ok&&s.skills[1]===sailBefore+1;
+lootHazardsAction('equip-in-1');
+ok=ok&&s.treasures[1].equipped===true&&Math.abs(instrumentBonus('sailing')-0.08)<1e-6;
+var cash0=s.cash;
+lootHazardsAction('sellTreasure-bk-1');
+ok=ok&&s.cash===cash0+75&&s.treasures.length===1;
+var cash1=s.cash;
+lootHazardsAction('deliverGuest-g-exp'); // expired -> must NOT pay
+ok=ok&&s.cash===cash1&&s.guests.length===2;
+lootHazardsAction('deliverGuest-g-ok'); // valid -> exact ransom
+ok&&s.cash===cash1+220&&s.guests.length===1;
+`);
+scenario('T22 shipboard disease & bilge rats trigger in seaDay(), never in advance(n), and cure/fumigate/cat in port',`
+s.rng=42;s.halfRations=true;s.cargo=[4,0,0,0];
+for(let i=0;i<10;i++)advance(1);
+var ok=s.disease===null&&s.rats===0&&s.seaStreak===0;
+s.seaStreak=8;s.grain=40;
+for(let i=0;i<25&&(!s.disease||!s.rats);i++)seaDay();
+ok=ok&&s.seaStreak>8&&(!!s.disease||s.rats>0);
+s.disease={id:'scurvy',name:'Scurvy',severity:2,days:3};
+var pen=diseasePenalty();
+ok=ok&&pen.active&&pen.speedMult<1&&pen.reloadMult>1;
+s.rats=2;s.cash=300;
+var beforeCure=s.cash;lootHazardsAction('treatDisease');
+ok=ok&&s.disease===null&&s.cash<beforeCure&&diseasePenalty().speedMult===1;
+var beforeFum=s.cash;lootHazardsAction('fumigate');
+ok=ok&&s.rats===0&&s.cash<beforeFum;
+var beforeCat=s.cash;lootHazardsAction('buyCat');
+var afterCat=s.cash;lootHazardsAction('buyCat'); // idempotent
+ok&&s.hasCat===true&&afterCat<beforeCat&&s.cash===afterCat;
+`);
+scenario('T23 dynamic weather cells shift local wind & fog visibility without hull damage',`
+var baseWd=windDirection();
+s.weatherCells=[{x:500,y:300,r:80,kind:'fog',windShift:0.5,vx:4,vy:-2}];
+var shifted=localWindDirection({x:510,y:305});
+var wxIn=localWeather({x:510,y:305});
+var wxOut=localWeather({x:100,y:100});
+var ok=Math.abs(shifted-(baseWd+0.5))<1e-6&&wxIn.id==='fog'&&wxIn.inFog===true&&wxIn.visMult<0.6&&wxOut.inFog===false;
+travel(true);var hull0=s.hull;
+for(let i=0;i<20;i++)voyageStep(0.05);
+ok&&s.hull===hull0&&Math.abs(s.weatherCells[0].x-504)<1e-6;
+`);
+scenario('T24 Tavern offers rumours, timed bounties (claimable on surrender), and collectible shoal charts',`
+s.cash=400;s.p=0;s.day=3;s.bounties=[];s.charts=[];
+var html=systemsPanel('Tavern',false);
+var ok=html.includes('acceptBounty-')&&html.includes('buyChart-')&&s.bounties.length>=1;
+var b=s.bounties[0];
+ok=ok&&systemsAction('acceptBounty-'+b.id)&&b.accepted===true;
+var cashBeforeBounty=s.cash;
+s.fight={...newBattle(),name:b.captainName,kind:b.kind,id:999,bountyId:b.id,level:b.level,guns:12};
+surrender();
+ok=ok&&b.claimed===true&&s.cash===cashBeforeBounty+b.reward;
+s.fight=null;
+var offer=currentPortChartOffer();
+var cashBeforeChart=s.cash;
+ok=ok&&systemsAction('buyChart-'+offer.id)&&s.cash===cashBeforeChart-offer.cost&&s.charts.length===1;
+var ch=s.charts[0];
+var cashBeforeFind=s.cash;
+checkChartCaches({x:ch.x+5,y:ch.y+5});
+ok&&ch.found===true&&s.cash===cashBeforeFind+ch.reward;
+`);
+scenario('T25 crew morale scales reload & boarding, shoreLeave/sharePlunder raise morale, desertion floors at minCrew',`
+s.morale=100;var hi=moraleFactor();
+s.morale=10;var lo=moraleFactor();
+var ok=hi>1.1&&lo<0.9;
+s.cash=200;s.morale=50;var day0=s.day;
+ok=ok&&systemsAction('shoreLeave')&&s.morale===65&&s.day===day0+1&&s.cash<200;
+var cash1=s.cash;
+ok=ok&&systemsAction('sharePlunder')&&s.morale===77&&s.cash<cash1;
+s.morale=0;s.crew=BALANCE.minCrew;s.grain=50;s.rng=7;
+for(let i=0;i<15;i++)seaDay();
+ok&&s.crew>=BALANCE.minCrew;
+`);
+scenario('T26 hireable officers enforce max 3 unique roles, grant bonuses, and preserve saleRate <= 0.94',`
+s.cash=500;s.officers=[];
+var ok=systemsAction('hireOfficer-surgeon')&&systemsAction('hireOfficer-gunner')&&systemsAction('hireOfficer-navigator');
+ok=ok&&s.officers.length===3&&!systemsAction('hireOfficer-quartermaster')&&!systemsAction('hireOfficer-surgeon');
+ok=ok&&officerBonus('surgeon')>0&&officerBonus('gunner')>0&&officerBonus('navigator')>0&&officerBonus('quartermaster')===0;
+ok=ok&&systemsAction('dismissOfficer-navigator')&&s.officers.length===2&&systemsAction('hireOfficer-quartermaster')&&officerBonus('quartermaster')>0;
+s.skills=[10,10,10];
+s.treasures=[{id:'tr-q',type:'instrument',name:'Ledger',value:100,stat:'trade',bonus:0.06,studied:false,equipped:true}];
+ok&&saleRate()<=0.94&&bid(0)<=price(0)-2;
+`);
+scenario('T27 dynamic blockades & shortages spike prices, boost Night Run payout, preserve bid <= price - 2, never blockade Copenhagen',`
+s.p=1;s.day=5;s.blockades={};
+var basePrice=price(0);
+s.blockades={1:{kind:'blockade',good:0,untilDay:12}};
+var spiked=price(0);
+var ok=spiked>basePrice&&bid(0)<=price(0)-2&&portPriceMultiplier(1,0)===1.35;
+startSmuggleRun();
+ok=ok&&s.smuggle.blockaded===true&&s.smuggle.patrols.length===3;
+s.smuggle.loot=35;var cash0=s.cash;
+endSmuggleRun('Escaped!',true);
+ok=ok&&s.cash===cash0+Math.round((25+35)*1.5);
+s.rng=13;s.blockades={0:{kind:'blockade',good:0,untilDay:99}};
+for(let i=0;i<30;i++)tickBlockades();
+ok&&!(s.blockades[0]&&s.blockades[0].kind==='blockade');
+`);
+

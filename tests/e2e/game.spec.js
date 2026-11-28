@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
-test.describe('Kattegat Privateer v15 browser E2E', () => {
-  test('loads cleanly with HUD gauges, port artwork, and working ledger tabs', async ({ page }) => {
+test.describe('Kattegat Privateer browser E2E', () => {
+  test('loads cleanly with semantic HUD gauges, port artwork, and working ledger tabs', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -12,9 +12,18 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
 
     await expect(page).toHaveTitle('Kattegat Privateer');
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'port');
+    await expect(page.locator('body')).toHaveAttribute('data-submode', '');
     await expect(page.locator('#portName')).toHaveText('Copenhagen');
-    await expect(page.locator('#status .gauge')).toHaveCount(10);
+
+    await expect(page.locator('#status .gauge')).toHaveCount(11);
+    for (const key of ['day', 'food', 'purse', 'hold', 'hull', 'rigging', 'crew', 'morale']) {
+      await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeVisible();
+    }
+    for (const key of ['sails', 'wind', 'heading']) {
+      await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeHidden();
+    }
     await expect(page.locator('#status .shot')).toHaveCount(4);
+    await expect(page.locator('#status .locker')).toBeHidden();
 
     // Verify port SVG and favicon loaded properly
     const imgLoaded = await page.locator('#portPicture img').evaluate(
@@ -37,26 +46,26 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
   test('port trading and dock work update HUD and persist across page reload', async ({ page }) => {
     await page.goto('/');
 
-    const purseBefore = await page.locator('#status .gauge').nth(5).locator('b').textContent();
+    const purseBefore = await page.locator('#status [data-gauge="purse"] b').textContent();
     const cashBefore = parseInt(purseBefore, 10);
 
     // Buy 1 crate of Grain
     await page.locator('#panel button[data-action="buy0"]').click();
-    await expect(page.locator('#status .gauge').nth(3).locator('b')).toContainText('1/');
+    await expect(page.locator('#status [data-gauge="hold"] b')).toContainText('1/');
 
     // Work the docks to earn 8 rdl. and advance 1 day
     await page.locator('#orders button[data-action="work"]').click();
-    await expect(page.locator('#status .gauge').nth(0).locator('small')).toHaveText('Day 2');
+    await expect(page.locator('#status [data-gauge="day"] small')).toHaveText('Day 2');
 
-    const purseAfter = await page.locator('#status .gauge').nth(5).locator('b').textContent();
+    const purseAfter = await page.locator('#status [data-gauge="purse"] b').textContent();
     const cashAfter = parseInt(purseAfter, 10);
     expect(cashAfter).toBeLessThan(cashBefore + 8);
 
     // Reload and verify saved state persists
     await page.reload();
-    await expect(page.locator('#status .gauge').nth(0).locator('small')).toHaveText('Day 2');
-    await expect(page.locator('#status .gauge').nth(3).locator('b')).toContainText('1/');
-    await expect(page.locator('#status .gauge').nth(5).locator('b')).toHaveText(purseAfter);
+    await expect(page.locator('#status [data-gauge="day"] small')).toHaveText('Day 2');
+    await expect(page.locator('#status [data-gauge="hold"] b')).toContainText('1/');
+    await expect(page.locator('#status [data-gauge="purse"] b')).toHaveText(purseAfter);
   });
 
   test('sailing plotted course switches to Kattegat chart and renders canvas', async ({ page }) => {
@@ -101,6 +110,7 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
     await page.locator('#orders button[data-action="smuggle"]').click();
 
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'approach');
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'smuggle');
     await expect(page.locator('#chartTitle')).toHaveText('Smuggler’s Night Run');
     await expect(page.locator('#orders')).toContainText('NIGHT CONTRABAND');
     await expect(page.locator('#sea')).toBeVisible();
@@ -113,7 +123,8 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
     // Abort and confirm clean return to port with day advancing
     await page.locator('#orders button[data-action="smuggleAbort"]').click();
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'port');
-    await expect(page.locator('#status .gauge').nth(0).locator('small')).toHaveText('Day 2');
+    await expect(page.locator('body')).toHaveAttribute('data-submode', '');
+    await expect(page.locator('#status [data-gauge="day"] small')).toHaveText('Day 2');
     await expect(page.locator('#notice')).toContainText('Aborted the night run');
     expect(errors).toEqual([]);
   });
@@ -144,19 +155,302 @@ test.describe('Kattegat Privateer v15 browser E2E', () => {
     // Mutate state first
     await page.locator('#panel button[data-action="buy0"]').click();
     await page.locator('#orders button[data-action="work"]').click();
-    await expect(page.locator('#status .gauge').nth(0).locator('small')).toHaveText('Day 2');
+    await expect(page.locator('#status [data-gauge="day"] small')).toHaveText('Day 2');
 
     // Open restart dialog and confirm reset
     await page.locator('#newGame').click();
     await expect(page.locator('#restartDialog')).toBeVisible();
     await page.locator('#restartDialog button[value="restart"]').click();
 
-    await expect(page.locator('#status .gauge').nth(0).locator('small')).toHaveText('Day 1');
-    await expect(page.locator('#status .gauge').nth(3).locator('b')).toContainText('0/');
+    await expect(page.locator('#status [data-gauge="day"] small')).toHaveText('Day 1');
+    await expect(page.locator('#status [data-gauge="hold"] b')).toContainText('0/');
     await expect(page.locator('#notice')).toContainText('New commission received in Copenhagen.');
 
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kattegatVoyage')));
     expect(saved.day).toBe(1);
     expect(saved.smuggle).toBeUndefined();
   });
+
+  test('Port #orders renders all 5 controls without clipping on desktop and mobile viewports', async ({ page }) => {
+    const viewports = [
+      { width: 1280, height: 800 },
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ];
+    for (const vp of viewports) {
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text());
+      });
+      await page.setViewportSize(vp);
+      await page.goto('/');
+
+      const ov = await page.locator('#orders').evaluate((el) => ({
+        sh: el.scrollHeight,
+        ch: el.clientHeight,
+        sw: el.scrollWidth,
+        cw: el.clientWidth,
+      }));
+      expect(ov.sh).toBeLessThanOrEqual(ov.ch + 2);
+      expect(ov.sw).toBeLessThanOrEqual(ov.cw + 2);
+
+      const ordersBox = await page.locator('#orders').boundingBox();
+      const controls = [
+        '#orders #dest',
+        '#orders button[data-action="free"]',
+        '#orders button[data-action="sail"]',
+        '#orders button[data-action="smuggle"]',
+        '#orders button[data-action="work"]',
+      ];
+      for (const sel of controls) {
+        const loc = page.locator(sel);
+        await expect(loc).toBeVisible();
+        const box = await loc.boundingBox();
+        expect(box.height).toBeGreaterThanOrEqual(28);
+        expect(box.y).toBeGreaterThanOrEqual(ordersBox.y - 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(ordersBox.y + ordersBox.height + 2);
+        expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+        expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
+      }
+      expect(errors).toEqual([]);
+    }
+  });
+
+  test('Port semantic #status meters, mode-aware telemetry, hazards strip, and Market differentiation', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    // Docked: nav gauges & shot locker hidden, visual meters visible, hazards empty
+    for (const key of ['sails', 'wind', 'heading']) {
+      await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeHidden();
+    }
+    await expect(page.locator('#status .locker')).toBeHidden();
+    await expect(page.locator('#status .gauge:visible .meter i')).toHaveCount(6);
+    const hullMeterBox = await page.locator('#status [data-gauge="hull"] .meter i').boundingBox();
+    expect(hullMeterBox.width).toBeGreaterThan(0);
+    await expect(page.locator('#hazards')).toBeEmpty();
+
+    // Market P/L badges and distinct Buy vs Sell styling (both enabled after purchase)
+    await expect(page.locator('#panel table .pl-badge')).toHaveCount(4);
+    await page.locator('#panel button[data-action="buy0"]').click();
+    const [buyBg, sellBg, disabledOpacity] = await page.evaluate(() => {
+      const b = document.querySelector('#panel button[data-action="buy0"]');
+      const s = document.querySelector('#panel button[data-action="sell0"]');
+      const d = document.querySelector('#panel button[data-action="sell1"]');
+      return [getComputedStyle(b).backgroundColor, getComputedStyle(s).backgroundColor, getComputedStyle(d).opacity];
+    });
+    expect(buyBg).not.toBe(sellBg);
+    expect(disabledOpacity).toBe('1');
+
+    // Sailing reveals nav gauges & shot locker
+    await page.locator('#orders button[data-action="sail"]').click();
+    for (const key of ['sails', 'wind', 'heading']) {
+      await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeVisible();
+    }
+    await expect(page.locator('#status .locker')).toBeVisible();
+
+    // Combat keeps nav gauges & shot locker visible
+    await page.evaluate(() => engage({ id: 9001, name: 'HMS Audacious', kind: 'British warship' }));
+    for (const key of ['sails', 'wind', 'heading']) {
+      await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeVisible();
+    }
+    await expect(page.locator('#status .locker')).toBeVisible();
+  });
+
+  test('Sailing HUD overhaul: route bar, sail trim & speed gauge, zero canvas shift on lookout/contacts, and approach submodes', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.locator('#orders button[data-action="sail"]').click();
+
+    const seaBefore = await page.locator('#sea').boundingBox();
+    expect(seaBefore.width).toBeGreaterThanOrEqual(600);
+    expect(seaBefore.height).toBeGreaterThanOrEqual(380);
+
+    // Route Bar shows destination, distance, ETA, and provisions
+    const routeBar = page.locator('#routeBar');
+    await expect(routeBar).toBeVisible();
+    await expect(routeBar).toContainText('Helsingør');
+    await expect(routeBar).toContainText('nm');
+    await expect(routeBar).toContainText('d');
+
+    // Sail Trim pills & live knots readout
+    await page.locator('#sailGauge button[data-action="trim0"]').click();
+    await expect(page.locator('#status [data-gauge="sails"] b')).toHaveText('Furled');
+    await expect(page.locator('[data-readout="knots"]')).toContainText('0.0');
+
+    await page.locator('#sailGauge button[data-action="trim1"]').click();
+    await expect(page.locator('#status [data-gauge="sails"] b')).toHaveText('Reefed');
+    const reefedKt = parseFloat(await page.locator('[data-readout="knots"]').textContent());
+    expect(reefedKt).toBeGreaterThan(0);
+
+    await page.locator('#sailGauge button[data-action="trim2"]').click();
+    await expect(page.locator('#status [data-gauge="sails"] b')).toHaveText('Full');
+    const fullKt = parseFloat(await page.locator('[data-readout="knots"]').textContent());
+    expect(fullKt).toBeGreaterThanOrEqual(reefedKt);
+
+    // Lookout & Contact card population MUST NOT shift #sea canvas bounds
+    await page.evaluate(() => {
+      paused = true;
+      const w = s.traffic.find((c) => c.kind === 'British warship');
+      w.x = s.voyage.x + 25;
+      w.y = s.voyage.y;
+      w.cooldown = 0;
+      sailTraffic(0.001);
+      updateSailingHud();
+    });
+    await expect(page.locator('#lookout')).not.toBeEmpty();
+    await expect(page.locator('#contacts button[data-action^="contact-"]').first()).toBeVisible();
+    const seaAfter = await page.locator('#sea').boundingBox();
+    expect(Math.abs(seaAfter.x - seaBefore.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(seaAfter.y - seaBefore.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(seaAfter.width - seaBefore.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(seaAfter.height - seaBefore.height)).toBeLessThanOrEqual(1);
+
+    // Harbour approach submode
+    await page.evaluate(() => {
+      paused = false;
+      enterHarbour(1);
+    });
+    await expect(page.locator('body')).toHaveAttribute('data-mode', 'approach');
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour');
+    await expect(page.locator('#chartTitle')).toHaveText('Harbour approach');
+    expect(errors).toEqual([]);
+  });
+
+  test('Combat HUD overhaul: dual-ship bars, ammo pills, reload bar, and tactical readiness on desktop & mobile', async ({ page }) => {
+    for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const errors = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text());
+      });
+
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await page.evaluate(() => {
+        travel(false);
+        engage({ id: 9002, name: 'HMS Indefatigable', kind: 'British warship' });
+      });
+
+      await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
+      await expect(page.locator('#chartTitle')).toHaveText('Battle waters');
+      await expect(page.locator('#sea')).toBeVisible();
+
+      // Dual-ship Hull/Rigging/Crew/Morale bars
+      for (const ship of ['player', 'enemy']) {
+        for (const stat of ['hull', 'rigging', 'crew', 'morale']) {
+          await expect(page.locator(`#combatHud [data-ship="${ship}"] [data-stat="${stat}"]`)).toBeVisible();
+          await expect(page.locator(`#combatHud [data-ship="${ship}"] [data-stat="${stat}"] .meter i`)).toBeAttached();
+        }
+      }
+
+      // Interactive ammo selector pills visible & functional on BOTH desktop and mobile
+      for (let i = 0; i < 4; i++) {
+        await expect(page.locator(`#ammoPills button[data-action="shot${i}"]`)).toBeVisible();
+      }
+      await page.locator('#ammoPills button[data-action="shot1"]').click();
+      await expect(page.locator('#ammoPills button[data-action="shot1"]')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#status .shot[data-shot="1"]')).toHaveClass(/loaded/);
+
+      await page.locator('#ammoPills button[data-action="shot2"]').click();
+      await expect(page.locator('#ammoPills button[data-action="shot2"]')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#status .shot[data-shot="2"]')).toHaveClass(/loaded/);
+
+      // Reload bar & Brace/Board/Parley readiness
+      await expect(page.locator('#reloadBar')).toBeVisible();
+      await expect(page.locator('#orders button[data-action="brace"]')).toBeVisible();
+      await expect(page.locator('#orders button[data-action="board"]')).toBeVisible();
+      await expect(page.locator('#orders button[data-action="parley"]')).toBeVisible();
+
+      await page.locator('#orders button[data-action="brace"]').click();
+      await expect(page.locator('#orders button[data-action="brace"]')).toBeDisabled();
+      await expect(page.locator('#orders button[data-action="brace"]')).toContainText('Bracing (');
+      await expect(page.locator('#reloadBar')).toBeVisible();
+      expect(errors).toEqual([]);
+    }
+  });
+
+  test('Regression: compass heading normalization, contact order/boundary, surrendered knots, and 360x740 header fit', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+    await page.locator('#orders button[data-action="free"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+
+    // (a) 360x740 mobile header does not overflow horizontally in Sailing
+    const sailOverflow = await page.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+    }));
+    expect(sailOverflow.scrollW).toBeLessThanOrEqual(sailOverflow.innerW);
+
+    // (b) Compass heading stays strictly within 0..359 after repeated port turns (angle < -10 rad)
+    const compass = await page.evaluate(() => {
+      paused = true;
+      for (let i = 0; i < 30; i++) turn(-0.4);
+      updateHUD();
+      const tel = voyageTelemetry();
+      const hudText = document.querySelector('#status [data-gauge="heading"] b').textContent;
+      return { angle: s.voyage.angle, headingDeg: tel.headingDeg, windDeg: tel.windDeg, hudText };
+    });
+    expect(compass.angle).toBeLessThan(-10);
+    expect(compass.headingDeg).toBeGreaterThanOrEqual(0);
+    expect(compass.headingDeg).toBeLessThanOrEqual(359);
+    expect(compass.windDeg).toBeGreaterThanOrEqual(0);
+    expect(compass.windDeg).toBeLessThanOrEqual(359);
+    expect(compass.hudText).toMatch(/^\d{3}°$/);
+    expect(parseInt(compass.hudText, 10)).toBe(compass.headingDeg);
+
+    // (c) #contacts counterReset preserves s.traffic order and 64.7 nm contact is excluded from #horizonStrip
+    const contactsCheck = await page.evaluate(() => {
+      for (const c of s.traffic) {
+        c.x = s.voyage.x + 400;
+        c.y = s.voyage.y + 400;
+        c.cooldown = 0;
+      }
+      // Put farther ship (50 nm) before closer ship (15 nm), plus a 64.7 nm boundary ship
+      s.traffic[0].x = s.voyage.x + 50;
+      s.traffic[0].y = s.voyage.y;
+      s.traffic[1].x = s.voyage.x + 15;
+      s.traffic[1].y = s.voyage.y;
+      s.traffic[2].x = s.voyage.x + 64.7;
+      s.traffic[2].y = s.voyage.y;
+      sailTraffic(0.0001);
+      updateSailingHud();
+      const buttons = [...document.querySelectorAll('#contacts button')].map((b) => b.dataset.action);
+      const counterReset = document.getElementById('contacts').style.counterReset;
+      const horizonHtml = document.getElementById('horizonStrip').innerHTML;
+      return {
+        expectedActions: ['contact-' + s.traffic[0].id, 'contact-' + s.traffic[1].id, 'contact-' + s.traffic[2].id],
+        buttons,
+        counterReset,
+        horizonHtml,
+        boundaryName: s.traffic[2].name,
+      };
+    });
+    expect(contactsCheck.buttons).toEqual(contactsCheck.expectedActions);
+    expect(contactsCheck.counterReset).toBe('c0 50 c1 15 c2 65');
+    expect(contactsCheck.horizonHtml).not.toContain(contactsCheck.boundaryName);
+
+    // (d) Surrendered combat reports 0 knots and 360x740 header fits in Combat
+    const combatCheck = await page.evaluate(() => {
+      engage({ id: 9099, name: 'HMS Boundary', kind: 'British warship' });
+      s.fight.surrender = true;
+      return {
+        knots: voyageTelemetry().knots,
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+      };
+    });
+    expect(combatCheck.knots).toBe(0);
+    expect(combatCheck.scrollW).toBeLessThanOrEqual(combatCheck.innerW);
+    expect(errors).toEqual([]);
+  });
 });
+
