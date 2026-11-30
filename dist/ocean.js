@@ -37,6 +37,34 @@ const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),wrap=a=>Math.atan2(Math.sin(a),
 const keys=new Set();let paused=false,previous=0,saveTime=0,selected=s.selectedShot||0,tip='',flashes=[];
 let smoke=[],rings=[],callouts=[],splinters=[],muzzles=[],wavePhase=0,shakeTime=0;
 let lastRouteKey='',lastHorizonKey='',lastSpeedKey='',lastCombatKey='',lastSmuggleKey='';
+const wakeTrails=Object.create(null);
+function clearWakeTrails(){for(const k of Object.keys(wakeTrails))delete wakeTrails[k];}
+function updateWakeTrail(key,pos,speed){
+  if(!pos||speed<=0.05)return;
+  const arr=wakeTrails[key]||(wakeTrails[key]=[]);
+  const sx=pos.x-Math.cos(pos.angle)*14,sy=pos.y-Math.sin(pos.angle)*14;
+  const last=arr[arr.length-1];
+  if(!last||Math.hypot(sx-last.x,sy-last.y)>=5){
+    arr.push({x:sx,y:sy,a:pos.angle});
+    if(arr.length>16)arr.shift();
+  }
+}
+function drawWakeTrail(key,scale=1){
+  const arr=wakeTrails[key];if(!arr||arr.length<2)return;
+  ctx.save();
+  for(let i=1;i<arr.length;i++){
+    const t=i/arr.length,p0=arr[i-1],p1=arr[i];
+    if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>45)continue;
+    const spread=(1-t)*9*scale+2*scale;
+    const nx=-Math.sin(p1.a)*spread,ny=Math.cos(p1.a)*spread;
+    ctx.strokeStyle='rgba(222,242,235,'+(t*.38)+')';ctx.lineWidth=1.4*scale;
+    ctx.beginPath();
+    ctx.moveTo(p0.x+nx*.85,p0.y+ny*.85);ctx.lineTo(p1.x+nx,p1.y+ny);
+    ctx.moveTo(p0.x-nx*.85,p0.y-ny*.85);ctx.lineTo(p1.x-nx,p1.y-ny);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 const reducedMotion=()=>typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function triggerShake(duration=.18){if(!reducedMotion())shakeTime=Math.max(shakeTime,duration);}
@@ -81,7 +109,7 @@ function notify(t){tip=t;el('seaNote')&&(el('seaNote').textContent=t)}
 function travel(plotted=true){camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;record('Cast off from '+ports[s.p]+'.')}
 function arrive(p){GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
-function engage(c){s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
+function engage(c){s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
 function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2)}record(msg);tip=msg;render()}
 function course(){let v=s.voyage,route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
@@ -1011,6 +1039,7 @@ function draw(){
       ctx.beginPath();ctx.arc(p.x,p.y,28,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
   }
+  updateWakeTrail('combatE',f.enemy,f.surrender?0:(f.s>20?1:.4));drawWakeTrail('combatE',1.35);
   ship(f.enemy,true,1.35,{kind:f.kind,speed:f.s>20?1:.4,hullPct:f.h/100,sailPct:f.s/100,surrender:!!f.surrender});
   if(!f.surrender&&(f.enemyTelegraph||0)>0){
     const prog=1-Math.max(0,Math.min(1,f.enemyTelegraph/(f.enemyTelegraphMax||BALANCE.telegraphDuration)));
@@ -1025,6 +1054,7 @@ function draw(){
     }
     ctx.restore();
   }
+  updateWakeTrail('combatP',p,s.speed);drawWakeTrail('combatP',1.35);
   ship(p,false,1.35,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
   // Overhead 4-bar tactical plates (Hull, Rigging, Crew, Morale)
   for(const part of [p,f.enemy]){

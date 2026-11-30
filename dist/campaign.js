@@ -131,6 +131,24 @@ function harbourDraw(){
   ctx.beginPath();ctx.moveTo(ax+len*.5+Math.sign(len)*6,ay);ctx.lineTo(ax+len*.5-Math.sign(len)*2,ay-4);ctx.lineTo(ax+len*.5-Math.sign(len)*2,ay+4);ctx.closePath();ctx.fill();
   ctx.restore();
   for(const p of layout.moorings)ship({...at(p),angle:-1.7},true,1.25,{kind:'Neutral merchant',speed:0});
+  // G9: Animated breakwater foam ripples & fluttering harbour wind-sock
+  ctx.save();
+  for(let ri=0;ri<3;ri++){
+    const rf=(h.time*.7+ri*.33)%1;
+    ctx.strokeStyle='rgba(235,248,246,'+((1-rf)*.35)+')';ctx.lineWidth=1.2;
+    ctx.beginPath();
+    ctx.moveTo(0,295-rf*9);ctx.lineTo(Math.max(0,left-6),295-rf*9);
+    ctx.moveTo(Math.min(W,right+6),295-rf*9);ctx.lineTo(W,295-rf*9);
+    ctx.stroke();
+  }
+  const sockX=52,sockY=86,sockDir=Math.sign(drift||1),sockLen=14+Math.min(18,Math.abs(drift)*2.2);
+  ctx.strokeStyle='#d4b06a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sockX,sockY+16);ctx.lineTo(sockX,sockY-10);ctx.stroke();
+  ctx.fillStyle='#d9534f';ctx.beginPath();
+  ctx.moveTo(sockX,sockY-10);
+  ctx.lineTo(sockX+sockDir*sockLen,sockY-7+Math.sin(h.time*8)*2.5);
+  ctx.lineTo(sockX+sockDir*(sockLen-4),sockY-2+Math.sin(h.time*8+1)*2.5);
+  ctx.lineTo(sockX,sockY-3);ctx.closePath();ctx.fill();
+  ctx.restore();
   // Bobbing channel buoys at breakwater entrance
   const bob=Math.sin(h.time*3.2)*2;
   ctx.fillStyle='#d9534f';ctx.beginPath();ctx.arc(left+10,295+bob,4,0,Math.PI*2);ctx.fill();
@@ -149,7 +167,16 @@ function harbourDraw(){
     const flap=Math.sin(h.time*7+i*2)*4;
     ctx.beginPath();ctx.moveTo(gx-6,gy+flap);ctx.quadraticCurveTo(gx-3,gy-3,gx,gy);ctx.quadraticCurveTo(gx+3,gy-3,gx+6,gy+flap);ctx.stroke();
   }
-  ctx.strokeStyle='#f1cb72';ctx.lineWidth=3;ctx.beginPath();ctx.arc(layout.berth,110,30,0,Math.PI*2);ctx.stroke();
+  // G9: Pulsing mooring-line guide once past the breakwaters at safe speed
+  if(h.passed&&s.speed<=.5){
+    ctx.save();
+    ctx.strokeStyle='rgba(255,230,148,'+(.5+.35*Math.sin(h.time*5))+')';ctx.lineWidth=2;
+    if(ctx.setLineDash)ctx.setLineDash([6,5]);
+    ctx.beginPath();ctx.moveTo(h.x+Math.cos(h.angle)*18,h.y+Math.sin(h.angle)*18);ctx.lineTo(layout.berth,110);ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle='#f1cb72';ctx.lineWidth=3;ctx.beginPath();ctx.arc(layout.berth,110,30+Math.sin(h.time*4)*1.5,0,Math.PI*2);ctx.stroke();
+  if(typeof updateWakeTrail==='function'){updateWakeTrail('harbour',h,s.speed);drawWakeTrail('harbour',1.05);}
   ship(h,false,1.05,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
 }
 const shipNames=['Lark','Freja','Indefatigable','Fortune','Mercury','Union'];
@@ -300,27 +327,38 @@ function smuggleDraw(){
   ctx.strokeStyle='#7ee0b0';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='#c8ffe4';ctx.textAlign='center';ctx.font='bold 14px Georgia';ctx.fillText('HIDDEN COVE',sm.cove.x,sm.cove.y+5);
   ctx.restore();
-  // Rocky reefs
+  // G8: Rocky reefs with animated foaming breakers
   for(const r of sm.reefs){
-    ctx.fillStyle='#2a3338';ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(170,210,220,.32)';ctx.lineWidth=2;ctx.stroke();
+    const foam=(wavePhase*1.1+r.x*.02)%1;
+    ctx.strokeStyle='rgba(205,238,245,'+((1-foam)*.45)+')';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(r.x,r.y,r.r+2+foam*8,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#242d33';ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(195,228,236,.42)';ctx.lineWidth=1.8;ctx.stroke();
   }
-  // Contraband crates
+  // G8: Contraband crates with bobbing lantern glint
   for(const c of sm.crates){
     if(c.taken)continue;
     const bob=Math.sin(wavePhase*4+c.x)*2;
+    const glint=.22+.14*Math.sin(wavePhase*5+c.y);
+    ctx.fillStyle='rgba(255,220,120,'+glint+')';ctx.beginPath();ctx.arc(c.x,c.y+bob,14,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#d49b4b';ctx.fillRect(c.x-7,c.y-7+bob,14,14);
     ctx.strokeStyle='#ffe7a8';ctx.lineWidth=1.5;ctx.strokeRect(c.x-7,c.y-7+bob,14,14);
   }
-  // British patrol boats & sweeping lantern cones
+  // G8: British patrol boats & volumetric radial lantern cones
   for(const pt of sm.patrols){
     ctx.save();
-    ctx.fillStyle=sm.caught>0?'rgba(255,95,75,.34)':'rgba(255,230,140,.22)';
+    const lg=ctx.createRadialGradient?ctx.createRadialGradient(pt.x,pt.y,6,pt.x,pt.y,pt.range):null;
+    if(lg&&lg.addColorStop){
+      if(sm.caught>0){lg.addColorStop(0,'rgba(255,115,82,.48)');lg.addColorStop(.7,'rgba(255,95,75,.24)');lg.addColorStop(1,'rgba(255,95,75,0)');}
+      else{lg.addColorStop(0,'rgba(255,242,176,.42)');lg.addColorStop(.68,'rgba(255,226,136,.18)');lg.addColorStop(1,'rgba(255,226,136,0)');}
+      ctx.fillStyle=lg;
+    }else ctx.fillStyle=sm.caught>0?'rgba(255,95,75,.34)':'rgba(255,230,140,.22)';
     ctx.beginPath();ctx.moveTo(pt.x,pt.y);ctx.arc(pt.x,pt.y,pt.range,pt.angle-pt.arc,pt.angle+pt.arc);ctx.closePath();ctx.fill();
     ctx.restore();
     ship({x:pt.x,y:pt.y,angle:pt.angle},true,.9,{kind:'British privateer',speed:.4});
   }
-  // Player longboat
+  // Player longboat + curved wake ribbon
+  if(typeof updateWakeTrail==='function'){updateWakeTrail('smuggle',sm,.8);drawWakeTrail('smuggle',.9);}
   ship(sm,false,.9,{speed:.8,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
   // HUD timer overlay
   ctx.fillStyle='rgba(10,24,32,.75)';ctx.fillRect(14,14,220,30);
