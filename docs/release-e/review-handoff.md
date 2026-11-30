@@ -1,6 +1,6 @@
 # Release E independent playtest handoff
 
-Candidate gameplay commit: `c6113053d54c5469b0425eeadd6f0c1b478c0aa4`. Start from the checkout using the instructions in the [Release E tracker](README.md). The published Pages build may use a different commit.
+Candidate gameplay commit: `047b679116d661875afa828abe6db7547e418c80`. Start from the checkout using the instructions in the [Release E tracker](README.md). The published Pages build may use a different commit.
 
 ## Unfamiliar-player sessions
 
