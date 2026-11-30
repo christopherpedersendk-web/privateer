@@ -269,7 +269,8 @@ function campaignContactActions(contact){
   if(!s.warMap)return '';
   const risk=contact.kind==='Neutral merchant'?'Neutral · lawful hail':
     contact.kind==='British merchant'?'British merchant · prize eligible':
-    'British combatant · '+contact.guns+' estimated guns';
+    'British combatant · '+contact.guns+' estimated guns'+
+      (regionalCommanders[contact.home]?' · '+regionalCommanders[contact.home]:'');
   return '<div class="contact-options"><small>'+risk+'</small>'+
     act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
     act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
@@ -290,7 +291,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   for(const c of s.traffic){if(campaignPatrolUnavailable(c))continue;c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
-  const chaseR=((nearBlockade?44:36)+notoriety*3)*vis;
+  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0))*vis;
   if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
   else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));

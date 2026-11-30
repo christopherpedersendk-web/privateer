@@ -389,7 +389,7 @@ function progressionAction(action) {
   if(action==='helsingorRelief'){deliverHarbourRelief();return true;}
   if(action==='acceptHelsingorDispatch'){acceptHelsingorDispatch();return true;}
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}
-  if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
+  if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;if(s.warMap)logTransaction('RoyalHonour',{rank:s.rank,total:0});GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
   if(action==='guns') {
     const next=nextGunTier();if(next&&s.cash>=gunCost()){const total=gunCost();s.cash-=total;s.cannons=next;logTransaction('Cannons',{count:next,total});GameAudio.play('trade');record(next+' mounted guns installed.');}return true;
   }

@@ -388,3 +388,18 @@ test('royal dispatch respects rank and tactical orders yield to the manual helm'
     locked&&royal&&rigging&&manual&&s.fight.player.target!==null&&s.speed===1
   `),true);
 });
+
+test('regional convoy losses, rival encounters and a shortage premium survive save reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});strategicPort(1).control='liberated';
+    const convoy={kind:'British merchant',home:2};
+    recordRegionalPatrolLoss(convoy);recordRegionalPatrolLoss(convoy);
+    recordRegionalEncounter({kind:'British warship',home:2});
+    s.blockades[2]={kind:'shortage',good:1,untilDay:12};
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const depleted=campaignPatrolUnavailable(convoy)&&recoveryCargoRate(2)===36&&regionalStrategy().rivals[2]===1;
+    advance(8);
+    depleted&&!campaignPatrolUnavailable(convoy)&&regionalStrategy().convoyLosses[2]===1
+  `),true);
+});

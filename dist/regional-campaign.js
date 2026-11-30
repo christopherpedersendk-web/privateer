@@ -1,6 +1,10 @@
 const regionalPatrolInterval=8;
 const fleetSupportInterval=6;
 const campaignDestination=2;
+const regionalCommanders=Object.freeze({
+  1:'Commander Harcourt',2:'Captain Mercer',4:'Captain Rowley',
+  5:'Commander Blake',6:'Captain Fenwick',7:'Commander Ashcombe'
+});
 
 function regionalFleet(state=s){
   return state.prizes.filter(prize=>prize.status==='Settled'&&
@@ -18,12 +22,14 @@ function nationalRecovery(state=s){
 function hydrateRegionalStrategy(raw,day){
   const control=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,1000000):0;
   const losses=Object.keys(harbourProfiles).map(Number).map(id=>[id,Math.min(3,control(raw?.losses?.[id]))]);
+  const convoyLosses=Object.keys(harbourProfiles).map(id=>[id,Math.min(2,control(raw?.convoyLosses?.[id]))]);
+  const rivals=Object.keys(harbourProfiles).map(id=>[id,control(raw?.rivals?.[id])]);
   const threat=raw?.threat;
   const validThreat=threat&&Object.hasOwn(harbourProfiles,threat.port)&&Number.isSafeInteger(threat.due)&&threat.due>0;
   const fleetRoute=raw?.fleetRoute;
   const validRoute=fleetRoute&&Object.hasOwn(harbourProfiles,fleetRoute.port)&&
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
-  return {fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
+  return {convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
     nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
 }
@@ -31,18 +37,28 @@ function regionalStrategy(){
   return s.warMap.strategy??=hydrateRegionalStrategy(null,s.day);
 }
 function campaignPatrolHome(kind,from,to){
-  if(kind!=='British warship'&&kind!=='British privateer')return null;
+  if(kind==='Neutral merchant')return null;
   return Object.hasOwn(harbourProfiles,from)?from:Object.hasOwn(harbourProfiles,to)?to:null;
 }
 function campaignPatrolUnavailable(contact){
   if(!s.warMap||contact.home===null||contact.home===undefined)return false;
   const port=strategicPort(contact.home);
-  return port.control==='liberated'||(regionalStrategy().losses[contact.home]??0)>=1;
+  const strategy=regionalStrategy();
+  if(contact.kind==='British merchant')return strategy.convoyLosses[contact.home]>=2;
+  return port.control==='liberated'||(strategy.losses[contact.home]??0)>=1;
+}
+function recordRegionalEncounter(contact){
+  if(!s.warMap||contact.kind==='British merchant'||!Object.hasOwn(regionalCommanders,contact.home))return;
+  regionalStrategy().rivals[contact.home]++;
 }
 function recordRegionalPatrolLoss(fight){
   if(!s.warMap||fight.home===null||fight.home===undefined||!Object.hasOwn(harbourProfiles,fight.home))return;
   const map=regionalStrategy();
   const local=strategicPort(fight.home);
+  if(fight.kind==='British merchant'){
+    map.convoyLosses[fight.home]=Math.min(2,map.convoyLosses[fight.home]+1);
+    return;
+  }
   if(map.losses[fight.home]>=3||local.control==='liberated')return;
   map.losses[fight.home]++;
   map.navalDefeats++;
@@ -55,6 +71,7 @@ function advanceNationalCampaign(){
   if(s.day>=war.nextPatrol){
     war.nextPatrol=s.day+regionalPatrolInterval;
     for(const id of Object.keys(harbourProfiles)){
+      if(war.convoyLosses[id]>0)war.convoyLosses[id]--;
       if(war.losses[id]<1||strategicPort(id).control==='liberated')continue;
       war.losses[id]--;
       strategicPort(id).presence=Math.min(100,strategicPort(id).presence+5);
@@ -103,11 +120,17 @@ function campaignConclusion(){
   const finished=s.events.some(event=>event.id==='campaign-final-delivered');
   const strategy=regionalStrategy();
   const threat=strategy.threat;
+  const rivals=Object.keys(regionalCommanders).filter(id=>strategy.rivals[id]>0).map(id=>
+    regionalCommanders[id]+' at '+ports[id]+' · '+strategy.rivals[id]+' encounters');
+  const depleted=Object.keys(strategy.convoyLosses).filter(id=>strategy.convoyLosses[id]>0)
+    .map(id=>ports[id]+' '+(2-strategy.convoyLosses[id])+'/2 merchant convoy reserve');
   return '<section><h2>National recovery</h2><p>'+result.recovered.length+' of '+Object.keys(harbourProfiles).length+
     ' harbours liberated · '+result.ships+' active fleet vessels · '+result.stores+' regional supplies · '+result.support+
     ' regional support.</p>'+
     (hasRegionalOperations()?'<p>British notoriety '+Math.min(3,Math.floor(strategy.navalDefeats/2))+
       '/3 · reinforcement check Day '+strategy.nextPatrol+' · Danish support sailing Day '+strategy.nextSupport+'.</p>':'')+
+    (rivals.length?'<p>Known British commanders: '+rivals.join(' · ')+'.</p>':'')+
+    (depleted.length?'<p>British convoy shortages: '+depleted.join(' · ')+'.</p>':'')+
     (strategy.fleetRoute&&result.ships?'<p>Danish support passage reported toward '+ports[strategy.fleetRoute.port]+'.</p>':'')+
     (threat?'<p>British raid expected at '+ports[threat.port]+' on Day '+threat.due+
       '. A regional defence ship or 65 local support can protect the stores.</p>':'')+
@@ -133,9 +156,11 @@ function completeNationalCampaign(port){
 
 function careerTimeline(){
   if(!s.warMap)return '';
-  const fitting=s.transactions.filter(t=>['BrigRefit','HullExpansion','Prize','Courier','HarbourRelief'].includes(t.type))
+  const fitting=s.transactions.filter(t=>['BrigRefit','HullExpansion','Prize','Courier','HarbourRelief','OfficerService','RoyalHonour'].includes(t.type))
     .map(t=>({day:t.day,label:{BrigRefit:'Brig refit',HullExpansion:'Hull reconstruction',Prize:'Prize adjudication',
-      Courier:'Resistance dispatch',HarbourRelief:'Helsingør relief'}[t.type]}));
+      Courier:'Resistance dispatch',HarbourRelief:'Helsingør relief',
+      OfficerService:(t.officerAction==='hire'?'Joined the brig: ':'Left the brig: ')+(t.name??'Officer'),
+      RoyalHonour:titles[t.rank]??'Royal honour'}[t.type]}));
   const service=s.events.filter(e=>typeof e.id==='string'&&
     /^(first-harbour-liberated|harbour-liberated-|fleet-|campaign-final-delivered)/.test(e.id))
     .map(e=>({day:e.day,label:e.type}));

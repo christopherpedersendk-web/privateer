@@ -15,7 +15,13 @@ const harbourProfiles=Object.freeze({
   7:{role:'Resistance intelligence hub',good:2,rate:50,supplies:55,resistance:80,support:36,presence:25,finalCargo:4}
 });
 function recoveryCargo(id){return harbourProfiles[id]?.good??0;}
-function recoveryCargoRate(id){return harbourProfiles[id]?.rate??blockadeSupplyRate;}
+function recoveryCargoRate(id){
+  const regular=harbourProfiles[id]?.rate??blockadeSupplyRate;
+  const shortage=s.blockades?.[id];
+  const urgent=hasRegionalOperations()&&shortage?.kind==='shortage'&&shortage.untilDay>=s.day&&
+    shortage.good===recoveryCargo(id);
+  return regular+(urgent?4:0);
+}
 function liberationReady(port,id=liberationPort){
   const requirement=harbourProfiles[id];
   return !!requirement&&['blockaded','contested','military'].includes(port.control)&&
@@ -75,6 +81,7 @@ function harbourReadiness(id,port){
     (id===2?' · Restored naval repair yard':id===5?' · Discount provisions station':'');
   return ' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
     ' · British presence '+port.presence+' (maximum '+goal.presence+') · Danish support '+port.support+'/'+goal.support+
+    (recoveryCargoRate(id)>(goal.rate??blockadeSupplyRate)?' · Urgent shortage premium active':'')+
     (liberationReady(port,id)?' · Final run requires '+goal.finalCargo+' crates.':'');
 }
 function blockadeEntry(port,approach='channel'){
