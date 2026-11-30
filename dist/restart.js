@@ -10,7 +10,9 @@ el('newGame').addEventListener('click',()=>{
     ?'Accept command of a merchant brig and begin your campaign in Copenhagen.'
     :'This replaces your saved campaign and starts you in Copenhagen with a fresh brig.';
   el('commissionOpening').open=firstCommission;
-  el('restartOpening').textContent=CampaignFoundation.opening.join(' ');
+  el('restartOpening').innerHTML='<figure class="commission-scene"><img src="assets/harbor-0.webp" alt="Illustration of the Copenhagen waterfront"><figcaption>Copenhagen · Autumn 1807</figcaption></figure>'+
+    '<p>Copenhagen was Denmark’s naval base and a port for merchants entering the Baltic.</p>'+
+    CampaignFoundation.opening.map(line=>'<p>'+line+'</p>').join('');
   el('captainName').value='';
   el('brigName').value='';
   el('captainAmbition').value='freeAdventure';
@@ -25,6 +27,9 @@ restartDialog.addEventListener('close',()=>{
   }
   restartDialog.returnValue='';
   firstCommission=false;
+  commandReport=null;
+  chartLayer='navigation';
+  ordersCollapsed=false;
   s=fresh({
     modular:true,
     captain:el('captainName').value,

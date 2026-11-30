@@ -1,0 +1,144 @@
+/* Commissioned campaign surfaces. The legacy layout retains its original spacing. */
+body[data-commissioned="true"] {
+  --teal-deep: #142c38;
+  --teal-hud: #193644;
+  --bg-page: #eae3d3;
+  --bg-surface: #fbf7ed;
+  --bg-surface-alt: #efe7d5;
+  --brass: #a87b39;
+}
+
+[data-commissioned="true"] #tabs { padding: .5rem; gap: .35rem; }
+[data-commissioned="true"] .command-nav { gap: .25rem; }
+[data-commissioned="true"] .command-nav button { min-height: 36px; }
+[data-commissioned="true"] .command-subnav { justify-content: flex-start; }
+[data-commissioned="true"] .command-subnav button { flex: 0 1 auto; }
+[data-commissioned="true"] #panel { padding: .75rem; }
+[data-commissioned="true"]:not([data-mode="combat"]) [data-gauge="morale"]:not(.gauge-warn),
+[data-commissioned="true"]:not([data-mode="combat"]) [data-gauge="rigging"]:not(.gauge-warn),
+[data-commissioned="true"][data-mode="sailing"] .locker { display: none; }
+[data-commissioned="true"].ledger-open:not([data-mode="port"]) #ledger {
+  inset: .5rem .5rem .5rem auto;
+  width: min(38vw, 36rem);
+}
+
+body[data-commissioned="true"][data-mode="port"] .deck {
+  height: clamp(13rem, 35dvh, 23rem);
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, .78fr);
+}
+body[data-commissioned="true"][data-mode="port"] #orders { overflow-y: auto; }
+body[data-commissioned="true"][data-mode="port"] #ledger { min-height: 10rem; }
+.command-warning {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .4rem;
+  padding: .25rem .55rem;
+  border-inline-start: 3px solid #9a5522;
+  background: #faebd1;
+  color: #582c19;
+  font-size: .85rem;
+}
+.command-warning[hidden], #commandReport[hidden] { display: none; }
+.command-warning button, .orders-toggle { font-size: .8rem; }
+.command-kicker, .brig-ends {
+  color: var(--ink-muted);
+  font: 600 .72rem/1.3 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.harbour-command h2 { margin: 0; font: bold 1.55rem/1.1 var(--font-serif); }
+.voyage-prep { margin-block: .35rem; }
+.voyage-prep summary { cursor: pointer; font-weight: 650; }
+.readiness-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem;
+  padding: 0;
+  margin: .35rem 0;
+  list-style: none;
+}
+.readiness-list button {
+  display: grid;
+  width: 100%;
+  min-height: 42px;
+  text-align: left;
+  padding: .35rem;
+}
+.readiness-list span { color: var(--ink-muted); font-size: .75rem; }
+.readiness-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-block: .3rem; }
+.harbour-opportunity { font-size: .82rem; }
+.harbour-opportunity button { padding: .2rem .4rem; }
+.command-objective { color: var(--ink-on-dark-muted); font-size: .82rem; }
+.blockade-briefing { flex-basis: 100%; font-size: .82rem; }
+.blockade-briefing summary { cursor: pointer; }
+#chartLayer { width: min(11rem, 27vw); min-width: 0; }
+#chartLayer[hidden], #chartIntelligence:empty { display: none; }
+[data-orders-collapsed="true"] #sailingOrders { display: none; }
+#sailingOrders { display: grid; gap: .25rem; }
+
+body[data-mode="port"][data-planning-chart="true"] #water,
+body[data-mode="port"][data-planning-chart="true"] .bar { display: flex; }
+body[data-mode="port"][data-planning-chart="true"] #portPicture { display: none; }
+body[data-mode="port"][data-planning-chart="true"] .deck {
+  grid-template-columns: minmax(0, 2.45fr) minmax(18rem, 1fr);
+}
+
+.brig-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .75rem; }
+.brig-plan { margin: .55rem 0; }
+.brig-plan figcaption { font-weight: 700; }
+.brig-ends { display: flex; justify-content: space-between; }
+.brig-plan .brig-schematic {
+  min-height: 2rem;
+  margin: .2rem 0;
+  border-radius: .2rem 80% 75% .5rem / .2rem 55% 60% .5rem;
+}
+.brig-plan .brig-schematic span { min-width: 0; padding: 0; }
+.brig-plan .brig-legend li { display: flex; align-items: center; gap: .35rem; font-size: .77rem; }
+.brig-legend li span { width: .75rem; height: .75rem; border: 1px solid #6f6b61; border-radius: 2px; }
+.compartment-structure { background: #bd985a; }
+.compartment-cabin { background: #e5ba72; }
+.compartment-guns { background: #783e3c; }
+.compartment-crew { background: #496575; }
+.compartment-officers { background: #254050; }
+.compartment-provisions { background: #799464; }
+.compartment-magazine { background: #a14d29; }
+.compartment-cargo { background: #347367; }
+.compartment-fittings { background: #655479; }
+.compartment-free { background: repeating-linear-gradient(45deg, #f8f2e4 0 4px, #d6cebc 4px 5px); }
+.refit-status { padding: .35rem .5rem; background: var(--bg-surface-alt); }
+[data-action^="brig-more-"], [data-action^="brig-less-"] { min-width: 36px; min-height: 36px; }
+
+.commission-scene { margin: .45rem 0; }
+.commission-scene img { display: block; width: 100%; max-height: 9rem; object-fit: cover; object-position: center; }
+.commission-scene figcaption { padding-block-start: .25rem; font-size: .85rem; }
+#restartDialog { max-height: calc(100dvh - 1rem); overflow: auto; }
+
+#commandReport { flex: none; max-height: 17dvh; overflow-y: auto; background: var(--bg-surface); border: 1px solid var(--border-subtle); }
+.passage-report { padding: .4rem .65rem; }
+.passage-report h3, .passage-report p { margin: 0 0 .25rem; }
+.command-readings { display: flex; flex-wrap: wrap; column-gap: .9rem; row-gap: .15rem; margin: .25rem 0; }
+.command-readings div { display: flex; gap: .25rem; font-size: .8rem; }
+.command-readings dt { font-weight: 650; }
+.command-readings dd { margin: 0; }
+
+@media (max-width: 700px) {
+  [data-commissioned="true"] .command-nav button { min-height: 38px; }
+  [data-commissioned="true"] #panel { padding: .5rem; }
+  [data-commissioned="true"].ledger-open:not([data-mode="port"]) #ledger {
+    inset: auto .35rem .35rem;
+    width: auto;
+    height: min(55dvh, 30rem);
+  }
+  [data-commissioned="true"] .harbour-command h2 { font-size: 1.15rem; }
+  body[data-commissioned="true"][data-mode="port"] main { overflow-y: auto; }
+  body[data-commissioned="true"][data-mode="port"] .deck { height: auto; }
+  body[data-commissioned="true"][data-mode="port"] #orders { max-height: 27dvh; }
+  body[data-mode="port"][data-planning-chart="true"] .chart { height: 33dvh; }
+  body[data-planning-chart="true"] .bar strong { display: none; }
+  body[data-mode="port"][data-planning-chart="true"] #orders { max-height: 20dvh; }
+  [data-commissioned="true"][data-mode="sailing"] #orders { max-height: min(38dvh, 15rem); }
+  .command-warning { font-size: .75rem; }
+  .brig-plan .brig-legend { gap: 0 .2rem; }
+  [data-action^="brig-more-"], [data-action^="brig-less-"] { min-width: 39px; min-height: 39px; }
+}

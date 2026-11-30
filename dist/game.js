@@ -137,7 +137,7 @@ function updateCommandSettings(){
   el('settingsToggle').hidden=!s.brig;
   el('newGame').textContent=firstCommission?'Start commission':'New game';
 }
-function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
+function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();renderCommandContext();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
 if(tab==='Credits'){el('panel').replaceChildren(el('credits').content.cloneNode(true));GameAudio.syncControls();return}
 let content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
 if(tab==='Market'&&!f)content+=harbourReliefPanel()+portConditionStrip()+quickPrepStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
@@ -145,6 +145,7 @@ if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>
 if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
 if(tab==='Chart')content=expeditionPlanner()+warMapJournal()+campaignConclusion();
+if(tab==='Crown'&&s.brig)content+=warMapJournal();
 if(tab==='Journal')content+=commissionJournal()+campaignChapters()+expeditionHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
@@ -185,7 +186,12 @@ document.addEventListener('click',e=>{
   if(b.dataset.tab){tab=b.dataset.tab;render();return}
   let a=b.dataset.action;if(!a||b.disabled)return;
   let f=s.fight;
-  if(progressionAction(a)||campaignAction(a)||(typeof lootHazardsAction==='function'&&lootHazardsAction(a))||(typeof systemsAction==='function'&&systemsAction(a))||oceanAction(a)){render();return}
+  if(commandAction(a)||progressionAction(a)||campaignAction(a)||(typeof lootHazardsAction==='function'&&lootHazardsAction(a))||(typeof systemsAction==='function'&&systemsAction(a))||oceanAction(a)){
+    const editingRefit=a.startsWith('brig-')&&document.activeElement===b;
+    render();
+    if(editingRefit)el('panel').querySelector('button[data-action="'+a+'"]:enabled')?.focus({preventScroll:true});
+    return;
+  }
   if(f||s.voyage||s.smuggle||s.harbour)return;
   if(handlePortTransaction(a)){render();return}
   if(a==='work'){advance(1);s.cash+=8;record('A day on the quay earns 8 rdl.');trackPrizes()}

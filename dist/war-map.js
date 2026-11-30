@@ -109,7 +109,11 @@ function finishBlockadeRun(mission,success,msg){
   s.voyage.stopped=true;
   s.voyage.clearPort=mission.port;
   port.observed=s.day;
-  if(!success){record(msg+' Returned to open water.');return;}
+  if(!success){
+    setCommandReport('Blockade report',msg+' Returned to open water.',[['Harbour',ports[mission.port]],['Crates delivered',0]]);
+    record(msg+' Returned to open water.');return;
+  }
+  const before={...port};
   const good=recoveryCargo(mission.port);
   const liberates=mission.liberation&&liberationReady(port,mission.port)&&
     s.cargo[good]>=harbourProfiles[mission.port].finalCargo;
@@ -134,6 +138,11 @@ function finishBlockadeRun(mission,success,msg){
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
+  setCommandReport('Blockade report',ports[mission.port]+(liberates?' is free.':' landing completed.'),[
+    ['Cargo delivered',grain+' '+goods[good].toLowerCase()+' crates'],['Supply payment',payment+' rdl.'],
+    ['Local supplies',before.supplies+' → '+port.supplies],['Resistance',before.resistance+' → '+port.resistance],
+    ['British presence',before.presence+' → '+port.presence],['Danish support',before.support+' → '+port.support]
+  ]);
   beginHarbourApproach(mission.port);
 }
 

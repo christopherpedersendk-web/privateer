@@ -115,6 +115,7 @@ function updateHUD(){
   ].join('|');
   if(reading===lastReading)return;
   lastReading=reading;
+  updateCommandWarning();
   const hours=String(Math.floor(minutes/60)).padStart(2,'0');
   const time=hours+':'+String(minutes%60).padStart(2,'0');
   const foodPct=Math.min(100,Math.round((daysLeft/10)*100));
