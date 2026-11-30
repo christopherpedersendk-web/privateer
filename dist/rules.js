@@ -211,7 +211,7 @@ function handlePortTransaction(action) {
 function requiredCrew(f) {return f.kind==='British warship'?10:6;}
 function prizeValue(f) {return Math.round((f.kind==='British warship'?300:170)*(.4+.6*f.h/100));}
 function prizeJournal() {
-  return '<h2>Prize and service journal</h2>'+s.prizes.slice().reverse().map(p=>'<p><b>'+p.name+'</b> · '+p.status+' · assessed '+p.value+' rdl. · crew '+p.crew+' · due day '+p.due+(p.risk!=null?' · loss risk '+Math.round(p.risk*100)+'%':'')+(p.settledDay?' · settled day '+p.settledDay+' · '+(p.rejoinedCrew??p.crew)+' rejoined, '+(p.dischargedCrew||0)+' discharged ashore':'')+'</p>').join('')+'<h3>Royal evidence</h3>'+s.events.slice().reverse().map(e=>'<p>Day '+e.day+' · '+e.type+' · '+e.value+' service</p>').join('');
+  return '<h2>Prize and service journal</h2>'+s.prizes.slice().reverse().map(p=>'<p><b>'+sysEsc(p.name)+'</b> · '+p.status+' · assessed '+p.value+' rdl. · crew '+p.crew+' · due day '+p.due+(p.risk!=null?' · loss risk '+Math.round(p.risk*100)+'%':'')+(p.settledDay?' · settled day '+p.settledDay+' · '+(p.rejoinedCrew??p.crew)+' rejoined, '+(p.dischargedCrew||0)+' discharged ashore':'')+'</p>').join('')+'<h3>Royal evidence</h3>'+s.events.slice().reverse().map(e=>'<p>Day '+e.day+' · '+e.type+' · '+e.value+' service</p>').join('');
 }
 function trackPrizes() {
   for(const p of s.prizes) {
@@ -221,17 +221,31 @@ function trackPrizes() {
     }
     if(p.status==='Rejected'&&!p.returned) {s.crew=Math.min(crewCapacity(),s.crew+p.crew);p.returned=true;}
     if(p.status!=='Awaiting collection'||s.p!==0||s.voyage||s.fight)continue;
-    p.status='Settled';p.settledDay=s.day;
-    if(!eventOnce('settle-'+p.id,'Prize settlement',0))continue;
+    if(s.warMap){p.status='Adjudicated';record(p.name+' cleared by the prize court. Choose a disposition in Crown.');continue;}
+    settleDeliveredPrize(p,'sell');
+  }
+}
+function settleDeliveredPrize(p,disposition){
+    if(p.status!=='Awaiting collection'&&p.status!=='Adjudicated')return;
+    if(!eventOnce('settle-'+p.id,'Prize settlement',0))return;
+    p.status='Settled';p.settledDay=s.day;p.disposition=disposition;
+    if(disposition==='donate'){
+      p.refitUntil=s.day+3;
+      const port=strategicPort(liberationPort);
+      port.support=Math.min(100,port.support+20);
+      port.presence=Math.max(0,port.presence-10);
+      port.observed=s.day;
+    }
     p.rejoinedCrew=Math.min(p.crew,crewCapacity()-s.crew);p.dischargedCrew=p.crew-p.rejoinedCrew;s.crew+=p.rejoinedCrew;
-    const debtRepaid=Math.min(s.debt||0,p.value);
-    const netPayout=p.value-debtRepaid;
+    const award=disposition==='sell'?p.value:0;
+    const debtRepaid=Math.min(s.debt||0,award);
+    const netPayout=award-debtRepaid;
     s.debt=Math.max(0,(s.debt||0)-debtRepaid);
     s.cash+=netPayout;
     logTransaction('Prize',{prize:p.id,total:netPayout,debtRepaid});
-    if(p.kind==='British warship'||p.level>=7)royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
+    if(disposition==='donate')royalService('fleet-'+p.id,35,'Vessel donated to the Danish Navy');
+    else if(p.kind==='British warship'||p.level>=7)royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
     GameAudio.play('prize');record(p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.');
-  }
 }
 function demandSurrender() {
   const f=s.fight;if(!f||f.surrender||paused)return false;
@@ -286,7 +300,7 @@ function resolvePrize(action) {
     const distance=gap(s.voyage||at(DENMARK.ports[s.p]),at(DENMARK.ports[0]));
     const days=Math.max(1,Math.ceil(distance/140));
     const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
-    s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
+    s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,armament:f.guns,remainingCrew:Math.round(f.c),cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
     finish(f.name+' dispatched to Copenhagen · '+days+' day(s) · '+Math.round(risk*100)+'% loss risk.');
   } else if(action==='scuttle'){if(typeof scuttleSalvage==='function')scuttleSalvage(f);else finish(f.name+' scuttled. No captured-vessel settlement.');}
   else if(action==='release')finish(f.name+' released.');
@@ -310,7 +324,7 @@ function progressionPanel(tab,away) {
   }
   if(tab!=='Crown')return '';
   const rule=promotionRules[s.rank],have=crownEvidence();
-  let html='';
+  let html=admiraltyFleet(away);
   if(s.won){
     html+='<div class="victory-banner"><h3>Ennobled Captain of the Kattegat</h3><p>Campaign complete on Day '+s.day+' · '+s.standing+' Crown service · '+have.warships+' warships settled · '+s.cash+' rdl. purse. You may continue sailing freely or start a new commission.</p></div>';
   }
@@ -327,6 +341,7 @@ function progressionPanel(tab,away) {
 }
 function progressionAction(action) {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+  if(fleetDisposition(action))return true;
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}
   if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
   if(action==='guns') {

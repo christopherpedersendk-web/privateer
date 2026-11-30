@@ -87,3 +87,74 @@ test('modular ammunition, provision and officer bounds apply to live transaction
     s.cash===cash && s.grain===29 && s.cargo[0]===1 && s.ammo[0]===72 && s.officers.length===0
   `),true);
 });
+
+test('blockade entry and retreat preserve the voyage and manifest across a reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.cargo[0]=6;
+    s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
+    enterHarbour(6);
+    const closed=!s.harbour&&!s.smuggle;
+    enterHarbour(1);
+    const running=!!s.smuggle&&!s.harbour&&s.smuggle.mission.grain===6;
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    campaignAction('smuggleAbort');
+    closed&&running&&!s.smuggle&&!s.harbour&&s.voyage.clearPort===1&&s.p===0&&
+      s.cargo[0]===6&&s.cash===300&&s.day===2&&strategicPort(1).supplies===20
+  `),true);
+});
+
+test('one successful blockade run delivers its manifest and cannot settle twice',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.cargo[0]=8;
+    s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
+    enterHarbour(1);
+    endSmuggleRun('Reached the cove.',true);
+    endSmuggleRun('Reached the cove.',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    s.p===0&&s.harbour.port===1&&s.cargo[0]===2&&s.cash===384&&s.day===2&&
+      strategicPort(1).supplies===50&&strategicPort(1).resistance===49&&
+      s.transactions.filter(entry=>entry.type==='BlockadeSupply').length===1
+  `),true);
+});
+
+test('merchant supplies can unlock liberation and an optional paid first expansion',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
+    for(let i=0;i<3;i++){s.cargo[0]=6;approach();endSmuggleRun('Reached the cove.',true);}
+    const ready=liberationReady(strategicPort(1))&&s.brig.tier===0;
+    s.cargo[0]=4;approach();
+    const operation=s.smuggle.mission.liberation;
+    endSmuggleRun('Reached the cove.',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    approach();
+    const reopened=!!s.harbour&&!s.smuggle;
+    s.harbour=null;s.voyage=null;s.p=1;s.cargo[1]=4;
+    const cash=s.cash,day=s.day;
+    brigAction('brig-expand');
+    brigAction('brig-expand');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    ready&&operation&&reopened&&s.brig.tier===1&&s.cash===cash-180&&s.day===day+5&&
+      s.cargo[1]===0&&strategicPort(1).control==='liberated'&&s.brig.layout.cargo===32
+  `),true);
+});
+
+test('the prize court settles donations once only after dispatch arrival',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=18;
+    s.prizes.push({id:'test-prize',name:'Test prize',kind:'British warship',status:'In transit',crew:6,value:200,due:3});
+    fleetDisposition('fleet-donate-0');
+    const pending=s.prizes[0].status==='In transit'&&strategicPort(1).support===10;
+    advance(2);trackPrizes();
+    const adjudicated=s.prizes[0].status==='Adjudicated';
+    fleetDisposition('fleet-donate-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    fleetDisposition('fleet-sell-0');
+    pending&&adjudicated&&s.prizes[0].status==='Settled'&&s.prizes[0].disposition==='donate'&&
+      s.cash===300&&s.crew===24&&strategicPort(1).support===30&&s.prizes[0].refitUntil===6
+  `),true);
+});

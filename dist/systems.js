@@ -221,7 +221,7 @@ function tickBlockades() {
     const portId = kind === 'blockade'
       ? 1 + Math.floor(random() * (ports.length - 1))
       : Math.floor(random() * ports.length);
-    if (!s.blockades[portId]) {
+    if (!s.blockades[portId] && strategicPort(portId)?.control!=='liberated') {
       const good = Math.floor(random() * 4);
       const duration = 5 + Math.floor(random() * 6);
       s.blockades[portId] = { kind, good, untilDay: s.day + duration };

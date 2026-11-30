@@ -11,7 +11,7 @@ const GameSave = (() => {
     return out;
   }
   function fresh(stock, options) {
-    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -69,7 +69,7 @@ const GameSave = (() => {
     value.transactions=value.transactions.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(cleanObj);
     for(const key of ['marketBook','reports','observations'])value[key]=cleanObj(raw[key]);
     const unique = records => [...new Map(records.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map((x,i)=>{const c=cleanObj(x);const id=String(c.id??('legacy-'+i));c.id=id;return [id,c];})).values()];
-    value.prizes=unique(value.prizes).map(p=>({...p,name:String(p.name||'Prize'),value:Math.floor(number(p.value,0)),crew:Math.floor(number(p.crew,6,0,12)),due:number(p.due,value.day+1),status:['In transit','Awaiting collection','Settled','Lost at sea','Rejected'].includes(p.status)?p.status:'Rejected'}));
+    value.prizes=unique(value.prizes).map(p=>({...p,name:String(p.name||'Prize'),value:Math.floor(number(p.value,0)),crew:Math.floor(number(p.crew,6,0,12)),due:number(p.due,value.day+1),status:['In transit','Awaiting collection','Adjudicated','Settled','Lost at sea','Rejected'].includes(p.status)?p.status:'Rejected'}));
     value.dispatches=unique(value.dispatches);value.events=unique(value.events);
     // Phase 4-6 fields (schema v5)
     value.halfRations=!!raw.halfRations;
@@ -151,10 +151,16 @@ const GameSave = (() => {
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
-    const smuggle=!value.voyage&&!value.fight?hydrateSmuggle(raw.smuggle):undefined;
+    value.brig=hydrateBrig(raw.brig,value);
+    value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
+    const mission=raw.smuggle?.mission;
+    const strategic=value.warMap?.ports[mission?.port];
+    const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
+      strategic?.control==='blockaded'&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
+    const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
+    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,liberation:mission.port===liberationPort&&mission.liberation===true};
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
-    value.brig=hydrateBrig(raw.brig,value);
     if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);
     value.schemaVersion=schemaVersion;value.progressionEdition=1;
     return value;

@@ -467,7 +467,7 @@ test('configures the commissioned brig with normal desktop and touch controls', 
       await page.goto('/');
       await press(page.locator('#newGame'));
       await press(page.locator('#restartDialog button[value=restart]'));
-      await press(page.locator('[data-tab=Shipyard]'));
+      await press(page.getByRole('button', { name: 'Ship', exact: true }));
       await expect(page.locator('#panel')).toContainText('100/100 SSU allocated');
       await press(action('brig-less-berths'));
       await press(action('brig-more-cargo'));
@@ -484,4 +484,21 @@ test('configures the commissioned brig with normal desktop and touch controls', 
       await page.close();
     }
   }
+});
+
+test('sails to the Helsingør blockade and retreats without losing its grain manifest', async ({ page }) => {
+  const action = name => page.locator('[data-action="' + name + '"]');
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await action('buy0').click();
+  await page.locator('#dest').selectOption('1');
+  await action('sail').click();
+  await expect(page.getByRole('button', { name: 'Run blockade at Helsingør' })).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Run blockade at Helsingør' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-submode', 'smuggle');
+  await expect(page.locator('#orders')).toContainText('1 grain crates');
+  await action('smuggleAbort').click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('1/32');
 });

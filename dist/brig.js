@@ -42,13 +42,25 @@ function brigPanel(away){
   const preview=report.ok
     ?report.after.used+'/'+report.after.total+' SSU allocated · '+report.after.free+' free · '+report.before.usableBroadside+' → '+report.after.usableBroadside+' usable guns per broadside.'
     :report.reason;
+  const expansion=expansionOffer();
+  const deck=[
+    ['Structure',24,'structure'],['Guns',s.brig.layout.guns*2,'gun-deck'],
+    ['Accommodation',s.brig.layout.berths+s.brig.layout.officerCabins*4,'accommodation'],
+    ['Stores',s.brig.layout.provisions+s.brig.layout.magazine+s.brig.layout.cargo,'hold'],
+    ['Fittings',s.brig.layout.sailingFit*10+s.brig.layout.reinforcement*8+s.brig.layout.surgery*6,'fittings'],
+    ['Free',current.free,'free']
+  ];
+  const schematic='<div class="brig-schematic" aria-hidden="true">'+deck.filter(([,space])=>space>0)
+    .map(([label,space,kind])=>'<span class="brig-'+kind+'" style="flex-grow:'+space+'">'+space+'</span>').join('')+'</div>'+
+    '<ul class="brig-legend">'+deck.map(([label,space,kind])=>'<li class="brig-'+kind+'">'+label+' '+space+'</li>').join('')+'</ul>';
   return '<h2>Brig layout</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
-    '<p>Structure and captain’s cabin occupy 24 SSU.</p>'+
+    schematic+'<p>Structure and captain’s cabin occupy 24 SSU.</p>'+
     '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed</th><th>Adjust</th></tr></thead><tbody>'+
     Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+'</td><td>'+
       refitButton('less',key,'−','Remove '+label,away||!proposed[key])+refitButton('more',key,'+','Add '+label,away||proposed[key]>=current.total)+'</td></tr>').join('')+
     '</tbody></table><p>'+preview+'</p><p>'+fee+' rdl. · '+days+' days.</p>'+
     act('brig-reset','Reset proposal',away||!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
+    (expansion?'<h3>Expand the brig</h3><p>130 SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
     '<h3>Make room for a refit</h3>'+
     act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+
     shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');
@@ -56,6 +68,18 @@ function brigPanel(away){
 function brigAction(action){
   if(!action.startsWith('brig-'))return action==='guns'||/^fit[0-2]$/.test(action)||action.startsWith('masterRefit-');
   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(action==='brig-expand'){
+    const expansion=expansionOffer();
+    if(!expansion?.affordable)return true;
+    s.cash-=expansion.cash;
+    s.cargo[1]-=expansion.timber;
+    s.brig={...s.brig,tier:1};
+    refitDraft=null;
+    advance(expansion.days);
+    logTransaction('HullExpansion',{total:expansion.cash,days:expansion.days});
+    record('The shipyard expanded your brig to 130 SSU.');
+    return true;
+  }
   if(action==='brig-confirm'){
     const {ok,layout,fee,days}=currentRefit();
     if(!ok||!fee||s.cash<fee)return true;

@@ -20,3 +20,15 @@ The Shipyard lets players move space between modules, preview the resulting broa
 Focused tests cover rejection, transaction replay, reload, shared magazine limits, provision transfers and officer accommodation. The normal-control Playwright scenario refits and reloads the same brig on desktop and a touch-emulated viewport.
 
 First-visit onboarding for the modular campaign, the Release D ship diagram, story-gated hull expansion and strategic campaign systems remain open.
+
+## First Free Harbour development slice
+
+Helsingør is the first liberation target. Its short existing chart leg from Copenhagen lets a merchant brig make supply voyages and recover from a failed run without a long detour. Its position on the Øresund makes reopened access consequential within the campaign's fictional blockade scenario.
+
+The versioned war map uses the existing ten ports and tracks local presence, supplies, resistance and Danish support. Military strongholds reject entry. A blockaded berth launches the existing night-run scene with a bounded grain manifest. Retreat and failure return to the same offshore voyage. The ledger reports dated harbour conditions. Copenhagen retains legacy naval and market services for all save modes.
+
+The prize court adjudicates delivered prizes in Copenhagen. A captain can sell or donate an adjudicated ship once. Donation adds Danish support, reduces British presence and registers the ship as refitting before it becomes active. Prize pickup, loss risk and dispatch time use the existing simulation.
+
+Tribute and military victory are optional. A merchant can build liberation readiness with repeated grain deliveries. A final run with four or more grain crates reopens Helsingør for routine entry and allows a structural expansion there or in Copenhagen. Expansion costs cash, timber and time and preserves the installed layout. The later entitlement remains locked.
+
+Developer coverage combines simulation fixtures for successful delivery, adjudication, liberation and expansion with normal-control browser evidence for the Shipyard and a recoverable blockade retreat. The full normal-control capture-to-liberation path, balance measurements, physical-device testing and independent acceptance remain open. Broader intelligence routes, fleet dispositions, strategic service and patrol variation, and the final visual treatment remain incomplete.

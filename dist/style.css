@@ -1508,3 +1508,43 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .brace-urgent{border-radius:6px;box-shadow:0 0 0 2px #ffb84d,0 0 10px rgba(255,184,77,.65);animation:bracePulse .45s ease-in-out infinite alternate}
 @keyframes bracePulse{from{box-shadow:0 0 0 2px #ffb84d,0 0 6px rgba(255,184,77,.5)}to{box-shadow:0 0 0 3px #ffe28a,0 0 14px rgba(255,226,138,.9)}}
 .profit-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:3px;font-size:.72rem;font-weight:700;background:rgba(29,122,92,.14);color:#125943;border:1px solid rgba(29,122,92,.32)}
+
+.command-nav,
+.command-subnav {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.command-subnav {
+  border-top: 1px solid #aa976f;
+  padding-top: 4px;
+}
+.brig-schematic {
+  display: flex;
+  overflow: hidden;
+  border: 2px solid #7d613d;
+  border-radius: 1rem 65% 65% 1rem / 1rem 50% 50% 1rem;
+  margin: .6rem 0;
+}
+.brig-schematic span {
+  flex-basis: 0;
+  min-width: 1.5rem;
+  padding: .8rem 0;
+  text-align: center;
+  font-weight: bold;
+}
+.brig-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  padding: 0;
+  list-style: none;
+}
+.brig-legend li { padding: .15rem .4rem; border-radius: .2rem; }
+.brig-structure { background: #e1c38f; color: #2e2112; }
+.brig-gun-deck { background: #6a3b37; color: #fff3da; }
+.brig-accommodation { background: #183d4e; color: #fff3da; }
+.brig-hold { background: #38625c; color: #fff3da; }
+.brig-fittings { background: #4a4566; color: #fff3da; }
+.brig-free { background: #eae5da; color: #2e2112; }
