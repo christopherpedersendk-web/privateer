@@ -1,6 +1,6 @@
 # Release E — Rise of the Danish Fleet
 
-This development branch builds on the Release D draft. Gameplay and test commit `48ddded17aba5cbbd8a340f1826f6e7f7b0a10ba`. Suggested release version after approval: 0.17.0, following Release D's proposed 0.16.0. The package version remains 0.15.0.
+This development branch builds on the Release D draft. Review the changes in [draft PR #15](https://github.com/christopherpedersendk-web/privateer/pull/15). Gameplay and test commit `c6113053d54c5469b0425eeadd6f0c1b478c0aa4`. Suggested release version after approval: 0.17.0, following Release D's proposed 0.16.0. The package version remains 0.15.0.
 
 ## Play the branch
 
@@ -16,12 +16,23 @@ Choose a destination in the harbour controls, then open **Chart** for readiness 
 
 | Milestone | Implemented and exercised | Still open for release |
 | --- | --- | --- |
-| M17 / C07 | Chart readiness, four locally tracked commissions, custom-quantity market quotes, durable voyage deltas, open-water time controls and assisted docking after recorded manual entry. The Helsingør browser run completes and reconciles a supply commission on reload. | Broader contact intentions, richer estimated remote voyage profit and dedicated acceleration/assisted-docking playtesting. |
-| M18 / C08 | Profiles for six recoverable Danish harbours with local goods and thresholds. Neutral ports remain commercial. Simulation verified distinct Aarhus criteria, a timber-funded operation, saved approach and restored routine entry. | Complete fresh-save multi-harbour playthrough and long-run balance. Event direction is basic and most port services still use shared menus. |
-| M19 / C09 | Regional patrol losses and periodic replacement, notoriety affecting chase range, autonomous offscreen fleet support and telegraphed supply raids. Simulation verified loss retention, bounded replacement and supply assistance. | Convoy budgets, distinct persistent rivals, visible allied fleet travel and broader response playtesting. |
-| M20 / C10 / C12 | Eight campaign chapters, named ship timeline, optional 160-SSU reconstruction, final colours and free sailing after victory. The endgame browser scenario seeds national recovery in a save, then uses normal inputs to buy the expansion, sail to Aarhus, berth, reload and depart again. | Full unseeded campaign run and independent balance checks. Rank-gated commission variety and richer officer history remain open. |
+| M17 / C07 | Chart readiness and dated trade estimates, four basic commissions and a royal dispatch, custom-quantity quotes, durable voyage deltas, open-water time controls, contact shadow/evasion, assisted docking and optional battle intentions with manual override. The Helsingør browser run completes and reconciles a supply commission on reload. | Dedicated acceleration, tactical-intention and assisted-docking playtesting. |
+| M18 / C08 | Profiles for six recoverable Danish harbours with local goods and thresholds. Neutral ports remain commercial. Simulation verified distinct Aarhus criteria, a timber-funded operation, saved approach and restored routine entry. | Complete fresh-save multi-harbour playthrough and long-run balance. Temporary shortages raise local contract rewards. Aarhus has cheaper repairs and Anholt has cheaper provisions when freed. Wider event and service variety remains open. |
+| M19 / C09 | Regional patrol losses and periodic replacement, notoriety affecting chase range, autonomous fleet support, a chart marker for the reported support passage and telegraphed supply raids. Simulation verified loss retention, bounded replacement and supply assistance. | Merchant convoy reserves and recurring regional commanders are implemented. Broader enemy-response playtesting remains open. |
+| M20 / C10 / C12 | Eight campaign chapters, named ship timeline, optional 160-SSU reconstruction, final colours and free sailing after victory. The endgame browser scenario seeds national recovery in a save, then uses normal inputs to buy the expansion, sail to Aarhus, berth, reload and depart again. | Full unseeded campaign run and independent balance checks. Royal dispatch unlocks at rank one, with honours and officer service recorded in the timeline. |
 | M21 / C11 | Existing and new developer regressions and screenshots. | Independent campaign evaluation, 5–8 unfamiliar players, physical iPhone/Safari, long-run accessibility and performance, full asset provenance and release sign-off. |
 
-The full Node suite and five baseline probes passed. In the first combined browser run, 110 scenarios passed and the ending scenario failed because the page's unload save overwrote its test fixture. The test now injects the prepared save after unload and before application load. Its targeted rerun passed in 34.8 seconds. The corrected suite is rerun against the exact gameplay commit.
+On the candidate gameplay commit, all 90 Node tests, five baseline probes and 111 Playwright tests passed. Windows Edge was used for the desktop and emulated mobile browser runs. The full browser suite took 74.2 seconds. It included the 70.2-second Helsingør voyage with ordinary controls and the 31.8-second Aarhus finale using a prepared endgame save. An earlier ending-test failure came from the old page saving over the test fixture on navigation. The fixture now loads before the app starts.
 
 These are developer results. The owner previously reported completion of the independent Release D review. That review remains evidence for its own scope and reviewed build.
+
+
+## Commercial campaign balance probe
+
+Starting from an ordinary modular save, a deterministic simulation bought manifests from the Copenhagen market and used normal settlement, port recovery and expedition rules. It skipped continuous ship steering. At the original canvas rate, the purse ran down before Frederikshavn. Increasing canvas contracts to 50 rigsdaler per crate allowed the same route to recover all six harbours without capturing a prize. It finished on game day 115 with 25 deliveries, 637 rigsdaler, 552 regional supplies and 360 regional support. This demonstrates feasibility for one commercial route. It does not establish enjoyable pacing or cover combat- and intelligence-led campaign balance.
+
+[GitHub CI for the gameplay commit](https://github.com/christopherpedersendk-web/privateer/actions/runs/46510124121)
+
+
+The [independent review handoff](review-handoff.md) contains the unfamiliar-player protocol, physical-device checks, full campaign route and reporting fields. No independent review result is claimed for this build.
+[Helsingør operation screenshot from the candidate browser run](screenshots/helsingor-operation.png).
