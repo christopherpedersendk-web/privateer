@@ -30,7 +30,13 @@ function hasWeatherGage(a,b) {
   const wd=windDirection();
   return ((b.x-a.x)*Math.cos(wd)+(b.y-a.y)*Math.sin(wd))>12;
 }
-function windFactor(angle,pos) {const wd=pos&&typeof localWindDirection==='function'?localWindDirection(pos):windDirection();return .48+.52*(1-Math.cos(angle-wd))/2;}
+function windFactor(angle,pos) {
+  const wd=pos&&typeof localWindDirection==='function'?localWindDirection(pos):windDirection();
+  const c=Math.cos(angle-wd); // +1 dead headwind, -1 dead downwind
+  // Broad reach (~130 deg off wind, c ≈ -0.65) peaks at ~1.05; dead headwind drops to 0.46
+  const reach=0.46+0.52*(1-c)/2+0.10*Math.max(0,1-Math.pow((c+0.65)/0.55,2));
+  return Math.max(0.45,Math.min(1.08,reach));
+}
 function effectiveGuns() {return Math.min(Math.floor((s.cannons-s.damagedGuns)/2),Math.floor(s.crew/3));}
 function volleySize(i) {return i===3?Math.min(s.ammo[i],1):Math.min(s.ammo[i],effectiveGuns());}
 function shotDamage(i) {return Math.max(1,Math.round([6,10,12][i]*skillFactor(0)));}
@@ -524,9 +530,13 @@ function battleStep(dt) {
   }
   if(p.x<0||p.y<0||p.x>W||p.y>H){finish('You escaped and resumed your voyage.');return;}
   const toward=bearing(e,p),distance=gap(e,p),side=wrap(toward-e.angle)>=0?1:-1;
-  f.retreating=f.h<24&&f.s>25;
+  const isMerchant=f.kind==='British merchant',isPrivateer=f.kind==='British privateer',isWarship=f.kind==='British warship';
+  f.retreating=(isMerchant?f.h<42:f.h<24)&&f.s>25;
   if(dt>0) {
-    angleToward(e,f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2,1.3*dt);
+    let desired=f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2;
+    if(!f.retreating&&isPrivateer&&distance>185&&s.rigging<=55)desired=toward; // Privateers close once player sails are crippled
+    else if(!f.retreating&&isWarship&&!hasWeatherGage(e,p)&&distance>160)desired=wrap(desired+wrap(windDirection()+Math.PI-desired)*0.22); // Warships contest Weather Gage
+    angleToward(e,desired,(isPrivateer?1.45:isMerchant?1.15:1.3)*dt);
     const eSlow=(f.scrapeSlow||0)>0?.85:1;
     move(e,enemyBattleSpeed(f)*eSlow,dt);
   }
@@ -543,7 +553,9 @@ function battleStep(dt) {
       }
     } else {
       f.enemyReload=Math.max(0,f.enemyReload-dt);
-      f.enemyShot=distance<150?2:s.speed>.5&&s.rigging>40?1:0;
+      f.enemyShot=isPrivateer?(s.rigging>50&&distance>110?1:distance<160?2:0)
+        :isWarship?(distance<115?2:0)
+        :(distance<150?2:s.speed>.5&&s.rigging>40?1:0);
       if(f.enemyReload<=0&&firingSolution(false).valid) {
         const lockSide=wrap(bearing(e,p)-e.angle)>=0?1:-1;
         f.enemyTelegraphMax=BALANCE.telegraphDuration;
