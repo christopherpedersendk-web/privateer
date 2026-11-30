@@ -28,8 +28,11 @@ const TAB_HERO={
   Crown:{src:'assets/bg-admiralty.webp',cap:'Royal Admiralty Office'},
   Crew:{src:'assets/scene-title.webp',cap:'Crew & Officers'}
 };
+function artHash(str){let h=0;const t=String(str||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return Math.abs(h)}
 function tabArtwork(t,atSea){
-  const hero=s.smuggle?{src:'assets/scene-smuggle.webp',cap:"Smuggler's Night Run"}:TAB_HERO[t];
+  const hero=s.smuggle?{src:'assets/scene-smuggle.webp',cap:"Smuggler's Night Run"}
+    :(!atSea&&t==='Market'&&ports[s.p])?{src:'assets/harbor-'+s.p+'.webp',cap:ports[s.p]+' Harbour'}
+    :TAB_HERO[t];
   let html=hero?'<div class="tab-hero"><img src="'+hero.src+'" alt="'+hero.cap+'" loading="lazy"><span class="tab-hero-cap">'+hero.cap+'</span></div>':'';
   const cond=s.blockades&&s.blockades[s.p];
   if(!atSea&&t==='Market'&&cond&&cond.kind==='blockade')html+='<div class="tab-banner"><img src="assets/banner-blockade.webp" alt="British Blockade" loading="lazy"><span>British Blockade Active</span></div>';
@@ -53,17 +56,31 @@ function tabArtwork(t,atSea){
       {img:'assets/icon-atlas.webp',lbl:'Rare Books'+(s.books&&s.books.length?' ('+s.books.length+')':'')},
       {img:'assets/icon-sextant.webp',lbl:'Instruments'+(s.instruments&&s.instruments.length?' ('+s.instruments.length+')':'')},
       {img:'assets/icon-cat.webp',lbl:s.shipsCat?"Ship's Cat ★":"Ship's Cat"},
-      {img:'assets/portrait-noble.webp',lbl:'Nobles'+(s.nobles&&s.nobles.length?' ('+s.nobles.length+')':'')},
       {img:'assets/icon-chest.webp',lbl:'Ransom Chest'}
     ];
+    if(Array.isArray(s.nobles)&&s.nobles.length){
+      s.nobles.slice(0,4).forEach(n=>{
+        const idx=artHash(n.id||n.name)%6;
+        items.push({img:'assets/noble-'+idx+'.webp',lbl:String(n.name||'Noble Guest').replace(/[&<>"]/g,'')});
+      });
+    }else{
+      items.push({img:'assets/noble-0.webp',lbl:'Noble Guests (0)'});
+    }
     html+='<div class="art-strip">'+items.map(i=>'<figure class="art-card"><img src="'+i.img+'" alt="'+i.lbl+'" loading="lazy"><figcaption>'+i.lbl+'</figcaption></figure>').join('')+'</div>';
   }
   if(t==='Crown'){
     const items=[
       {img:'assets/icon-dispatch.webp',lbl:'Royal Dispatches'},
-      {img:'assets/portrait-captain.webp',lbl:'Prisoners'+(s.prisoners&&s.prisoners.length?' ('+s.prisoners.length+')':'')},
       {img:'assets/ship-brig.webp',lbl:'Your Brig'}
     ];
+    if(Array.isArray(s.prisoners)&&s.prisoners.length){
+      s.prisoners.slice(0,4).forEach(p=>{
+        const idx=artHash(p.id||p.name)%6;
+        items.push({img:'assets/captain-'+idx+'.webp',lbl:String(p.name||'Capt. Prisoner').replace(/[&<>"]/g,'')});
+      });
+    }else{
+      items.push({img:'assets/captain-1.webp',lbl:'Prisoners (0)'});
+    }
     html+='<div class="art-strip">'+items.map(i=>'<figure class="art-card"><img src="'+i.img+'" alt="'+i.lbl+'" loading="lazy"><figcaption>'+i.lbl+'</figcaption></figure>').join('')+'</div>';
   }
   return html;
