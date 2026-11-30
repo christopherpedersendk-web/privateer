@@ -247,13 +247,24 @@ function tickSeaHazards() {
     } else if (s.rats < 3 && (s.cargo[0] > 0 || s.cargo[3] > 0 || s.seaStreak >= 5) && random() < 0.2) {
       s.rats = Math.min(3, s.rats + 1);
     }
-  } else {
+  } else if (s.masterRefit !== 'copper') {
     let ratRisk = (s.seaStreak >= 3 ? 0.06 : 0) + (s.cargo[0] > 0 ? 0.10 : 0) + (s.cargo[3] > 0 ? 0.06 : 0);
     if (s.hasCat) ratRisk *= 0.15;
     if (typeof officerBonus === 'function' && officerBonus('quartermaster') > 0) ratRisk *= 0.5;
     if (ratRisk > 0 && random() < ratRisk) {
       s.rats = 1;
       record('Bilge rats discovered in the hold! Fumigate in port or adopt a ship’s cat.');
+    }
+  }
+  // L7: Occasional Kattegat flotsam / stranded sailors salvage
+  if (s.voyage && !s.fight && random() < 0.05) {
+    if (s.crew < crewCapacity() && random() < 0.5) {
+      s.crew = Math.min(crewCapacity(), s.crew + 1);
+      if (typeof adjustMorale === 'function') adjustMorale(3);
+      record('Rescued a stranded Danish sailor from Kattegat wreckage (+1 crew, +3 morale).');
+    } else {
+      s.ammo[0] = Math.min(BALANCE.ammoCap, (s.ammo[0] || 0) + 3);
+      record('Salvaged floating naval stores from a squall wreck (+3 round shot).');
     }
   }
 }
