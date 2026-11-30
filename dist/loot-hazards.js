@@ -271,20 +271,25 @@ function onHarbourArrival(portId) {
 function renderPrisonerList(away) {
   const prisoners = Array.isArray(s.prisoners) ? s.prisoners : [];
   if (!prisoners.length) return '';
-  return '<h3>Captured Enemy Captains (' + prisoners.length + ')</h3>' + prisoners.map(p =>
-    '<p><b>' + escHtml(p.name) + '</b> · ' + escHtml(p.shipName) + ' (' + escHtml(p.kind) + ', Lv ' + p.level + ')<br>'
-    + act('ransom-' + escHtml(p.id), 'Ransom · +' + p.ransom + ' rdl.', away, 'btn-primary')
-    + act('handover-' + escHtml(p.id), 'Hand over to Crown · +' + (p.service || 15) + ' service', away, 'btn-secondary')
-    + '</p>'
-  ).join('');
+  const hashFn = typeof artHash === 'function' ? artHash : (x => String(x || '').length);
+  return '<h3>Captured Enemy Captains (' + prisoners.length + ')</h3><div class="media-grid">' + prisoners.map(p => {
+    const idx = hashFn(p.id || p.name) % 6;
+    return '<div class="media-card"><img class="media-thumb thumb-bust" src="assets/captain-' + idx + '.webp" alt="' + escHtml(p.name) + '" loading="lazy"><div class="media-info">'
+      + '<strong>' + escHtml(p.name) + '</strong> <span class="media-sub">' + escHtml(p.shipName) + ' · ' + escHtml(p.kind) + ' (Lv ' + p.level + ')</span>'
+      + '<div class="media-actions">'
+      + act('ransom-' + escHtml(p.id), 'Ransom · +' + p.ransom + ' rdl.', away, 'btn-primary')
+      + act('handover-' + escHtml(p.id), 'Hand to Crown · +' + (p.service || 15) + ' srv', away, 'btn-secondary')
+      + '</div></div></div>';
+  }).join('') + '</div>';
 }
 
 function lootHazardsPanel(tabName, away) {
+  const hashFn = typeof artHash === 'function' ? artHash : (x => String(x || '').length);
   if (tabName === 'Cabin') {
     const prisoners = Array.isArray(s.prisoners) ? s.prisoners : [];
     const treasures = Array.isArray(s.treasures) ? s.treasures : [];
     const guests = Array.isArray(s.guests) ? s.guests : [];
-    let html = '<h2>Captain’s cabin &amp; valuables</h2>';
+    let html = '';
     html += prisoners.length
       ? renderPrisonerList(away)
       : '<h3>Captured Enemy Captains</h3><p class="meta">No captive captains aboard. Defeat British warships or privateers to take prisoners.</p>';
@@ -292,33 +297,39 @@ function lootHazardsPanel(tabName, away) {
     if (!treasures.length) {
       html += '<p class="meta">No rare books or nautical instruments stored in the cabin.</p>';
     } else {
-      html += treasures.map(t => {
+      html += '<div class="media-grid">' + treasures.map(t => {
         const isBook = t.type === 'book';
         const tid = escHtml(t.id);
+        const icon = isBook ? 'assets/icon-atlas.webp' : 'assets/icon-sextant.webp';
         const desc = isBook
-          ? 'Rare book · ' + (t.studied ? 'Studied' : 'Study for +1 ' + statLabel(t.stat)) + ' · value ' + t.value + ' rdl.'
-          : 'Instrument · +' + Math.round((t.bonus || 0) * 100) + '% ' + statLabel(t.stat) + (t.equipped ? ' (Equipped)' : '') + ' · value ' + t.value + ' rdl.';
+          ? 'Rare book · ' + (t.studied ? 'Studied' : 'Study for +1 ' + statLabel(t.stat)) + ' · ' + t.value + ' rdl.'
+          : 'Instrument · +' + Math.round((t.bonus || 0) * 100) + '% ' + statLabel(t.stat) + (t.equipped ? ' (Equipped)' : '') + ' · ' + t.value + ' rdl.';
         const primaryBtn = isBook
           ? act('study-' + tid, t.studied ? 'Studied' : 'Study book', away || t.studied, 'btn-info')
           : act('equip-' + tid, t.equipped ? 'Equipped (Stow)' : 'Equip', false, t.equipped ? 'btn-primary' : 'btn-info');
         const sellBtn = act('sellTreasure-' + tid, 'Sell · +' + t.value + ' rdl.', away, 'btn-sell');
-        return '<p><b>' + escHtml(t.name) + '</b> · ' + desc + '<br>' + primaryBtn + sellBtn + '</p>';
-      }).join('');
+        return '<div class="media-card' + (t.equipped ? ' hired' : '') + '"><img class="media-thumb thumb-icon" src="' + icon + '" alt="" loading="lazy"><div class="media-info">'
+          + '<strong>' + escHtml(t.name) + '</strong><p class="media-desc">' + desc + '</p>'
+          + '<div class="media-actions">' + primaryBtn + sellBtn + '</div></div></div>';
+      }).join('') + '</div>';
     }
     html += '<h3>Noble Guests</h3>';
     if (!guests.length) {
       html += '<p class="meta">No noble guests aboard.</p>';
     } else {
-      html += guests.map(g => {
+      html += '<div class="media-grid">' + guests.map(g => {
         const expired = s.day > g.deadline;
         const here = s.p === g.dest;
         const canDeliver = !away && !expired && here;
         const destName = escHtml(ports[g.dest] || '');
         const status = expired ? 'Expired (deadline day ' + g.deadline + ')' : 'Deliver to ' + destName + ' by day ' + g.deadline;
         const lbl = expired ? 'Deadline passed' : (here ? 'Deliver guest · +' + g.ransom + ' rdl.' : 'Sail to ' + destName);
-        return '<p><b>' + escHtml(g.name) + '</b> (' + escHtml(g.title) + ') · ' + status + ' · ' + g.ransom + ' rdl.<br>'
-          + act('deliverGuest-' + escHtml(g.id), lbl, !canDeliver, 'btn-primary') + '</p>';
-      }).join('');
+        const idx = hashFn(g.id || g.name) % 6;
+        return '<div class="media-card"><img class="media-thumb thumb-bust" src="assets/noble-' + idx + '.webp" alt="' + escHtml(g.name) + '" loading="lazy"><div class="media-info">'
+          + '<strong>' + escHtml(g.name) + '</strong> <span class="media-sub">' + escHtml(g.title) + ' · ' + g.ransom + ' rdl.</span>'
+          + '<p class="media-desc">' + status + '</p>'
+          + '<div class="media-actions">' + act('deliverGuest-' + escHtml(g.id), lbl, !canDeliver, 'btn-primary') + '</div></div></div>';
+      }).join('') + '</div>';
     }
     return html;
   }
@@ -345,7 +356,9 @@ function lootHazardsPanel(tabName, away) {
     } else {
       html += '<p class="meta">Hold hygiene: clear of bilge rats.</p>';
     }
-    html += act('buyCat', s.hasCat ? 'Ship’s Cat aboard' : 'Adopt Ship’s Cat · ' + SHIP_CAT_COST + ' rdl.', away || s.hasCat || s.cash < SHIP_CAT_COST, 'btn-secondary');
+    html += '<div class="media-card' + (s.hasCat ? ' hired' : '') + '"><span class="media-thumb thumb-icon thumb-cat" aria-hidden="true"></span><div class="media-info">'
+      + '<strong>Ship’s Cat</strong> <span class="media-sub">' + (s.hasCat ? 'Aboard · guards the hold' : 'Cuts bilge rat risk by 85%') + '</span>'
+      + '<div class="media-actions">' + act('buyCat', s.hasCat ? 'Ship’s Cat aboard' : 'Adopt Ship’s Cat · ' + SHIP_CAT_COST + ' rdl.', away || s.hasCat || s.cash < SHIP_CAT_COST, 'btn-secondary') + '</div></div></div>';
     return html;
   }
 
