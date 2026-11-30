@@ -71,7 +71,8 @@ function warMapJournal(){
 }
 function harbourReadiness(id,port){
   const goal=harbourProfiles[id];
-  if(port.control==='liberated')return ' · Open to ordinary traffic';
+  if(port.control==='liberated')return ' · Open to ordinary traffic'+
+    (id===2?' · Restored naval repair yard':id===5?' · Discount provisions station':'');
   return ' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
     ' · British presence '+port.presence+' (maximum '+goal.presence+') · Danish support '+port.support+'/'+goal.support+
     (liberationReady(port,id)?' · Final run requires '+goal.finalCargo+' crates.':'');

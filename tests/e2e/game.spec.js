@@ -702,6 +702,7 @@ test('Release E quotes and executes selected market quantity and persists the ex
   await page.reload();
   await page.getByRole('button', { name: 'Chart', exact: true }).click();
   await expect(page.locator('#expeditionPlan')).toHaveValue('dispatch');
+  await expect(page.locator('#dest')).toHaveValue('2');
 });
 
 test('Release E recovered fleet can commission a 160-SSU hull and conclude the campaign', async ({ page }) => {

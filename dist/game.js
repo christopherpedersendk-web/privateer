@@ -2,7 +2,8 @@ const ports=DENMARK.portNames,goods=['Grain','Timber','Canvas','Coffee'],base=[1
 const fresh=options=>GameSave.fresh(initial,options);
 let firstCommission=GameSave.isFirstVisit();
 let s=GameSave.load(initial);
-initialiseCampaign();migrateProgression();let tab='Market',dest=(s.p+1)%ports.length;
+initialiseCampaign();migrateProgression();let tab='Market',dest=s.voyage?.dest??s.expeditionBook?.destination??(s.p+1)%ports.length;
+if(dest===s.p)dest=(s.p+1)%ports.length;
 const el=id=>document.getElementById(id),hold=()=>s.cargo.reduce((a,b)=>a+b),price=i=>marketAsk(s.p,i),bid=i=>marketBid(s.p,i);
 function act(name,label,off=false,cls=''){
   if(name.startsWith('contact-')){
@@ -156,9 +157,13 @@ document.addEventListener('input',event=>{
   const match=/^tradeQty([0-3])$/.exec(event.target.id||'');
   if(match&&s.warMap)el('tradeQuote'+match[1]).textContent=marketQuoteText(+match[1]);
 });
-document.addEventListener('change',e=>{if(e.target.id==='dest'){dest=Number(e.target.value);render()}
+document.addEventListener('change',e=>{if(e.target.id==='dest'){
+    dest=Number(e.target.value);
+    if(s.warMap)expeditionBook().destination=dest;
+    render();
+  }
   if(e.target.id==='expeditionPlan'&&s.warMap&&!s.voyage&&
-    (e.target.value==='free'||Object.hasOwn(expeditionCommissions,e.target.value))){
+    availableCommission(e.target.value)){
     expeditionBook().plan=e.target.value;render();
   }});
 document.addEventListener('click',e=>{

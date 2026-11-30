@@ -12,6 +12,8 @@ const PORT_MODIFIERS = Object.freeze({
 const portInfo=DENMARK.portNames.map((name,id)=>({id,name,faction:[3,8,9].includes(id)?'Swedish':'Danish',open:true,services:['Market','Crew','Armoury','Shipyard'],approach:DENMARK.ports[id]}));
 function portMod(portId=s.p){
   const control=strategicPort(portId)?.control;
+  if(control==='liberated'&&portId===2)return {repairRate:.4,hireCost:14,rationCost:8};
+  if(control==='liberated'&&portId===5)return {repairRate:.55,hireCost:18,rationCost:6};
   const local={blockaded:'Blockaded',contested:'Contested',liberated:'Liberated'}[control];
   return PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
 }
@@ -588,6 +590,11 @@ function battleStep(dt) {
   if(dt>0) {
     if(keys.has('ArrowLeft'))turn(-2.4*dt);if(keys.has('ArrowRight'))turn(2.4*dt);
     if(f.closing)p.target={x:e.x,y:e.y};
+    if(f.intent==='broadside'){
+      const toward=bearing(p,e);
+      const side=wrap(toward-p.angle)>=0?1:-1;
+      angleToward(p,toward-side*Math.PI/2,2.4*dt*skillFactor(1));
+    }
     if(p.target){angleToward(p,bearing(p,p.target),2.4*dt*skillFactor(1));if(gap(p,p.target)<10)p.target=null;}
     const pSlow=(f.scrapeSlow||0)>0?.78:1;
     move(p,playerBattleSpeed()*pSlow,dt);
@@ -705,6 +712,6 @@ function turn(delta) {
   const ship=s.harbour||s.fight?.player||s.voyage;if(!ship)return;
   const navTurn=1+(typeof officerBonus==='function'?officerBonus('navigator')*.5:0);
   ship.angle+=delta*skillFactor(1)*(hasSailingFit()?1.12:1)*navTurn;ship.target=null;
-  if(s.fight)s.fight.closing=false;
+  if(s.fight){s.fight.closing=false;delete s.fight.intent;}
   if(!s.fight&&!s.harbour){delete ship.shadow;ship.route=[];ship.auto=false;ship.stopped=false;}
 }

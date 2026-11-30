@@ -82,7 +82,8 @@ function campaignAction(a){
   if(a==='brace'&&s.fight){return triggerBrace()}
   if(a==='parley'&&s.fight){return demandSurrender()}
   if(a==='board'&&s.fight){board();return true}
-  if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
+  if(s.warMap&&s.fight&&!s.fight.surrender&&tacticalOrder(a))return true;
+  if(a==='close'&&s.fight){delete s.fight.intent;s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
   if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
   const contactOrder=/^contact-(shadow|avoid)-(\d+)$/.exec(a);
   if(contactOrder&&s.warMap&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
@@ -208,6 +209,25 @@ function harbourDraw(){
   ship(h,false,1.05,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
 }
 const shipNames=['Lark','Freja','Indefatigable','Fortune','Mercury','Union'];
+function tacticalOrder(action){
+  if(!['battleBroadside','battleRigging','battleDisengage'].includes(action))return false;
+  const fight=s.fight;
+  fight.closing=false;
+  delete fight.intent;
+  fight.player.target=null;
+  if(action==='battleDisengage'){
+    const heading=bearing(fight.enemy,fight.player);
+    fight.player.target={x:fight.player.x+Math.cos(heading)*1200,y:fight.player.y+Math.sin(heading)*1200};
+    s.speed=1;
+    notify('Disengaging. Steer manually to change course.');
+    return true;
+  }
+  fight.intent='broadside';
+  if(action==='battleRigging'){selected=1;s.selectedShot=1;}
+  notify(action==='battleRigging'?'Chain shot selected. Fire when the broadside is ready.':
+    'Holding a broadside angle. Turn or select a point to resume manual steering.');
+  return true;
+}
 function adjustContactCourse(command,contact){
   const voyage=s.voyage;
   voyage.auto=false;

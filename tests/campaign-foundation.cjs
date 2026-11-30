@@ -370,3 +370,21 @@ test('fresh commercial campaign can recover every Danish harbour and finish with
       s.events.some(event=>event.id==='campaign-final-delivered')
   `),true);
 });
+
+test('royal dispatch respects rank and tactical orders yield to the manual helm',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});expeditionBook().plan='royalDispatch';dest=2;
+    startExpedition(true);
+    const locked=expeditionBook().active.kind==='free';
+    s.rank=1;startExpedition(true);finishExpedition(2);
+    const royal=s.cash===336&&expeditionBook().history[0].kind==='royalDispatch';
+    s.fight=newBattle();s.fight.closing=true;
+    campaignAction('battleRigging');
+    const rigging=s.fight.intent==='broadside'&&!s.fight.closing&&s.selectedShot===1;
+    turn(.12);
+    const manual=s.fight.intent===undefined;
+    campaignAction('battleDisengage');
+    locked&&royal&&rigging&&manual&&s.fight.player.target!==null&&s.speed===1
+  `),true);
+});

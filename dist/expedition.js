@@ -2,7 +2,9 @@ const expeditionCommissions={
   supply:{label:'Supply run',reward:32,description:'Deliver four crates of the harbour’s requested commodity during a covert crossing.'},
   interception:{label:'Interception',reward:42,description:'Capture and dispatch a British prize on the voyage.'},
   intelligence:{label:'Intelligence',reward:28,description:'Hail a neutral merchant for a fresh report.'},
-  dispatch:{label:'Dispatch',reward:18,description:'Berth at the designated harbour with the Admiralty dispatch.'}
+  dispatch:{label:'Dispatch',reward:18,onArrival:true,description:'Berth at the designated harbour with the Admiralty dispatch.'},
+  royalDispatch:{label:'Royal dispatch',reward:36,rank:1,onArrival:true,
+    description:'Carry a higher-priority packet under your royal commendation.'}
 };
 
 function expeditionSnapshot(){
@@ -26,6 +28,7 @@ function hydrateExpeditionBook(raw,portCount){
   }
   return {
     plan:validKind(raw?.plan)?raw.plan:'free',
+    destination:validPort(raw?.destination)?raw.destination:null,
     active:read(raw?.active),
     history:(Array.isArray(raw?.history)?raw.history:[]).slice(0,30).flatMap(entry=>{
       const voyage=read(entry);
@@ -41,7 +44,7 @@ function expeditionBook(){
 function startExpedition(plotted){
   if(!s.warMap)return;
   const book=expeditionBook();
-  book.active={from:s.p,to:dest,kind:book.plan,day:s.day,start:expeditionSnapshot(),
+  book.active={from:s.p,to:dest,kind:availableCommission(book.plan)?book.plan:'free',day:s.day,start:expeditionSnapshot(),
     evidence:0,route:plotted?'plotted':'manual'};
 }
 function expeditionEvidence(kind,quantity=1,port=null){
@@ -55,7 +58,7 @@ function finishExpedition(port,lost=false){
   book.active=null;
   const objective=expeditionCommissions[voyage.kind];
   const arrived=port===voyage.to;
-  const met=voyage.kind==='dispatch'?arrived:voyage.evidence>=(voyage.kind==='supply'?4:1);
+  const met=objective?.onArrival?arrived:voyage.evidence>=(voyage.kind==='supply'?4:1);
   const rewarded=!lost&&arrived&&objective&&met&&
     eventOnce(['expedition',voyage.kind,voyage.from,voyage.to,s.day].join('-'),'Expedition commission completed',0);
   const reward=rewarded?objective.reward:0;
@@ -76,6 +79,26 @@ function finishExpedition(port,lost=false){
   book.history=book.history.slice(0,30);
   if(reward)record(objective.label+' completed · '+reward+' rdl.');
 }
+function availableCommission(kind){
+  return kind==='free'||(Object.hasOwn(expeditionCommissions,kind)&&s.rank>=(expeditionCommissions[kind].rank??0));
+}
+function reportTradeEstimate(port,days){
+  const observations=[...Object.values(s.reports),...Object.values(s.observations)];
+  const estimated=goods.map((label,good)=>{
+    const history=observations.filter(entry=>entry?.port===port&&entry.good===good&&Number.isFinite(entry.ask)&&entry.ask>0
+      &&Number.isSafeInteger(entry.day)&&entry.day<=s.day).sort((a,b)=>b.day-a.day)[0];
+    if(!history)return null;
+    const remote=Math.max(1,Math.min(history.ask-2,Math.floor(history.ask*saleRate())));
+    const n=Math.min(6,capacity()-hold(),s.stock[s.p][good]);
+    if(n<=0)return null;
+    const cost=Array.from({length:n},(_,i)=>marketAsk(s.p,good,s.stock[s.p][good]-i)).reduce((sum,value)=>sum+value,0);
+    if(cost>s.cash)return null;
+    return {label,n,day:history.day,net:remote*n-cost-Math.ceil(days*ration()/6)*portMod().rationCost};
+  }).filter(Boolean).sort((a,b)=>b.net-a.net)[0];
+  return estimated?'<p>Best sampled trade: '+estimated.n+' '+estimated.label+' · estimated '+estimated.net+
+    ' rdl. after provisions · report '+(s.day-estimated.day)+' day(s) old.</p>':
+    '<p>No matching report for a trade estimate.</p>';
+}
 function expeditionPlanner(){
   if(!s.warMap)return '';
   const book=expeditionBook();
@@ -89,7 +112,7 @@ function expeditionPlanner(){
   const distance=route.slice(1).reduce((sum,point,index)=>sum+gap(at(route[index]),at(point)),0);
   const days=Math.max(1,Math.ceil(distance/BALANCE.dayDistance));
   const report=strategicPort(dest);
-  const pick=['free',...Object.keys(expeditionCommissions)].map(kind=>'<option value="'+kind+'"'+
+  const pick=['free',...Object.keys(expeditionCommissions)].filter(availableCommission).map(kind=>'<option value="'+kind+'"'+
     (kind===book.plan?' selected':'')+'>'+(expeditionCommissions[kind]?.label??'Free voyage')+'</option>').join('');
   return '<section><h2>Expedition planner</h2><p>'+ports[s.p]+' to '+ports[dest]+' · about '+days+
     ' sailing day(s) · estimated '+days*ration()+' sacks ('+s.grain+' aboard). '+seaWeather().label+
@@ -98,7 +121,7 @@ function expeditionPlanner(){
     '<label for="expeditionPlan">Commission</label> <select id="expeditionPlan">'+pick+'</select>'+
     '<p>'+(expeditionCommissions[book.plan]?.description??'Cast off on any course.')+
     (expeditionCommissions[book.plan]?' Completion pays '+expeditionCommissions[book.plan].reward+' rdl.':'')+'</p>'+
-    '<p>Supply: prioritise cargo. Dispatch or intelligence: consider improved rigging. Interception: check broadside, crew and magazine.</p></section>';
+    reportTradeEstimate(dest,days)+'<p>Supply: prioritise cargo. Dispatch or intelligence: consider improved rigging. Interception: check broadside, crew and magazine.</p></section>';
 }
 function expeditionHistory(){
   if(!s.warMap)return '';

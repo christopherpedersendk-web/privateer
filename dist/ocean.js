@@ -108,7 +108,7 @@ function clearLine(a,b){let n=Math.ceil(gap(a,b)/2);for(let i=1;i<=n;i++)if(!wat
 function notify(t){tip=t;el('seaNote')&&(el('seaNote').textContent=t)}
 let sailingClockRate=1;
 function travel(plotted=true){sailingClockRate=1;startExpedition(plotted);camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;record('Cast off from '+ports[s.p]+'.')}
-function arrive(p){GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
+function arrive(p){GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
 function engage(c){s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,home:c.home,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
 function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(!lost&&(f.surrender||!f.h))recordRegionalPatrolLoss(f);if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
@@ -241,7 +241,10 @@ function orders(){
         +'<div id="slotBrace" class="tactical-slot" data-state="ready">'+act('brace','Brace [B]',false,'btn-amber')+'<span class="cd-bar"><i id="cdBrace"></i></span></div>'
         +'<div id="slotBoard" class="tactical-slot" data-state="locked">'+act('board','Board [E]',false,'btn-danger')+'<span class="cd-bar"><i id="cdBoard"></i></span></div>'
         +'<div id="slotParley" class="tactical-slot" data-state="locked">'+act('parley','Parley',false,'btn-info')+'<span class="cd-bar"><i id="cdParley"></i></span></div>'
-        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
+        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')
+        +(s.warMap?act('battleBroadside','Hold broadside angle',false,'btn-secondary')+
+          act('battleRigging','Target rigging',false,'btn-secondary')+
+          act('battleDisengage','Disengage',false,'btn-secondary'):'')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
       +'</div>'
       +'<p id="battleStats" class="combat-tactical"></p>'
       +'<p class="meta combat-keys keys-hint">Space Fire · 1–4/C Ammo · B Brace · E Board · W/S/↑↓ Sails · P Pause</p>'
@@ -315,7 +318,7 @@ function oceanAction(a){
 }
 document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.target.value;s.selectedShot=selected;render()}});
 function steerChart(t){if(paused)return;if(s.smuggle){s.smuggle.target=t;return}
-  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
+  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
 document.addEventListener('keydown',e=>{
   if(/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
