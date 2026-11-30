@@ -93,7 +93,7 @@ function campaignAction(a){
     }
     return true;
   }
-  if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&!campaignPatrolUnavailable(c)&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
+  if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&contactInRange(c,s.voyage)){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
@@ -282,6 +282,9 @@ function makeTraffic(id,from,to,kind){
 function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
   const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
+function contactInRange(contact,voyage){
+  return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
+}
 function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const blockadedPts=Object.entries(s.blockades||{}).filter(([,b])=>b&&b.kind==='blockade'&&b.untilDay>=s.day).map(([pid])=>at(DENMARK.ports[Number(pid)]));
@@ -299,7 +302,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
   const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
-  const near=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&gap(v,c)<65&&!c.cooldown);
+  const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');
   if(box){
     const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+

@@ -1518,10 +1518,16 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 @keyframes bracePulse{from{box-shadow:0 0 0 2px #ffb84d,0 0 6px rgba(255,184,77,.5)}to{box-shadow:0 0 0 3px #ffe28a,0 0 14px rgba(255,226,138,.9)}}
 .profit-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:3px;font-size:.72rem;font-weight:700;background:rgba(29,122,92,.14);color:#125943;border:1px solid rgba(29,122,92,.32)}
 
+#tabs:has(.command-nav) {
+  flex-direction: column;
+  padding-right: 4px;
+  overflow: visible;
+  scroll-snap-type: none;
+  mask-image: none;
+}
 .command-nav,
 .command-subnav {
   display: flex;
-  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 4px;
 }

@@ -12,14 +12,17 @@ function act(name,label,off=false,cls=''){
       const [,verb,shipName,kind,lvl]=m;
       const kindCls=kind==='Neutral merchant'?'contact-neutral':kind==='British warship'?'contact-warship':'contact-hostile';
       const shipImg=kind==='British warship'?'assets/ship-frigate.webp':kind==='British privateer'?'assets/ship-brig.webp':'assets/ship-fluyt.webp';
-      return '<button '+(off?'disabled ':'')+'class="contact-card '+kindCls+'" data-action="'+name+'">'
+      const shortcut=verb==='Hail'?'H':'I';
+      return '<button '+(off?'disabled ':'')+'class="contact-card '+kindCls+'" data-action="'+name+'"'
+        +' aria-keyshortcuts="'+shortcut+'" title="'+verb+' nearest eligible vessel with '+shortcut+'">'
         +'<span class="contact-row"><span class="contact-ship-wrap"><img class="contact-ship-img" src="'+shipImg+'" alt="" loading="lazy"></span><span class="contact-body">'
         +'<span class="contact-top"><strong class="contact-name">'+shipName+'</strong><span class="contact-dist"></span></span>'
         +'<span class="contact-bot"><span class="contact-class">'+kind+' · Lv '+lvl+'</span><span class="contact-cta">'+verb+'</span></span>'
         +'</span></span></button>';
     }
   }
-  return '<button '+(off?'disabled ':'')+(cls?'class="'+cls+'" ':'')+'data-action="'+name+'">'+label+'</button>';
+  const dockShortcut=name==='dock'||name==='enterAgain'?' aria-keyshortcuts="D" title="Press D to approach harbour"':'';
+  return '<button '+(off?'disabled ':'')+(cls?'class="'+cls+'" ':'')+'data-action="'+name+'"'+dockShortcut+'>'+label+'</button>';
 }
 function artHash(str){let h=0;const t=String(str||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return Math.abs(h)}
 const TAB_SCENE={
@@ -126,7 +129,7 @@ function ledgerNavigation(){
   return '<div class="command-nav">'+links+'</div>'+
     (second.length>1?'<div class="command-subnav">'+second.map(name=>button(name,name)).join('')+'</div>':'');
 }
-function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>Enter a harbour near a port marker. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
+function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>At sea, H hails the nearest neutral merchant, I intercepts the nearest eligible vessel, and D approaches a nearby harbour or starts its blockade run. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
 function updateCommandSettings(){
   const target=el(s.brig?'settingsAudio':'headerSound');
   const controls=el('soundControls');

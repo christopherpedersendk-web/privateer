@@ -455,6 +455,62 @@ test.describe('Kattegat Privateer browser E2E', () => {
 });
 
 
+test('stacks harbour submenus below the command menu on desktop and mobile', async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    if (viewport.width === 1440) {
+      await page.locator('#newGame').click();
+      await page.locator('#restartDialog button[value=restart]').click();
+    }
+    for (const section of ['Harbour', 'Ship', 'Journal']) {
+      await page.locator('.command-nav').getByRole('button', { name: section, exact: true }).click();
+      const bounds = await page.locator('#tabs').evaluate(tabs => {
+        const primary = tabs.querySelector('.command-nav').getBoundingClientRect();
+        const submenu = tabs.querySelector('.command-subnav').getBoundingClientRect();
+        return { primaryBottom: primary.bottom, submenuTop: submenu.top,
+          aligned: primary.left === submenu.left, width: tabs.clientWidth, contentWidth: tabs.scrollWidth };
+      });
+      expect(bounds.submenuTop).toBeGreaterThanOrEqual(bounds.primaryBottom);
+      expect(bounds.aligned).toBe(true);
+      expect(bounds.contentWidth).toBeLessThanOrEqual(bounds.width);
+    }
+  }
+});
+
+test('sailing shortcuts hail, intercept and enter harbour through the normal actions', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('[data-action=free]').click();
+  await expect(page.locator('[data-action=dock]')).toBeEnabled();
+  await page.keyboard.press('d');
+  await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour');
+  await page.locator('[data-action=harbourBack]').click();
+  await page.evaluate(() => {
+    s.voyage.stopped = true;
+    for (const contact of s.traffic) contact.cooldown = 100;
+    const neutral = s.traffic.find(contact => contact.kind === 'Neutral merchant');
+    const farNeutral = s.traffic.filter(contact => contact.kind === 'Neutral merchant')[1];
+    const merchant = s.traffic.find(contact => contact.kind === 'British merchant');
+    for (const [contact, distance] of [[neutral, 20], [farNeutral, 50], [merchant, 25]]) {
+      Object.assign(contact, { x: s.voyage.x, y: s.voyage.y + distance, cooldown: 0 });
+    }
+    neutral.name = 'Nearest neutral';
+    farNeutral.name = 'Farther neutral';
+  });
+  await expect(page.locator('.contact-card', { hasText: 'Nearest neutral' })).toBeVisible();
+  await page.keyboard.press('p');
+  await page.keyboard.press('h');
+  await expect(page.locator('#seaNote')).not.toContainText('reports');
+  await page.keyboard.press('p');
+  await page.keyboard.press('h');
+  await expect(page.locator('#seaNote')).toContainText('Nearest neutral reports');
+  await page.keyboard.press('i');
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
+  await expect(page.locator('#combatHud')).toContainText('British merchant');
+});
+
 test('configures the commissioned brig with normal desktop and touch controls', async ({ browser }) => {
   for (const mobile of [false, true]) {
     const page = await browser.newPage({
@@ -495,7 +551,7 @@ test('sails to the Helsingør blockade and retreats without losing its grain man
   await page.locator('#dest').selectOption('1');
   await action('sail').click();
   await expect(page.getByRole('button', { name: 'Run blockade at Helsingør' })).toBeVisible({ timeout: 20000 });
-  await page.getByRole('button', { name: 'Run blockade at Helsingør' }).click();
+  await page.keyboard.press('d');
   await expect(page.locator('body')).toHaveAttribute('data-submode', 'smuggle');
   await expect(page.locator('#orders')).toContainText('1 grain crates');
   await action('smuggleAbort').click();

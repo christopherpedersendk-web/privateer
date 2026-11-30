@@ -321,9 +321,32 @@ function oceanAction(a){
 document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.target.value;s.selectedShot=selected;render()}});
 function steerChart(t){if(paused)return;if(s.smuggle){s.smuggle.target=t;return}
   if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
+function sailingShortcut(key){
+  if(key==='d'){
+    updateDockPrompt(s.voyage);
+    const dock=el('dockPrompt')?.querySelector('button[data-action="dock"]');
+    const reenter=document.querySelector('[data-action="enterAgain"]');
+    const order=dock||reenter;
+    if(order&&!order.disabled)order.click();
+    return;
+  }
+  const hail=key==='h';
+  const voyage=s.voyage;
+  const contact=s.traffic.filter(c=>(c.kind==='Neutral merchant')===hail&&contactInRange(c,voyage))
+    .sort((a,b)=>gap(a,voyage)-gap(b,voyage))[0];
+  if(contact&&campaignAction('contact-'+contact.id))render();
+}
 document.addEventListener('keydown',e=>{
   if(/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
+  if(['h','i','d'].includes(k)&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
+    if(e.defaultPrevented||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||
+      paused||e.target.isContentEditable||document.querySelector('dialog[open]')||
+      document.body.classList.contains('ledger-open'))return;
+    e.preventDefault();
+    sailingShortcut(k);
+    return;
+  }
   if(k==='m'&&!e.repeat&&GameAudio.toggleMuteAll){e.preventDefault();const on=GameAudio.toggleMuteAll();notify(on?'Sound enabled.':'Sound muted.');return}
   if(k==='n'&&!e.repeat&&GameAudio.nextShanty){e.preventDefault();const title=GameAudio.nextShanty();notify('Shanty: '+title);return}
   if(k==='r'&&!e.repeat&&s.voyage&&!s.fight){e.preventDefault();campaignAction('halfRations');render();return}
