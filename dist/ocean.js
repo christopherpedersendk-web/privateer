@@ -260,7 +260,7 @@ function orders(){
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
     +'<div class="sail-actions">'
       +act('course','Plot course',false,'btn-secondary')
-      +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate,'btn-secondary')).join(''):'')
+      +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
       +act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber')
       +(v.clearPort!=null?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
@@ -297,7 +297,9 @@ function setSails(direction){setSailLevel(s.speed+direction*.5);}
 
 function oceanAction(a){
   if(/^clock[124]$/.test(a)&&s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight){
-    sailingClockRate=Number(a.slice(-1));return true;
+    const rate=Number(a.slice(-1));
+    if(rate===1||canAccelerateSailing())sailingClockRate=rate;
+    return true;
   }
   if(a==='harbourPilot'&&pilotAvailable()){arrive(s.harbour.port);return true;}
   if(a==='sail'){if(!s.voyage&&!s.fight&&!s.smuggle)travel(true);return true}
@@ -1157,23 +1159,33 @@ function draw(){
 }
 
 function pilotAvailable(){
-  return !!s.warMap&&!!s.harbour&&!covertApproachAvailable(s.harbour.port)&&
-    s.events.some(event=>event.id==='manual-dock-'+s.harbour.port);
+  const port=s.harbour?.port;
+  return !!s.warMap&&portInfo[port]?.open&&strategicPort(port)?.control!=='military'&&!covertApproachAvailable(port)&&
+    !(s.blockades?.[port]?.kind==='blockade'&&s.blockades[port].untilDay>=s.day)&&
+    s.events.some(event=>event.id==='manual-dock-'+port);
 }
 function canAccelerateSailing(){
-  return s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight&&
+  return s.voyage?.auto&&!s.voyage.stopped&&s.speed>0&&!s.harbour&&!s.smuggle&&!s.fight&&
     !DENMARK.ports.some(point=>gap(s.voyage,at(point))<22)&&
     !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<70);
 }
 function stepSailingClock(dt){
-  const steps=sailingClockRate;
+  const steps=canAccelerateSailing()?sailingClockRate:1;
   for(let i=0;i<steps;i++){
-    if(i>0&&!canAccelerateSailing())break;
+    const hull=s.hull,crew=s.crew;
     voyageStep(dt);
-    if(!canAccelerateSailing()){
-      if(sailingClockRate!==1){sailingClockRate=1;orders();}
+    if(s.hull<hull||s.crew<crew||!canAccelerateSailing()){
+      sailingClockRate=1;
       break;
     }
+  }
+  if(s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight)syncSailingClockButtons();
+}
+function syncSailingClockButtons(){
+  const allowed=canAccelerateSailing();
+  for(const button of el('orders').querySelectorAll('[data-action^="clock"]')){
+    const rate=Number(button.dataset.action.slice(-1));
+    button.disabled=rate===sailingClockRate||(rate>1&&!allowed);
   }
 }
 function persist(){try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}}

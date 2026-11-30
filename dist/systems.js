@@ -225,7 +225,9 @@ function tickBlockades() {
       ? 1 + Math.floor(random() * (ports.length - 1))
       : Math.floor(random() * ports.length);
     if (!s.blockades[portId] && strategicPort(portId)?.control!=='liberated') {
-      const good = Math.floor(random() * 4);
+      const goodsRoll = Math.floor(random() * 4);
+      const recoveryShortage = kind==='shortage'&&hasRegionalOperations()&&covertApproachAvailable(portId);
+      const good = recoveryShortage ? recoveryCargo(portId) : goodsRoll;
       const duration = 5 + Math.floor(random() * 6);
       s.blockades[portId] = { kind, good, untilDay: s.day + duration };
       if (kind === 'blockade') {

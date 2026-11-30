@@ -9,11 +9,14 @@ const blockadeSupplyRate=18;
 const harbourProfiles=Object.freeze({
   1:{role:'Øresund passage',supplies:60,resistance:65,support:40,presence:25,finalCargo:4},
   2:{role:'Naval repair harbour',good:1,rate:32,supplies:50,resistance:55,support:52,presence:20,finalCargo:4},
-  4:{role:'Commercial harbour',supplies:80,resistance:50,support:34,presence:30,finalCargo:5},
+  4:{role:'Commercial harbour',supplies:80,resistance:50,support:34,presence:30,finalCargo:5,service:'Grain market',stock:[8,0,0,0]},
   5:{role:'Isolated supply station',supplies:65,resistance:45,support:32,presence:30,finalCargo:4},
-  6:{role:'British fleet base',good:2,rate:50,supplies:70,resistance:78,support:58,presence:15,finalCargo:6},
-  7:{role:'Resistance intelligence hub',good:2,rate:50,supplies:55,resistance:80,support:36,presence:25,finalCargo:4}
+  6:{role:'British fleet base',good:2,rate:50,supplies:70,resistance:78,support:58,presence:15,finalCargo:6,service:'Naval recruitment',hireCost:10},
+  7:{role:'Resistance intelligence hub',good:2,rate:50,supplies:55,resistance:80,support:36,presence:25,finalCargo:4,service:'Canvas market',stock:[0,0,8,0]}
 });
+function restoredHarbour(id){
+  return strategicPort(id)?.control==='liberated'?harbourProfiles[id]:undefined;
+}
 function recoveryCargo(id){return harbourProfiles[id]?.good??0;}
 function recoveryCargoRate(id){
   const regular=harbourProfiles[id]?.rate??blockadeSupplyRate;
@@ -78,7 +81,7 @@ function warMapJournal(){
 function harbourReadiness(id,port){
   const goal=harbourProfiles[id];
   if(port.control==='liberated')return ' · Open to ordinary traffic'+
-    (id===2?' · Restored naval repair yard':id===5?' · Discount provisions station':'');
+    (id===2?' · Restored naval repair yard':id===5?' · Discount provisions station':goal.service?' · '+goal.service:'');
   return ' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
     ' · British presence '+port.presence+' (maximum '+goal.presence+') · Danish support '+port.support+'/'+goal.support+
     (recoveryCargoRate(id)>(goal.rate??blockadeSupplyRate)?' · Urgent shortage premium active':'')+

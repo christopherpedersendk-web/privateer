@@ -152,7 +152,17 @@ if(tab==='Crown'&&s.rank>=3){
   content+='<div class="event-strip"><img src="assets/banner-victory.webp" alt="Order of the Dannebrog" loading="lazy"><div><strong>Order of the Dannebrog · Voyage Summary</strong><span>Day '+s.day+' · Purse '+s.cash+' rdl. · Royal Service '+(s.service||0)+' · Crew '+s.crew+' · Officers '+officersCount+' · Prizes '+prizesCount+'</span></div></div>';
 }
 el('panel').innerHTML=(f?'<p>Port services resume when you dock.</p>':'')+content}
-function advance(n){s.day+=n;s.stock.forEach((r,p)=>r.forEach((v,i)=>r[i]+=Math.sign(initial[p][i]-v)*Math.min(n,Math.abs(initial[p][i]-v))));advanceNationalCampaign()}
+function advance(n){
+  s.day+=n;
+  s.stock.forEach((row,port)=>{
+    const boost=restoredHarbour(port)?.stock;
+    row.forEach((stock,good)=>{
+      const target=initial[port][good]+(boost?.[good]??0);
+      row[good]+=Math.sign(target-stock)*Math.min(n,Math.abs(target-stock));
+    });
+  });
+  advanceNationalCampaign();
+}
 document.addEventListener('input',event=>{
   const match=/^tradeQty([0-3])$/.exec(event.target.id||'');
   if(match&&s.warMap)el('tradeQuote'+match[1]).textContent=marketQuoteText(+match[1]);

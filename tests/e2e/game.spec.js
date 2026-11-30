@@ -705,6 +705,29 @@ test('Release E quotes and executes selected market quantity and persists the ex
   await expect(page.locator('#dest')).toHaveValue('2');
 });
 
+test('Release E clock controls return to normal speed near harbour', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#dest').selectOption('2');
+  await page.locator('[data-action=sail]').click();
+  const normal = page.getByRole('button', { name: '1× time' });
+  const fast = page.getByRole('button', { name: '4× time' });
+  await expect(fast).toBeDisabled();
+  // Isolate the open-water and approach transitions from random traffic.
+  await page.evaluate(() => {
+    s.traffic.forEach(contact => { contact.cooldown = 100; });
+    Object.assign(s.voyage,DENMARK.lanes[0][2].map(at)
+      .find(point=>DENMARK.ports.every(port=>gap(point,at(port))>30)));
+    s.voyage.route=[at(DENMARK.lanes[0][2].at(-1))];
+  });
+  await fast.click();
+  await expect(normal).toBeEnabled();
+  await page.evaluate(() => Object.assign(s.voyage,at(DENMARK.ports[2])));
+  await expect(normal).toBeDisabled();
+  await expect(fast).toBeDisabled();
+});
+
 test('Release E recovered fleet can commission a 160-SSU hull and conclude the campaign', async ({ page }) => {
   test.setTimeout(100000);
   const action = name => page.locator('[data-action="' + name + '"]');

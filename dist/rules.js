@@ -14,6 +14,8 @@ function portMod(portId=s.p){
   const control=strategicPort(portId)?.control;
   if(control==='liberated'&&portId===2)return {repairRate:.4,hireCost:14,rationCost:8};
   if(control==='liberated'&&portId===5)return {repairRate:.55,hireCost:18,rationCost:6};
+  const restored=restoredHarbour(portId);
+  if(restored?.hireCost)return {...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost};
   const local={blockaded:'Blockaded',contested:'Contested',liberated:'Liberated'}[control];
   return PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
 }
