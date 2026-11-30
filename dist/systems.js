@@ -386,19 +386,26 @@ function systemsPanel(tabName, away) {
     if (!majorPort) {
       html += '<p><em>Officers can only be hired in major ports (Copenhagen, Helsingør, Aarhus, Gothenburg).</em></p>';
     }
+    html += '<div class="media-grid">';
     for (const spec of Object.values(OFFICER_ROLES)) {
       const active = hired.find(o => o.role === spec.role);
+      const img = 'assets/portrait-' + sysEsc(spec.role) + '.webp';
       if (active) {
-        html += '<p><strong>' + sysEsc(spec.title) + '</strong> — ' + sysEsc(active.name) + ' · ' + sysEsc(spec.desc)
-          + ' (' + active.upkeep + ' rdl./day) '
-          + act('dismissOfficer-' + sysEsc(spec.role), 'Dismiss', away, 'btn-danger') + '</p>';
+        html += '<div class="media-card hired"><img class="media-thumb thumb-portrait" src="' + img + '" alt="' + sysEsc(spec.title) + '" loading="lazy"><div class="media-info">'
+          + '<strong>' + sysEsc(spec.title) + '</strong> <span class="media-sub">' + sysEsc(active.name) + ' · ' + active.upkeep + ' rdl./day</span>'
+          + '<p class="media-desc">' + sysEsc(spec.desc) + '</p>'
+          + '<div class="media-actions">' + act('dismissOfficer-' + sysEsc(spec.role), 'Dismiss', away, 'btn-danger') + '</div>'
+          + '</div></div>';
       } else {
         const disabled = away || !majorPort || hired.length >= 3 || s.cash < spec.hireCost;
-        html += '<p><strong>' + sysEsc(spec.title) + '</strong> — ' + sysEsc(spec.name) + ' · ' + sysEsc(spec.desc)
-          + ' (' + spec.upkeep + ' rdl./day) '
-          + act('hireOfficer-' + sysEsc(spec.role), 'Hire · ' + spec.hireCost + ' rdl.', disabled, 'btn-buy') + '</p>';
+        html += '<div class="media-card"><img class="media-thumb thumb-portrait" src="' + img + '" alt="' + sysEsc(spec.title) + '" loading="lazy"><div class="media-info">'
+          + '<strong>' + sysEsc(spec.title) + '</strong> <span class="media-sub">' + sysEsc(spec.name) + ' · ' + spec.upkeep + ' rdl./day</span>'
+          + '<p class="media-desc">' + sysEsc(spec.desc) + '</p>'
+          + '<div class="media-actions">' + act('hireOfficer-' + sysEsc(spec.role), 'Hire · ' + spec.hireCost + ' rdl.', disabled, 'btn-buy') + '</div>'
+          + '</div></div>';
       }
     }
+    html += '</div>';
     return html;
   }
 
