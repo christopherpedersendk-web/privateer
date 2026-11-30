@@ -121,6 +121,11 @@ if(tab==='Journal')content+=prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
+if(tab==='Crown'&&s.rank>=3){
+  const prizesCount=(s.events||[]).filter(e=>e&&e.type==='Prize').length;
+  const officersCount=(s.officers||[]).length;
+  content+='<div class="event-strip"><img src="assets/banner-victory.webp" alt="Order of the Dannebrog" loading="lazy"><div><strong>Order of the Dannebrog · Voyage Summary</strong><span>Day '+s.day+' · Purse '+s.cash+' rdl. · Royal Service '+(s.service||0)+' · Crew '+s.crew+' · Officers '+officersCount+' · Prizes '+prizesCount+'</span></div></div>';
+}
 el('panel').innerHTML=(f?'<p>Port services resume when you dock.</p>':'')+content}
 function advance(n){s.day+=n;s.stock.forEach((r,p)=>r.forEach((v,i)=>r[i]+=Math.sign(initial[p][i]-v)*Math.min(n,Math.abs(initial[p][i]-v))))}
 document.addEventListener('change',e=>{if(e.target.id==='dest'){dest=Number(e.target.value);render()}});

@@ -158,7 +158,8 @@ function adjustMorale(delta) {
 
 function moraleFactor() {
   const m = typeof s.morale === 'number' && Number.isFinite(s.morale) ? Math.max(0, Math.min(100, s.morale)) : 75;
-  return 0.8 + (m / 100) * 0.35;
+  const base = 0.8 + (m / 100) * 0.35;
+  return m >= 85 ? Math.min(1.20, base + 0.05) : base; // L2: High Spirits surge at >= 85%
 }
 
 function shoreLeaveCost() {
@@ -175,11 +176,25 @@ function isMajorOfficerPort(portId = s.p) {
   return MAJOR_OFFICER_PORTS.includes(portId);
 }
 
+function awardOfficerXp(amount = 1) {
+  if (!Array.isArray(s.officers)) return;
+  for (const o of s.officers) {
+    if (!o) continue;
+    const prev = o.xp || 0;
+    o.xp = prev + amount;
+    if (prev < 3 && o.xp >= 3 && typeof record === 'function') {
+      record(o.name + ' (' + (OFFICER_ROLES[o.role]?.title || o.role) + ') reached Veteran rank (+25% bonus)!');
+    }
+  }
+}
+
 function officerBonus(role) {
   if (!Object.prototype.hasOwnProperty.call(OFFICER_ROLES, role)) return 0;
   const spec = OFFICER_ROLES[role];
   if (!spec || !Array.isArray(s.officers)) return 0;
-  return s.officers.some(o => o && o.role === role) ? spec.bonus : 0;
+  const active = s.officers.find(o => o && o.role === role);
+  if (!active) return 0;
+  return (active.xp || 0) >= 3 ? spec.bonus * 1.25 : spec.bonus;
 }
 
 // === System 5: Dynamic British Blockades & Wartime Shortages ===
@@ -417,8 +432,9 @@ function systemsPanel(tabName, away) {
       const active = hired.find(o => o.role === spec.role);
       const img = 'assets/portrait-' + sysEsc(spec.role) + '.webp';
       if (active) {
+        const vet = (active.xp || 0) >= 3 ? ' <span class="profit-tag">Veteran ★</span>' : '';
         html += '<div class="media-card hired"><img class="media-thumb thumb-portrait" src="' + img + '" alt="' + sysEsc(spec.title) + '" loading="lazy"><div class="media-info">'
-          + '<strong>' + sysEsc(spec.title) + '</strong> <span class="media-sub">' + sysEsc(active.name) + ' · ' + active.upkeep + ' rdl./day</span>'
+          + '<strong>' + sysEsc(spec.title) + '</strong>' + vet + ' <span class="media-sub">' + sysEsc(active.name) + ' · ' + active.upkeep + ' rdl./day</span>'
           + '<p class="media-desc">' + sysEsc(spec.desc) + '</p>'
           + '<div class="media-actions">' + act('dismissOfficer-' + sysEsc(spec.role), 'Dismiss', away, 'btn-danger') + '</div>'
           + '</div></div>';
