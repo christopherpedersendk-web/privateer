@@ -20,8 +20,12 @@ Gameplay and regression commit `74298df77d3ed9f0e37d40323cc943688e33cc42` on [dr
 ## Reproduce the developer results
 
 - `npm test` passed 94 Node tests and five baseline probes. This includes historical T01–T15.
-- `npm run test:e2e -- --workers=4` passed 112 Playwright tests in 1.2 minutes. The local run used Microsoft Edge on Windows with desktop and 390-pixel touch emulation and a temporary localhost port override from 4173 to 4273. The normal project configuration is used by [hosted CI](https://github.com/christopherpedersendk-web/privateer/actions/runs/46516702110).
+- `npm run test:e2e -- --workers=4` passed 112 Playwright tests in 1.2 minutes. The local run used Microsoft Edge on Windows with desktop and 390-pixel touch emulation and a temporary localhost port override from 4173 to 4273. The normal project configuration passed both hosted Node and Chromium jobs. [Hosted CI](https://github.com/christopherpedersendk-web/privateer/actions/runs/46516702110)
 - Run `npm run serve` on `development/release-e` and open `http://127.0.0.1:4173`. Choose **Start commission** on a fresh visit or use **New game** to start a modular campaign.
+
+## Normal-control peaceful voyage
+
+A fresh legacy voyage in Edge bought one timber crate in Copenhagen and sailed to Helsingør. Deliberately steering off the approach caused one collision, reducing hull from 100 to 96. Steering between the breakwaters and toward the berth recovered the approach. At Helsingør, selling the timber, buying six sacks, recruiting four sailors and repairing the hull left 262 rigsdaler, 28 sailors, 24 sacks, hull 100 and an empty hold. Reload preserved those values before departure back to Copenhagen. The browser driver used the regular buttons, destination selector and canvas steering and read state for measurement.
 
 ## Desktop performance sample
 
