@@ -9,11 +9,11 @@ test('T13 recorded soundtrack transitions, mute, stale loading and background su
  const c={document,localStorage:{getItem(){return null;},setItem(){}},AudioContext:Context,Math,setTimeout(){},clearTimeout,setInterval(){return 1;},clearInterval(){},fetch(url){return new Promise(resolve=>requests.push({url,resolve}));}};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('dist/audio.js','utf8'),c);
  const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const musicSources=()=>sources.slice(1).filter(s=>s.started&&!s.stopped);
- buttons[0].click();await tick();assert.match(requests[0].url,/harbour/);
- requests[0].resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(status.textContent,'Now playing: Haul Away, Joe');
+ buttons[0].click();await tick();assert.match(requests[0].url,/port-flow/);
+ requests[0].resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(status.textContent,'Now playing: Title & Harbour Port');
  c.GameAudio.setScene('sailing',false);await tick();const sea=requests[1];
- c.GameAudio.setScene('port',false);sea.resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(musicSources().length,1);assert.equal(status.textContent,'Now playing: Haul Away, Joe');
- c.GameAudio.setScene('combat',true);await tick();assert.match(requests[2].url,/battle/);requests[2].resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(status.textContent,'Now playing: Pirates of the Quarantine');
+ c.GameAudio.setScene('port',false);sea.resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(musicSources().length,1);assert.equal(status.textContent,'Now playing: Title & Harbour Port');
+ c.GameAudio.setScene('combat',true);await tick();assert.match(requests[2].url,/combat-flow/);requests[2].resolve({ok:true,async arrayBuffer(){return new ArrayBuffer(1);}});await tick();assert.equal(status.textContent,'Now playing: Broadside Naval Combat');
  buttons[0].click();await tick();assert.equal(musicSources().length,0);
  document.hidden=true;events.visibilitychange();await tick();
 });
