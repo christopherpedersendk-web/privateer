@@ -20,27 +20,36 @@ window.GameAudio = (() => {
 
   const playlists = {
     port: [
+      {type:'mp3', title:'Title & Harbour Port', url:'music/port-flow.mp3'},
       {type:'mp3', title:'Haul Away, Joe', url:'music/harbour.mp3'},
       {type:'proc', title:'Copenhagen Quay Jig (6/8)', tempo:155, lead:[62,66,69,74,71,69,66,64,62,64,66,69,66,64,62,57], harm:[57,62,66,69,67,66,62,61,57,61,62,66,62,61,57,54], bass:[50,50,57,57,55,55,50,50,50,50,57,57,55,57,50,50], perc:true},
       {type:'proc', title:'Elsinore Tavern Hornpipe (4/4)', tempo:175, lead:[67,71,74,79,76,74,71,69,67,69,71,74,72,71,69,67], harm:[62,67,71,74,72,71,67,66,62,66,67,71,69,67,66,62], bass:[55,55,62,62,60,60,55,55,55,55,62,62,57,62,55,55], perc:true}
     ],
     sailing: [
+      {type:'mp3', title:'Open-Sea Sailing', url:'music/sailing-flow.mp3'},
       {type:'mp3', title:'Leave Her, Johnny', url:'music/sea.mp3'},
       {type:'proc', title:'Kattegat Wind (6/8)', tempo:165, lead:[64,67,71,76,74,71,69,67,64,67,71,74,71,69,67,64], harm:[59,64,67,71,71,67,64,62,59,64,67,71,67,64,62,59], bass:[52,52,59,59,57,57,52,52,52,52,59,59,55,57,52,52], perc:true},
       {type:'proc', title:'Skagen Bound (4/4)', tempo:190, lead:[60,64,67,72,71,67,69,64,60,62,64,67,65,64,62,60], harm:[55,60,64,67,67,64,65,60,55,59,60,64,62,60,59,55], bass:[48,55,48,55,53,55,48,55,48,55,50,55,53,55,48,48], perc:true},
       {type:'proc', title:'Sound of Kattegat (6/8)', tempo:158, lead:[69,72,76,81,79,76,74,72,69,71,72,76,74,72,71,69], harm:[64,69,72,76,74,72,69,67,64,67,69,72,69,67,64,64], bass:[57,57,64,64,62,62,57,57,57,57,64,64,62,64,57,57], perc:true}
     ],
+    harbour: [
+      {type:'mp3', title:'Harbour Approach & Fog', url:'music/harbour-flow.mp3'},
+      {type:'mp3', title:'Haul Away, Joe', url:'music/harbour.mp3'},
+      {type:'proc', title:'Sound of Kattegat (6/8)', tempo:158, lead:[69,72,76,81,79,76,74,72,69,71,72,76,74,72,71,69], harm:[64,69,72,76,74,72,69,67,64,67,69,72,69,67,64,64], bass:[57,57,64,64,62,62,57,57,57,57,64,64,62,64,57,57], perc:true}
+    ],
     combat: [
+      {type:'mp3', title:'Broadside Naval Combat', url:'music/combat-flow.mp3'},
       {type:'mp3', title:'Pirates of the Quarantine', url:'music/battle.mp3'},
       {type:'proc', title:'Broadside Reel (6/8)', tempo:132, lead:[62,65,69,74,72,69,65,67,69,72,74,77,76,74,72,69], harm:[57,62,65,69,67,65,62,64,65,67,69,72,72,69,67,65], bass:[50,57,50,57,48,55,48,55,50,57,53,57,52,57,50,50], perc:true},
       {type:'proc', title:'Cannonade Jig (6/8)', tempo:125, lead:[64,67,71,76,75,71,67,69,71,74,76,79,76,74,71,64], harm:[59,64,67,71,71,67,64,66,67,71,71,74,71,71,67,59], bass:[52,59,52,59,51,59,52,59,52,59,55,59,54,59,52,52], perc:true}
     ],
     smuggle: [
+      {type:'mp3', title:"Smuggler's Night Run", url:'music/smuggle-flow.mp3'},
       {type:'proc', title:'Night Watch Shanty (6/8)', tempo:175, lead:[57,60,64,67,64,60,59,57,57,60,64,69,67,64,60,57], harm:[52,57,60,64,60,57,55,52,52,57,60,64,62,60,57,52], bass:[45,45,52,52,48,48,45,45,45,45,52,52,50,52,45,45], perc:true},
       {type:'proc', title:'Moonlit Shoals (4/4)', tempo:195, lead:[62,65,69,70,69,65,64,62,62,65,69,72,70,69,65,62], harm:[57,62,65,67,65,62,61,57,57,62,65,69,67,65,62,57], bass:[50,50,57,57,55,55,50,50,50,50,57,57,53,57,50,50], perc:false}
     ]
   };
-  const trackIndex = {port:0, sailing:0, combat:0, smuggle:0};
+  const trackIndex = {port:0, sailing:0, harbour:0, combat:0, smuggle:0};
 
   function currentTrack() {
     const list = playlists[scene] || playlists.port;

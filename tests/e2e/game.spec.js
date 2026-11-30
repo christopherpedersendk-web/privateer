@@ -140,10 +140,10 @@ test.describe('Kattegat Privateer browser E2E', () => {
     await expect(musicBtn).toHaveAttribute('aria-pressed', 'true');
 
     await page.locator('#tabs button[data-tab="Credits"]').click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Haul Away, Joe');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Title & Harbour Port');
 
     await nextBtn.click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Copenhagen Quay Jig (6/8)');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Haul Away, Joe');
 
     await page.keyboard.press('m');
     await expect(musicBtn).toHaveAttribute('aria-pressed', 'false');

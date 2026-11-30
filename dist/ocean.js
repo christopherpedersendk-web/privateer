@@ -1012,7 +1012,7 @@ function persist(){try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}}
 function frame(now){
   const frameStart=performance.now();
   const inDanger=!!s.fight&&(s.hull<maxHull()*.4||s.fight.closing||gap(s.fight.player,s.fight.enemy)<95);
-  GameAudio.setScene(s.smuggle?"smuggle":s.fight&&!s.fight.surrender?"combat":s.voyage?"sailing":"port",inDanger);
+  GameAudio.setScene(s.smuggle?"smuggle":s.harbour?"harbour":s.fight&&!s.fight.surrender?"combat":s.voyage?"sailing":"port",inDanger);
   if(GameAudio.setSeaAmbience){
     const seaAmt=(s.voyage||s.fight)&&!paused?(.35+s.speed*.65):0;
     GameAudio.setSeaAmbience(seaAmt,seaWeather().id);
