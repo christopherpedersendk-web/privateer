@@ -1,4 +1,4 @@
-// M11/M11A pure foundation prototype. Not loaded by the current game.
+// Pure campaign and ship-space rules.
 function createShipLayoutRules() {
   'use strict';
   const tiers=Object.freeze([100,130,160]);
@@ -84,7 +84,16 @@ function createCampaignFoundation(shipRules) {
       achievements:{firstHarbourLiberated:false,rebornFleet:false},
       hullTier:0,layout:shipRules.preset('merchant')};
   }
-  return Object.freeze({opening,newCampaign});
+  // The playable campaign persists identity separately from the prototype layout.
+  // The legacy simulation remains authoritative for equipment until layout integration.
+  function commission(options) {
+    const {version,captain,shipName,ambition,guided} = newCampaign(options);
+    return {version,captain,shipName,ambition,guided};
+  }
+  function hydrateCommission(raw) {
+    return raw?.version===1 ? commission(raw) : null;
+  }
+  return Object.freeze({opening,newCampaign,commission,hydrateCommission});
 }
 const ShipLayoutRules=createShipLayoutRules();
 const CampaignFoundation=createCampaignFoundation(ShipLayoutRules);

@@ -5,6 +5,17 @@ function initialiseCampaign(){
   for(const [key,value] of Object.entries(defaults))s[key]??=value;
   if(!s.edition){s.edition=3;s.won=false;s.logs=s.logs.filter(x=>!x.includes('1,000'));s.logs.unshift('Royal commission: deliver British prizes to Copenhagen and earn ennoblement.')}
 }
+function commissionJournal(){
+  const commission=s.commission;
+  if(!commission)return '';
+  const escape=value=>value.replace(/[&<>"']/g,char=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[char]);
+  const ambitions={commerce:'Commerce',royalService:'Royal service',freeAdventure:'Free adventure'};
+  return '<section><h2>The Last Commission</h2><p>'+escape(commission.captain)+' commands the merchant brig <em>'+escape(commission.shipName)+'</em>. Ambition: '+ambitions[commission.ambition]+'.</p>'+
+    '<details><summary>Copenhagen, autumn 1807</summary>'+CampaignFoundation.opening.map(line=>'<p>'+line+'</p>').join('')+'</details>'+
+    (commission.guided?'<h3>Choosing your first voyage</h3><ul><li>Compare prices in the Market and choose a cargo.</li><li>Ask in the Tavern about local opportunities.</li><li>Read the Crown ledger for terms on lawful prizes.</li></ul><p>Check crew, stores and ammunition before plotting a course.</p>':'')+'</section>';
+}
 function capacity(){return s.fits[2]?36:24}
 function maxHull(){return s.fits[1]?135:100}
 function ration(){const base=Math.max(1,Math.ceil(s.crew/10));return s.halfRations?Math.max(1,Math.ceil(base/2)):base}

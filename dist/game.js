@@ -1,5 +1,5 @@
 const ports=DENMARK.portNames,goods=['Grain','Timber','Canvas','Coffee'],base=[12,20,28,42],initial=[[18,9,12,28],[9,15,24,8],[28,13,7,6],[8,28,10,12],[24,16,10,7],[8,6,18,9],[10,25,18,7],[12,14,22,8],[23,15,9,10],[15,22,8,17]],shots=['Round shot','Chain shot','Grapeshot','Signal shot'],cost=packPrices,desc=['Damages the enemy hull','Cuts sail strength and improves escape odds','Reduces enemy crew strength and return damage','Calls a patrol with a chance to end the encounter'];
-const fresh=()=>GameSave.fresh(initial);
+const fresh=options=>GameSave.fresh(initial,options);
 let s=GameSave.load(initial);
 initialiseCampaign();migrateProgression();let tab='Market',dest=(s.p+1)%ports.length;
 const el=id=>document.getElementById(id),hold=()=>s.cargo.reduce((a,b)=>a+b),price=i=>Math.max(4,Math.round((base[i]*(1.65-s.stock[s.p][i]/30)+2*Math.sin(s.day+i))*(typeof portPriceMultiplier==='function'?portPriceMultiplier(s.p,i):1))),bid=i=>Math.max(1,Math.min(price(i)-2,Math.floor(price(i)*saleRate())));
@@ -117,7 +117,7 @@ if(tab==='Market'&&!f)content+=portConditionStrip()+quickPrepStrip()+'<table cla
 if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>'+desc[i]+'. '+act('ammo'+i,'Buy '+ammoPacks[i]+' · '+cost[i]+' rdl.',f||s.cash<cost[i]||s.ammo[i]+ammoPacks[i]>BALANCE.ammoCap,'btn-buy')+'</p>').join('');
 if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+='<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>Enter a harbour near a port marker. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';
-if(tab==='Journal')content+=prizeJournal();
+if(tab==='Journal')content+=commissionJournal()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');

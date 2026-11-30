@@ -5,6 +5,12 @@ el('newGame').addEventListener('click',()=>{
   pauseBeforeRestart=paused;
   paused=true;
   keys.clear();
+  restartDialog.returnValue='';
+  el('restartOpening').textContent=CampaignFoundation.opening.join(' ');
+  el('captainName').value='';
+  el('brigName').value='';
+  el('captainAmbition').value='freeAdventure';
+  el('guidedCommission').checked=true;
   restartDialog.showModal();
 });
 restartDialog.addEventListener('close',()=>{
@@ -14,7 +20,12 @@ restartDialog.addEventListener('close',()=>{
     return;
   }
   restartDialog.returnValue='';
-  s=fresh();
+  s=fresh({
+    captain:el('captainName').value,
+    shipName:el('brigName').value,
+    ambition:el('captainAmbition').value,
+    guided:el('guidedCommission').checked
+  });
   delete s.smuggle;
   delete s.harbour;
   initialiseCampaign();

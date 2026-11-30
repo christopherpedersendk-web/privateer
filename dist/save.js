@@ -10,8 +10,8 @@ const GameSave = (() => {
     for(const [k,v] of Object.entries(src))if(!FORBIDDEN_KEYS.has(k))out[k]=v;
     return out;
   }
-  function fresh(stock) {
-    return {schemaVersion,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+  function fresh(stock, options) {
+    return {schemaVersion,commission:CampaignFoundation.commission(options),edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -42,6 +42,8 @@ const GameSave = (() => {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Array.isArray(raw.stock) || !Array.isArray(raw.cargo))throw Error('Invalid campaign structure');
     if(raw.schemaVersion>schemaVersion)throw Error('Save is from a newer game');
     const value={...fresh(stock),...cleanObj(raw)};
+    // Saves written before the commission record continue their existing voyage.
+    value.commission=CampaignFoundation.hydrateCommission(raw.commission);
     value.edition=raw.edition===0?0:3;value.won=!!raw.won;
     if(raw.lastPaid&&typeof raw.lastPaid==='object'&&!Array.isArray(raw.lastPaid)){
       const lp={};

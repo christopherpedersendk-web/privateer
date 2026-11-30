@@ -20,3 +20,31 @@ function suite(rules,campaign,check,test) {
   test('campaign names and choices are bounded',()=>{const a=campaign.newCampaign({captain:'\u0000 ',shipName:'x'.repeat(100),ambition:'unknown'});check(a.captain==='Captain'&&a.shipName.length===60&&a.ambition==='freeAdventure');check(campaign.opening.length===4)});
 }
 suite(ShipLayoutRules,CampaignFoundation,(value,message)=>assert.ok(value,message),test);
+
+const {createGame}=require('./harness.cjs');
+
+test('commission identity and guidance survive save hydration without replacing gameplay state',()=>{
+  const game=createGame();
+  assert.equal(game.run('s.p'),0);
+  assert.equal(game.run('s.commission.shipName'),'The North Star');
+  assert.equal(game.run(`
+    s=fresh({captain:' Anne ',shipName:'<Sea Fox>',ambition:'commerce',guided:false});
+    s.cash=142;
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    s.commission.captain==='Anne' && s.commission.ambition==='commerce' &&
+      s.cash===142 && s.p===0 && commissionJournal().includes('&lt;Sea Fox&gt;') &&
+      !commissionJournal().includes('Choosing your first voyage')
+  `),true);
+});
+
+test('legacy saves and unsupported commission records preserve the active voyage',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    const old={...s,p:2,cash:91};
+    delete old.commission;
+    const migrated=GameSave.hydrate(old,initial);
+    const unsupported=GameSave.hydrate({...old,commission:{version:99}},initial);
+    migrated.commission===null && migrated.p===2 && migrated.cash===91 &&
+      unsupported.commission===null && unsupported.cash===91
+  `),true);
+});
