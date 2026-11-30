@@ -172,3 +172,53 @@ test('fresh intelligence and liberation change local strategy without duplicatin
     recon&&portMod(1).repairRate<blockadeRepair&&portPriceMultiplier(1,0)<blockadeGrain
   `),true);
 });
+
+test('compatible prize assignments grant distinct fleet support and settle once',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=12;
+    s.prizes=[
+      {id:'merchant',name:'Merchant',kind:'British merchant',status:'Adjudicated',crew:6,value:175,due:1},
+      {id:'warship',name:'Warship',kind:'British warship',status:'Adjudicated',crew:6,value:300,due:1}
+    ];
+    fleetDisposition('fleet-defence-0');fleetDisposition('fleet-supply-1');
+    const invalid=s.prizes.every(p=>p.status==='Adjudicated')&&s.standing===0;
+    fleetDisposition('fleet-supply-0');fleetDisposition('fleet-defence-1');fleetDisposition('fleet-sell-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    advance(2);
+    const fleet=admiraltyFleet(false);
+    invalid&&s.cash===300&&s.crew===24&&s.standing===55&&
+      strategicPort(1).supplies===44&&strategicPort(1).support===36&&strategicPort(1).presence===47&&
+      fleet.includes('Active supply ship')&&fleet.includes('Regional defence vessel')
+  `),true);
+});
+
+test('chapter achievements follow recorded outcomes rather than a required order',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const initialJournal=campaignChapters();
+    s.prizes=[{id:'early',name:'Early',kind:'British merchant',status:'Adjudicated',crew:6,value:120,due:1}];
+    const prizeFirst=campaignChapters();
+    logTransaction('BlockadeSupply',{quantity:6});
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    initialJournal.includes('The Last Commission</strong> · Complete')&&
+      prizeFirst.includes('Through the Blockade</strong> · Open')&&
+      prizeFirst.includes('The First Prize</strong> · Complete')&&
+      campaignChapters().includes('Through the Blockade</strong> · Complete')
+  `),true);
+});
+
+test('career preset previews preserve the installed fit and describe the trade-offs',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=18;s.ammo=[60,40,40,4];
+    brigAction('brig-preset-blockadeRunner');
+    const runner=currentRefit();
+    brigAction('brig-preset-privateer');
+    const privateer=currentRefit();
+    runner.ok&&privateer.ok&&s.brig.layout.guns===8&&s.cash===300&&
+      runner.after.capacity.cargo>privateer.after.capacity.cargo&&
+      runner.after.usableBroadside<privateer.after.usableBroadside&&runner.layout.sailingFit===1
+  `),true);
+});

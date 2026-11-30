@@ -39,3 +39,13 @@ The preview remains in development. It has no independent acceptance result. The
 - [War map](screenshots/war-map-desktop.png)
 - [Helsingør after liberation](screenshots/helsingor-liberated.png) and [the expanded brig](screenshots/helsingor-expanded-brig.png)
 - [Prize dispatch](screenshots/prize-dispatch.png) and [donation](screenshots/prize-donation.png)
+
+## Chapter and fleet follow-up
+
+The Journal checks existing campaign records for the first four chapters. A captain can adjudicate a prize before ever delivering blockade supplies. Liberation still depends on the harbour conditions.
+
+The Shipyard offers merchant, blockade runner and privateer proposals. They reuse the existing space budget, live load validation and paid refit confirmation. The preview compares storage and accommodation capacities, as well as broadside strength. Verification of these choices in a balanced full voyage for each career remains open.
+
+The Copenhagen prize court offers merchant conversion into supply ships and military assignment to regional defence, in addition to the existing sale and naval donation. Each disposition settles once. The registry distinguishes refitting, active supply and regional defence vessels. Type restrictions, save and reload, crew return, and different strategic effects are covered by Node tests. The earlier normal-input capture and donation screenshots remain evidence of that earlier gameplay checkpoint.
+
+The full combined assignment voyage, first-visit usability, three-career balance, physical iPhone/Safari and independent review remain open.

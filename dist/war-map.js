@@ -103,23 +103,60 @@ function expansionOffer(){
   return {cash,timber,days,affordable:s.cash>=cash&&s.cargo[1]>=timber};
 }
 
+const fleetAssignments={
+  donate:{label:'Donate to the Navy',active:'Active naval vessel',days:3,support:20,presence:10,service:35},
+  supply:{label:'Convert to supply ship',active:'Active supply ship',days:2,support:12,supplies:24,service:25},
+  defence:{label:'Assign to harbour defence',active:'Regional defence vessel',days:2,support:14,presence:18,service:30}
+};
+function eligibleFleetAssignment(prize,assignment){
+  if(assignment==='sell'||assignment==='donate')return true;
+  if(assignment==='supply')return prize.kind==='British merchant';
+  return assignment==='defence'&&['British privateer','British warship'].includes(prize.kind);
+}
+function applyFleetAssignment(prize,assignment){
+  const plan=fleetAssignments[assignment];
+  if(!plan)return;
+  prize.refitUntil=s.day+plan.days;
+  const port=strategicPort(liberationPort);
+  port.support=Math.min(100,port.support+plan.support);
+  port.presence=Math.max(0,port.presence-(plan.presence??0));
+  port.supplies=Math.min(100,port.supplies+(plan.supplies??0));
+  port.observed=s.day;
+  royalService('fleet-'+prize.id,plan.service,plan.label+' · '+prize.name);
+}
 function admiraltyFleet(away){
   if(!s.warMap)return '';
   return '<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
-    const state=prize.disposition==='donate'?(s.day<prize.refitUntil?'Undergoing refit':'Active naval vessel'):
+    const plan=Object.hasOwn(fleetAssignments,prize.disposition)?fleetAssignments[prize.disposition]:null;
+    const state=plan?(s.day<prize.refitUntil?'Undergoing refit':plan.active):
       prize.disposition==='sell'?'Sold':prize.status;
     const actions=prize.status==='Adjudicated'?
       act('fleet-sell-'+index,'Sell for '+prize.value+' rdl.',away||s.p!==0)+
-      act('fleet-donate-'+index,'Donate to the Navy',away||s.p!==0):'';
+      Object.entries(fleetAssignments).filter(([id])=>eligibleFleetAssignment(prize,id))
+        .map(([id,assignment])=>act('fleet-'+id+'-'+index,assignment.label,away||s.p!==0)).join(''):'';
     return '<p>'+sysEsc(prize.name)+' · '+state+'</p>'+actions;
   }).join('');
 }
 function fleetDisposition(action){
-  const match=/^fleet-(sell|donate)-(\d+)$/.exec(action);
+  const match=/^fleet-(sell|donate|supply|defence)-(\d+)$/.exec(action);
   if(!match)return false;
   const prize=s.prizes[+match[2]];
-  if(s.warMap&&s.p===0&&prize?.status==='Adjudicated')settleDeliveredPrize(prize,match[1]);
+  if(s.warMap&&s.p===0&&prize?.status==='Adjudicated'&&eligibleFleetAssignment(prize,match[1])){
+    settleDeliveredPrize(prize,match[1]);
+  }
   return true;
+}
+
+function campaignChapters(){
+  if(!s.warMap)return '';
+  const achievements=[
+    ['The Last Commission',true,'Accept command of the brig in Copenhagen.'],
+    ['Through the Blockade',s.transactions.some(t=>t.type==='BlockadeSupply'&&t.quantity>0),'Deliver grain across a British blockade.'],
+    ['The First Prize',s.prizes.some(p=>p.status==='Adjudicated'||p.status==='Settled'),'Bring a prize before the court in Copenhagen.'],
+    ['The First Free Harbour',strategicPort(liberationPort)?.control==='liberated','Help reopen Helsingør.']
+  ];
+  return '<section><h2>Campaign chapters</h2><ul>'+achievements.map(([name,complete,objective])=>
+    '<li><strong>'+name+'</strong> · '+(complete?'Complete':'Open')+'. '+objective+'</li>').join('')+'</ul></section>';
 }
 
 function blockadeShoals(approach){

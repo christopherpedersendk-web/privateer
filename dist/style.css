@@ -1548,3 +1548,10 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .brig-hold { background: #38625c; color: #fff3da; }
 .brig-fittings { background: #4a4566; color: #fff3da; }
 .brig-free { background: #eae5da; color: #2e2112; }
+
+.refit-comparison {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 2px 1em;
+}
+.refit-comparison dd { margin: 0; }

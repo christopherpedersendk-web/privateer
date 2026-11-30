@@ -237,13 +237,7 @@ function settleDeliveredPrize(p,disposition){
     if(p.status!=='Awaiting collection'&&p.status!=='Adjudicated')return;
     if(!eventOnce('settle-'+p.id,'Prize settlement',0))return;
     p.status='Settled';p.settledDay=s.day;p.disposition=disposition;
-    if(disposition==='donate'){
-      p.refitUntil=s.day+3;
-      const port=strategicPort(liberationPort);
-      port.support=Math.min(100,port.support+20);
-      port.presence=Math.max(0,port.presence-10);
-      port.observed=s.day;
-    }
+    if(disposition!=='sell')applyFleetAssignment(p,disposition);
     p.rejoinedCrew=Math.min(p.crew,crewCapacity()-s.crew);p.dischargedCrew=p.crew-p.rejoinedCrew;s.crew+=p.rejoinedCrew;
     const award=disposition==='sell'?p.value:0;
     const debtRepaid=Math.min(s.debt||0,award);
@@ -251,8 +245,7 @@ function settleDeliveredPrize(p,disposition){
     s.debt=Math.max(0,(s.debt||0)-debtRepaid);
     s.cash+=netPayout;
     logTransaction('Prize',{prize:p.id,total:netPayout,debtRepaid});
-    if(disposition==='donate')royalService('fleet-'+p.id,35,'Vessel donated to the Danish Navy');
-    else if(p.kind==='British warship'||p.level>=7)royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
+    if(disposition==='sell'&&(p.kind==='British warship'||p.level>=7))royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
     GameAudio.play('prize');record(p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.');
 }
 function demandSurrender() {

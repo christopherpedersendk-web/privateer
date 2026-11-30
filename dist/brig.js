@@ -42,6 +42,10 @@ function brigPanel(away){
   const preview=report.ok
     ?report.after.used+'/'+report.after.total+' SSU allocated · '+report.after.free+' free · '+report.before.usableBroadside+' → '+report.after.usableBroadside+' usable guns per broadside.'
     :report.reason;
+  const comparison=report.ok?'<dl class="refit-comparison">'+
+    Object.entries({cargo:'Cargo crates',crew:'Crew capacity',officers:'Officer cabins',food:'Provision sacks',ammo:'Magazine rounds'})
+      .map(([key,label])=>'<dt>'+label+'</dt><dd>'+report.before.capacity[key]+' → '+report.after.capacity[key]+'</dd>').join('')+
+    '</dl>':'';
   const expansion=expansionOffer();
   const deck=[
     ['Structure',24,'structure'],['Guns',s.brig.layout.guns*2,'gun-deck'],
@@ -55,10 +59,12 @@ function brigPanel(away){
     '<ul class="brig-legend">'+deck.map(([label,space,kind])=>'<li class="brig-'+kind+'">'+label+' '+space+'</li>').join('')+'</ul>';
   return '<h2>Brig layout</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
     schematic+'<p>Structure and captain’s cabin occupy 24 SSU.</p>'+
+    '<p>'+Object.entries({merchant:'Preview merchant',blockadeRunner:'Preview blockade runner',privateer:'Preview privateer'})
+      .map(([preset,label])=>act('brig-preset-'+preset,label,away)).join('')+'</p>'+
     '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed</th><th>Adjust</th></tr></thead><tbody>'+
     Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+'</td><td>'+
       refitButton('less',key,'−','Remove '+label,away||!proposed[key])+refitButton('more',key,'+','Add '+label,away||proposed[key]>=current.total)+'</td></tr>').join('')+
-    '</tbody></table><p>'+preview+'</p><p>'+fee+' rdl. · '+days+' days.</p>'+
+    '</tbody></table><p>'+preview+'</p>'+comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
     act('brig-reset','Reset proposal',away||!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
     (expansion?'<h3>Expand the brig</h3><p>130 SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
     '<h3>Make room for a refit</h3>'+
@@ -90,6 +96,11 @@ function brigAction(action){
     advance(days);
     logTransaction('BrigRefit',{total:fee,days});
     record('Brig refitted for '+fee+' rdl. · '+days+' days in port.');
+    return true;
+  }
+  const preset=/^brig-preset-(merchant|blockadeRunner|privateer)$/.exec(action);
+  if(preset){
+    refitDraft={base:s.brig,layout:ShipLayoutRules.preset(preset[1])};
     return true;
   }
   if(action==='brig-reset'){refitDraft=null;return true;}
