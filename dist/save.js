@@ -16,7 +16,7 @@ const GameSave = (() => {
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
       halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
-      rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],
+      rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
   }
@@ -114,10 +114,12 @@ const GameSave = (() => {
       seenRoles.add(x.role);seenOfficerIds.add(id);
       value.officers.push({
         id,name:String(x.name||'Ship Officer'),role:x.role,
-        hireCost:Math.floor(number(x.hireCost,60,0,5000)),upkeep:Math.floor(number(x.upkeep,4,0,500))
+        hireCost:Math.floor(number(x.hireCost,60,0,5000)),upkeep:Math.floor(number(x.upkeep,4,0,500)),
+        xp:Math.floor(number(x.xp,0,0,100))
       });
       if(value.officers.length>=3)break;
     }
+    value.masterRefit=['copper','carronade','berths'].includes(raw.masterRefit)?raw.masterRefit:null;
     value.bounties=unique(Array.isArray(raw.bounties)?raw.bounties:[]).map(x=>({
       id:x.id,captainName:String(x.captainName||'Captain'),kind:String(x.kind||'British warship'),
       level:Math.floor(number(x.level,5,1,10)),reward:Math.floor(number(x.reward,150,10,5000)),

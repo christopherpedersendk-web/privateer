@@ -18,7 +18,7 @@ function random() {
   return s.rng/4294967296;
 }
 function skillFactor(i,level=s.skills[i]) {const curve=SKILL_CURVES[['gunnery','sailing','trading'][i]]||SKILL_CURVES.sailing;return curve[Math.max(1,Math.min(10,Math.round(Number(level)||1)))-1];}
-function crewCapacity() {return BALANCE.crewCap+(s.fits[2]?12:0);}
+function crewCapacity() {return BALANCE.crewCap+(s.fits[2]?12:0)+(s.masterRefit==='berths'?12:0);}
 function windDirection() {return -.6+.55*Math.sin(s.day*.8);}
 function seaWeather() {
   const wave=Math.sin(s.day*1.37)+Math.cos(s.day*.53);
@@ -39,7 +39,10 @@ function windFactor(angle,pos) {
 }
 function effectiveGuns() {return Math.min(Math.floor((s.cannons-s.damagedGuns)/2),Math.floor(s.crew/3));}
 function volleySize(i) {return i===3?Math.min(s.ammo[i],1):Math.min(s.ammo[i],effectiveGuns());}
-function shotDamage(i) {return Math.max(1,Math.round([6,10,12][i]*skillFactor(0)));}
+function shotDamage(i) {
+  const closeBonus=s.masterRefit==='carronade'&&s.fight&&gap(s.fight.player,s.fight.enemy)<140?1.2:1;
+  return Math.max(1,Math.round([6,10,12][i]*skillFactor(0)*closeBonus));
+}
 function saleRate() {return Math.min(.94,.78+skillFactor(2)+(typeof instrumentBonus==='function'?instrumentBonus('trade'):0)+(typeof officerBonus==='function'?officerBonus('quartermaster'):0));}
 function gunCost() {return 100+(s.cannons-8)*12;}
 function nextGunTier() {return BALANCE.gunTiers.find(n=>n>s.cannons);}
@@ -418,7 +421,7 @@ function segmentHitsShipHull(x0,y0,x1,y1,ship,kind) {
   return (cu*cu+cv*cv)<=1;
 }
 function playerBattleSpeed() {
-  const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
+  const sailMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0))*(s.masterRefit==='copper'?1.10:1);
   const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
   return 36*s.speed*(s.halfRations?.9:1)*(s.rigging/100)*skillFactor(1)*(s.fits[0]?1.15:1)*windFactor(s.fight?.player.angle||0)*sailMult*disMult;
 }

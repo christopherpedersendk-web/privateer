@@ -25,12 +25,37 @@ function campaignPanel(name,away){
     }
     return html;
   }
-  if(name==='Shipyard')return fittings.map((x,i)=>'<h3>'+x+'</h3><p>'+['Faster passage and more responsive harbour steering.','Raises hull capacity from 100 to 135.','Adds 12 crates and twelve crew berths.'][i]+'</p>'+act('fit'+i,s.fits[i]?'Installed':'Fit · '+fitCosts[i]+' rdl.',away||s.fits[i]||s.cash<fitCosts[i])).join('');
+  if(name==='Shipyard'){
+    const baseFits=fittings.map((x,i)=>'<h3>'+x+'</h3><p>'+['Faster passage and more responsive harbour steering.','Raises hull capacity from 100 to 135.','Adds 12 crates and twelve crew berths.'][i]+'</p>'+act('fit'+i,s.fits[i]?'Installed':'Fit · '+fitCosts[i]+' rdl.',away||s.fits[i]||s.cash<fitCosts[i])).join('');
+    const refs=[
+      {id:'copper',title:'Copper Sheathing',desc:'+10% sailing & battle speed and bilge-rat immunity.'},
+      {id:'carronade',title:'Carronade Battery',desc:'+20% close-range (<140y) cannon damage.'},
+      {id:'berths',title:'Privateer Berths',desc:'+12 crew berths and +6 cargo hold capacity.'}
+    ];
+    const refHtml='<h3>Master Refit Specialization (Rank 2+ · choose one · 220 rdl.)</h3><div class="media-grid">'+refs.map(r=>{
+      const chosen=s.masterRefit===r.id;
+      const locked=away||!!s.masterRefit||(s.rank||0)<2||s.cash<220;
+      const lbl=chosen?'Installed ★':s.masterRefit?'Another refit chosen':(s.rank||0)<2?'Requires Rank 2':'Install · 220 rdl.';
+      return '<div class="media-card'+(chosen?' hired':'')+'"><div class="media-info"><strong>'+r.title+'</strong><p class="media-desc">'+r.desc+'</p><div class="media-actions">'+act('masterRefit-'+r.id,lbl,locked,'btn-buy')+'</div></div></div>';
+    }).join('')+'</div>';
+    return baseFits+refHtml;
+  }
   if(name!=='Crown')return '';
   return '';
 }
 
 function campaignAction(a){
+  if(a.startsWith('masterRefit-')&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
+    const id=a.slice(12);
+    if(['copper','carronade','berths'].includes(id)&&!s.masterRefit&&(s.rank||0)>=2&&s.cash>=220){
+      s.cash-=220;s.masterRefit=id;
+      if(id==='copper')s.rats=0;
+      GameAudio.play('repair');
+      record('Master Refit installed: '+({copper:'Copper Sheathing',carronade:'Carronade Battery',berths:'Privateer Berths'}[id])+'.');
+      return true;
+    }
+    return true;
+  }
   if(a==='harbourBack'&&s.harbour){const h=s.harbour;delete s.harbour;s.voyage.route=[];s.voyage.stopped=true;s.voyage.clearPort=h.port;tip='Outside the harbour. Steer away or re-enter.';return true}
   if(a==='enterAgain'&&s.voyage&&s.voyage.clearPort!=null&&gap(s.voyage,at(DENMARK.ports[s.voyage.clearPort]))<=15){enterHarbour(s.voyage.clearPort);return true}
   if(a==='speed'&&s.voyage){s.speed=s.speed===1?.5:1;return true}

@@ -622,6 +622,15 @@ function ship(p,enemy=false,scale=1,opts={}){
     ctx.lineTo(x-4,halfSpan*.7);
     ctx.quadraticCurveTo(x+billow*.2,0,x-4,-halfSpan*.7);
     ctx.closePath();ctx.fill();ctx.stroke();
+    if(sailPct<.6){
+      ctx.strokeStyle='rgba(45,34,26,.55)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x-1,-halfSpan*.35);ctx.lineTo(x+billow*.45,-halfSpan*.12);ctx.moveTo(x-1,halfSpan*.25);ctx.lineTo(x+billow*.4,halfSpan*.42);ctx.stroke();
+    }
+  }
+  if(hullPct<.45){
+    const puff=(wavePhase*2.2)%1;
+    ctx.fillStyle='rgba(55,58,62,'+(0.35*(1-puff))+')';
+    ctx.beginPath();ctx.arc(-4-puff*8,-2-puff*6,2.8+puff*3.2,0,Math.PI*2);ctx.fill();
   }
   const flutter=Math.sin(wavePhase*9+p.x*.1)*1.4;
   if(opts.surrender){
