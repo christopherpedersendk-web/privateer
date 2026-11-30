@@ -5,6 +5,7 @@ const campaignPortLabels={
 };
 const campaignPortIcons={stronghold:'⚓',liberated:'⚓',contested:'◆',blockaded:'⛔',military:'⚑',neutral:'◇'};
 const liberationPort=1;
+const blockadeSupplyRate=18;
 const liberationRequirements={supplies:60,resistance:65,support:40,presence:25};
 function liberationReady(port){
   return port.control==='blockaded'&&port.supplies>=liberationRequirements.supplies&&
@@ -78,10 +79,11 @@ function finishBlockadeRun(mission,success,msg){
   port.resistance=Math.min(100,port.resistance+grain*4);
   port.support=Math.min(100,port.support+grain*2);
   port.presence=Math.max(0,port.presence-grain*3);
-  const payment=grain*14;
+  const payment=grain*blockadeSupplyRate;
   s.cash+=payment;
   logTransaction('BlockadeSupply',{port:mission.port,quantity:grain,total:payment});
   record(grain?'Delivered '+grain+' grain crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
+  if(mission.port===liberationPort)deliverHelsingorDispatch(port);
   if(liberates){
     port.control='liberated';
     port.presence=0;
@@ -126,7 +128,7 @@ function applyFleetAssignment(prize,assignment){
 }
 function admiraltyFleet(away){
   if(!s.warMap)return '';
-  return '<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
+  return courierPanel(away)+'<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
     const plan=Object.hasOwn(fleetAssignments,prize.disposition)?fleetAssignments[prize.disposition]:null;
     const state=plan?(s.day<prize.refitUntil?'Undergoing refit':plan.active):
       prize.disposition==='sell'?'Sold':prize.status;
@@ -200,4 +202,35 @@ function drawStrategicPortMarkers(){
     ctx.fillText(campaignPortIcons[port.control],x,markY);
   });
   ctx.restore();
+}
+
+function helsingorDispatchStatus(){
+  if(s.events.some(event=>event.id==='helsingor-dispatch-delivered'))return 'delivered';
+  if(s.events.some(event=>event.id==='helsingor-dispatch-issued'))return 'aboard';
+  return 'available';
+}
+function courierPanel(away){
+  const status=helsingorDispatchStatus();
+  if(status==='delivered')return '<h2>Admiralty courier</h2><p>The Helsingør dispatch reached the resistance.</p>';
+  if(strategicPort(liberationPort).control!=='blockaded')return '';
+  return '<h2>Admiralty courier</h2>'+(status==='aboard'
+    ?'<p>A sealed dispatch is aboard. Reach the Helsingør cove to deliver it.</p>'
+    :'<p>Carry a sealed dispatch to the Helsingør resistance. The Admiralty pays 24 rdl. on delivery.</p>'+
+      act('acceptHelsingorDispatch','Accept courier dispatch',away||s.p!==0));
+}
+function acceptHelsingorDispatch(){
+  if(s.warMap&&s.p===0&&strategicPort(liberationPort).control==='blockaded'&&
+    eventOnce('helsingor-dispatch-issued','Helsingør courier commissioned',0)){
+    record('Sealed dispatch aboard for the Helsingør resistance.');
+  }
+}
+function deliverHelsingorDispatch(port){
+  if(helsingorDispatchStatus()!=='aboard'||
+    !eventOnce('helsingor-dispatch-delivered','Helsingør dispatch delivered',0))return;
+  port.resistance=Math.min(100,port.resistance+6);
+  port.support=Math.min(100,port.support+6);
+  port.presence=Math.max(0,port.presence-8);
+  s.cash+=24;
+  logTransaction('Courier',{port:liberationPort,total:24});
+  record('Delivered the Admiralty dispatch to the resistance · 24 rdl.');
 }

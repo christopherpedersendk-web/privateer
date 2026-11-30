@@ -150,7 +150,7 @@ function restockProvisions() {
   if(packs<=0||s.cash<total)return true;
   s.cash-=total;s.grain+=packs*6;
   logTransaction('Restock',{packs,total});GameAudio.play('trade');
-  record('Stowed '+(packs*6)+' sacks for 10 days of provisions · '+total+' rdl.');
+  record('Stowed '+(packs*6)+' sacks · '+supplyDays()+' days of provisions aboard · '+total+' rdl.');
   return true;
 }
 function takeAdmiraltyAdvance() {
@@ -347,6 +347,7 @@ function progressionPanel(tab,away) {
 function progressionAction(action) {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(fleetDisposition(action))return true;
+  if(action==='acceptHelsingorDispatch'){acceptHelsingorDispatch();return true;}
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}
   if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
   if(action==='guns') {

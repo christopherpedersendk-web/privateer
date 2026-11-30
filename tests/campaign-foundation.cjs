@@ -113,7 +113,7 @@ test('one successful blockade run delivers its manifest and cannot settle twice'
     endSmuggleRun('Reached the cove.',true);
     endSmuggleRun('Reached the cove.',true);
     s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
-    s.p===0&&s.harbour.port===1&&s.cargo[0]===2&&s.cash===384&&s.day===2&&
+    s.p===0&&s.harbour.port===1&&s.cargo[0]===2&&s.cash===408&&s.day===2&&
       strategicPort(1).supplies===50&&strategicPort(1).resistance===49&&
       s.transactions.filter(entry=>entry.type==='BlockadeSupply').length===1
   `),true);
@@ -220,5 +220,23 @@ test('career preset previews preserve the installed fit and describe the trade-o
     runner.ok&&privateer.ok&&s.brig.layout.guns===8&&s.cash===300&&
       runner.after.capacity.cargo>privateer.after.capacity.cargo&&
       runner.after.usableBroadside<privateer.after.usableBroadside&&runner.layout.sailingFit===1
+  `),true);
+});
+
+test('courier dispatch survives retreat and reload and pays only on successful delivery',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    progressionAction('acceptHelsingorDispatch');
+    progressionAction('acceptHelsingorDispatch');
+    const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
+    approach();endSmuggleRun('Aborted.',false);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const retained=helsingorDispatchStatus()==='aboard'&&s.cash===300;
+    approach();endSmuggleRun('Arrived.',true);
+    approach();endSmuggleRun('Arrived again.',true);
+    retained&&helsingorDispatchStatus()==='delivered'&&s.cash===324&&
+      strategicPort(1).resistance===31&&strategicPort(1).support===16&&strategicPort(1).presence===57&&
+      s.transactions.filter(t=>t.type==='Courier').length===1
   `),true);
 });

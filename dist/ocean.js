@@ -156,6 +156,8 @@ function orders(){
       '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
       +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' grain crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
+      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*blockadeSupplyRate)+' rdl.</p>':'')
+      +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
     helm.innerHTML=act('left','◀ Port')+act('right','Stbd ▶')+act('pause',paused?'Resume [P]':'Pause [P]');

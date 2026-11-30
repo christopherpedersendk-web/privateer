@@ -576,3 +576,72 @@ test('intercepts a moving merchant without the distance display replacing its bu
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
   await expect(page.locator('#combatHud')).toContainText('British merchant');
 });
+
+for (const career of [
+  { id: 'merchant', crew: 24, guns: 8, hold: 32, outfitCost: 0 },
+  { id: 'blockadeRunner', crew: 20, guns: 4, hold: 26, outfitCost: 40 },
+  { id: 'privateer', crew: 32, guns: 12, hold: 12, outfitCost: 80 },
+]) {
+  test('career evaluation: ' + career.id + ' retreats and delivers the same manifest', async ({ page }, testInfo) => {
+    test.setTimeout(45000);
+    const action = name => page.locator('[data-action="' + name + '"]');
+    const readShip = () => page.evaluate(() => ({
+      cash: s.cash, day: s.day, hull: s.hull, crew: s.crew, guns: mountedGuns(), broadside: effectiveGuns(),
+      cargo: s.cargo[0], hold: capacity(), provisions: s.grain, ration: ration(), improvedRigging: !!hasSailingFit(),
+    }));
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/');
+    await page.locator('#newGame').click();
+    await page.locator('#restartDialog button[value=restart]').click();
+    await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+    if (career.id !== 'merchant') {
+      await page.getByRole('button', { name: 'Ship', exact: true }).click();
+      if (career.id === 'blockadeRunner') {
+        for (let i = 0; i < 4; i++) await action('brig-release').click();
+      }
+      await action('brig-preset-' + career.id).click();
+      await action('brig-confirm').click();
+      if (career.id === 'privateer') {
+        await page.locator('[data-tab=Crew]').click();
+        await action('hire').click();
+        await action('hire').click();
+      }
+      await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+    }
+    const fit = await readShip();
+    expect(fit).toMatchObject({ crew: career.crew, guns: career.guns, hold: career.hold, cash: 300 - career.outfitCost });
+    for (let i = 0; i < 6; i++) await action('buy0').click();
+    const start = await readShip();
+    await page.locator('#dest').selectOption('1');
+    const sailingStarted = Date.now();
+    await action('sail').click();
+    await action('blockadeShore').click({ timeout: 20000 });
+    const approachTimeMs = Date.now() - sailingStarted;
+    await action('smuggleAbort').click();
+    const retreat = await readShip();
+    expect(retreat).toMatchObject({ cargo: 6, cash: start.cash, hull: 100 });
+
+    await action('blockadeShore').click();
+    const chart = page.locator('#sea');
+    const steer = async (x, y) => {
+      const bounds = await chart.boundingBox();
+      await chart.click({ position: { x: x * bounds.width / 900, y: y * bounds.height / 630 } });
+    };
+    const crossingStarted = Date.now();
+    await steer(100, 72);
+    await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
+    await steer(450, 72);
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    const crossingTimeMs = Date.now() - crossingStarted;
+    const delivery = await readShip();
+    expect(delivery).toMatchObject({ cargo: 0, cash: start.cash + 108, hull: 100 });
+    expect(delivery.cash).toBeGreaterThan(fit.cash);
+    expect(errors).toEqual([]);
+    await testInfo.attach('career evidence', {
+      contentType: 'application/json',
+      body: JSON.stringify({ career: career.id, fit, cargoCost: fit.cash - start.cash,
+        start, retreat, delivery, approachTimeMs, crossingTimeMs }, null, 2),
+    });
+  });
+}
