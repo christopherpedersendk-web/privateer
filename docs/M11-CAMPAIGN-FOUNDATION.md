@@ -1,0 +1,12 @@
+# M11 / M11A — isolated campaign foundation prototype
+
+Status: draft, not integrated, not approved for release. Base GitHub main 14e9f5ec1eaebea3e6810eedf82f68c193bac7a5 (v0.15.0). Existing GitHub CI and Pages deployment for that SHA reported success. The independent historic Site review has unresolved P0 browser-play/provenance/asset-rights work; this draft does not supersede that gate or claim baseline equivalence.
+
+## Scope
+- M11 opening narrative text and pure new-campaign metadata factory.
+- M11A.1/.2/.4/.6/.7/.9 partial: fixed SSU budget, three presets, derived load limits, pure preview validation, achievement eligibility for sequential hull tiers and tests.
+- Numbers are provisional design hypotheses: 100/130/160 SSU, provisional gunport/stock conversion limits. Magazine models total shot count; food uses 3 sacks per allocated unit. Existing 172 starter rounds and 18 sacks fit.
+- No new campaign is exposed in the browser; this module is deliberately not loaded by index.html. No save schema, state, old market, combat, prize, refit, UI, assets or deployment changes. Existing playable version unaffected.
+- The pure preview does not implement pricing, inventory resolution, port access, material consumption, time, persistence or atomic settlement. Broadside estimate is a conservative prototype, not a replacement for existing combat rules. Expansion eligibility is not authoritative until verified campaign events, transaction ledger and port rules are connected. Names are plain data and must be escaped/textContent-rendered in UI.
+- Before integration: reconcile independent release gate; inventory all legacy capacity callers (campaign.js, rules.js, game.js, systems.js, loot-hazards.js, save.js and ocean.js), validate actual gun/crew rules, define costs, inventory resolution, legacy migration and atomic refit settlement, integrate new campaign separately, then build M12 GUI and independent C01/C12 playthrough.
+- Tests: `node --test tests/campaign-foundation.cjs`; also added to npm test. Existing suite retained. No claim that browser acceptance or independent review is complete.
