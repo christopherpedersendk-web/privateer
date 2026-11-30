@@ -964,7 +964,7 @@ function drawPauseOverlay(w,h){
 }
 
 function draw(){
-  if(!s.voyage&&!s.fight&&!s.smuggle)return;
+  if(!s.voyage&&!s.fight&&!s.smuggle&&!(s.brig&&tab==='Chart'))return;
   sizeChart();let f=s.fight,v=s.voyage;
   const dpr=camera.dpr||1;
   if(s.smuggle){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);smuggleDraw();drawSmuggleOverlay();if(paused)drawPauseOverlay(W,H);ctx.restore();return}

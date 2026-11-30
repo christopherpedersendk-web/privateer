@@ -506,6 +506,7 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await page.locator('#chartLayer').selectOption('control');
   await expect(page.locator('#chartIntelligence')).toContainText('British-blockaded');
   await page.waitForFunction(() => frame.docked && chart.complete);
+  expect(await page.locator('#sea').evaluate(canvas => canvas.getContext('2d').getImageData(0,0,1,1).data[3])).toBe(255);
   await capture('12-planning-chart');
   await action('sail').click();
   await expect(page.locator('.command-objective')).toContainText('Helsingør');
@@ -553,6 +554,7 @@ test('commissioned layouts keep chart and actions usable at required viewport si
     await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
     await expect(page.locator('#sea')).toBeVisible();
     await page.waitForFunction(() => frame.docked && chart.complete);
+    expect(await page.locator('#sea').evaluate(canvas => canvas.getContext('2d').getImageData(0,0,1,1).data[3])).toBe(255);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:testInfo.outputPath('20-planning-' + width + '.png')});
     await page.locator('[data-action=free]').click();

@@ -183,12 +183,20 @@ document.addEventListener('change',e=>{if(e.target.id==='dest'){
 document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('[data-tab],[data-action]'):e.target;
   if(!b)return;
-  if(b.dataset.tab){tab=b.dataset.tab;render();return}
+  if(b.dataset.tab){
+    const changed=tab!==b.dataset.tab;
+    tab=b.dataset.tab;
+    render();
+    if(changed)el('panel').scrollTop=0;
+    return;
+  }
   let a=b.dataset.action;if(!a||b.disabled)return;
   let f=s.fight;
+  const previousTab=tab;
   if(commandAction(a)||progressionAction(a)||campaignAction(a)||(typeof lootHazardsAction==='function'&&lootHazardsAction(a))||(typeof systemsAction==='function'&&systemsAction(a))||oceanAction(a)){
     const editingRefit=a.startsWith('brig-')&&document.activeElement===b;
     render();
+    if(previousTab!==tab)el('panel').scrollTop=0;
     if(editingRefit)el('panel').querySelector('button[data-action="'+a+'"]:enabled')?.focus({preventScroll:true});
     return;
   }
