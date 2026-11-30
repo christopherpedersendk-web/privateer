@@ -20,7 +20,10 @@ function hydrateRegionalStrategy(raw,day){
   const losses=Object.keys(harbourProfiles).map(Number).map(id=>[id,Math.min(3,control(raw?.losses?.[id]))]);
   const threat=raw?.threat;
   const validThreat=threat&&Object.hasOwn(harbourProfiles,threat.port)&&Number.isSafeInteger(threat.due)&&threat.due>0;
-  return {navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
+  const fleetRoute=raw?.fleetRoute;
+  const validRoute=fleetRoute&&Object.hasOwn(harbourProfiles,fleetRoute.port)&&
+    Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
+  return {fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
     nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
 }
@@ -67,6 +70,7 @@ function advanceNationalCampaign(){
         .sort((a,b)=>strategicPort(a).support-strategicPort(b).support)[0];
       if(target!==undefined){
         const port=strategicPort(target);
+        war.fleetRoute={port:target,depart:s.day};
         port.support=Math.min(100,port.support+Math.min(12,fleet.length*4));
         port.supplies=Math.min(100,port.supplies+Math.min(15,fleet.filter(p=>p.disposition==='supply').length*5));
         port.observed=s.day;
@@ -104,6 +108,7 @@ function campaignConclusion(){
     ' regional support.</p>'+
     (hasRegionalOperations()?'<p>British notoriety '+Math.min(3,Math.floor(strategy.navalDefeats/2))+
       '/3 · reinforcement check Day '+strategy.nextPatrol+' · Danish support sailing Day '+strategy.nextSupport+'.</p>':'')+
+    (strategy.fleetRoute&&result.ships?'<p>Danish support passage reported toward '+ports[strategy.fleetRoute.port]+'.</p>':'')+
     (threat?'<p>British raid expected at '+ports[threat.port]+' on Day '+threat.due+
       '. A regional defence ship or 65 local support can protect the stores.</p>':'')+
     (finished?'<p>Nation Reclaimed. The fleet convened at Aarhus, and your commission remains open for free sailing.</p>':
@@ -139,4 +144,30 @@ function careerTimeline(){
   return '<section><h2>'+sysEsc(s.commission?.shipName??'Brig')+' career timeline</h2>'+
     (history.length?'<ol>'+history.map(entry=>'<li>Day '+entry.day+' · '+sysEsc(entry.label)+'</li>').join('')+'</ol>':
       '<p>Refits, prizes and major service will appear here.</p>')+'</section>';
+}
+
+function drawRegionalFleetRoute(){
+  const route=s.warMap?.strategy?.fleetRoute;
+  if(!route||!regionalFleet().length)return;
+  const points=DENMARK.lanes[0][route.port];
+  const elapsed=s.day-route.depart+s.clock/BALANCE.dayDistance;
+  if(!points||elapsed<0||elapsed>=fleetSupportInterval)return;
+  const position=(points.length-1)*Math.min(1,elapsed/(fleetSupportInterval-1));
+  const index=Math.min(points.length-2,Math.floor(position));
+  const progress=position-index;
+  const [x,y]=points[index];
+  const [nextX,nextY]=points[index+1];
+  ctx.save();
+  ctx.translate(x+(nextX-x)*progress,y+(nextY-y)*progress);
+  ctx.scale(1/camera.scale,1/camera.scale);
+  ctx.fillStyle='#192e36';
+  ctx.beginPath();
+  ctx.arc(0,0,9,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#ffe2a2';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.font='14px system-ui';
+  ctx.fillText('⚓',0,0);
+  ctx.restore();
 }

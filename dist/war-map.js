@@ -11,8 +11,8 @@ const harbourProfiles=Object.freeze({
   2:{role:'Naval repair harbour',good:1,rate:32,supplies:50,resistance:55,support:52,presence:20,finalCargo:4},
   4:{role:'Commercial harbour',supplies:80,resistance:50,support:34,presence:30,finalCargo:5},
   5:{role:'Isolated supply station',supplies:65,resistance:45,support:32,presence:30,finalCargo:4},
-  6:{role:'British fleet base',good:2,rate:42,supplies:70,resistance:78,support:58,presence:15,finalCargo:6},
-  7:{role:'Resistance intelligence hub',good:2,rate:42,supplies:55,resistance:80,support:36,presence:25,finalCargo:4}
+  6:{role:'British fleet base',good:2,rate:50,supplies:70,resistance:78,support:58,presence:15,finalCargo:6},
+  7:{role:'Resistance intelligence hub',good:2,rate:50,supplies:55,resistance:80,support:36,presence:25,finalCargo:4}
 });
 function recoveryCargo(id){return harbourProfiles[id]?.good??0;}
 function recoveryCargoRate(id){return harbourProfiles[id]?.rate??blockadeSupplyRate;}

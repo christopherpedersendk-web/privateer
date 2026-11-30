@@ -115,7 +115,7 @@ function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);
   if(DENMARK.lanes[c.from]?.[c.to])s.traffic[i]=makeTraffic(s.serial++,c.from,c.to,c.kind);
   else c.cooldown=25;
 }else s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
-function course(){let v=s.voyage,route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
+function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
@@ -315,7 +315,7 @@ function oceanAction(a){
 }
 document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.target.value;s.selectedShot=selected;render()}});
 function steerChart(t){if(paused)return;if(s.smuggle){s.smuggle.target=t;return}
-  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
+  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
 document.addEventListener('keydown',e=>{
   if(/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
@@ -945,6 +945,7 @@ function draw(){
     if(typeof drawWeatherCells==='function')drawWeatherCells();
     if(typeof drawBlockadeBadges==='function')drawBlockadeBadges();
     drawStrategicPortMarkers();
+    drawRegionalFleetRoute();
     if(v)drawTraffic(v);
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});

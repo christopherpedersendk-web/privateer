@@ -335,3 +335,38 @@ test('reborn fleet unlocks a paid 160-SSU tier and the final dispatch records a 
       s.events.filter(e=>e.id==='campaign-final-delivered').length===1
   `),true);
 });
+
+test('fresh commercial campaign can recover every Danish harbour and finish without capturing a prize',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.rng=111;
+    const departures=[1,5,4,2,7,6];
+    for(const id of departures){
+      const good=recoveryCargo(id);
+      let trips=0;
+      while(strategicPort(id).control!=='liberated'&&trips++<8){
+        for(let refill=0;s.cargo[good]<6&&refill<24;refill++){
+          const count=s.cargo[good];
+          handlePortTransaction('buy'+good);
+          if(count===s.cargo[good])advance(1);
+        }
+        if(s.cargo[good]<6)break;
+        dest=id;
+        travel(true);
+        // Skip continuous steering in this simulation. Use normal supply, docking and progression rules.
+        enterHarbour(id);
+        endSmuggleRun('Reached the rendezvous',true);
+        arrive(id);
+        dest=0;
+        travel(true);
+        arrive(0);
+      }
+    }
+    const ready=nationalRecovery().ready&&nationalRecovery().reborn;
+    progressionAction('acceptFinalColours');
+    dest=2;travel(true);enterHarbour(2);arrive(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    ready&&s.prizes.length===0&&s.warMap.ports.filter(port=>port.control==='liberated').length===6&&
+      s.events.some(event=>event.id==='campaign-final-delivered')
+  `),true);
+});

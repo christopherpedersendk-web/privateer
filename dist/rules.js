@@ -680,6 +680,7 @@ function updateStats() {
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
   updateDockPrompt(v);
+  updateShadowCourse(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
   const next=v.route[0];if(next)v.angle=bearing(v,next);
   if(v.stopped&&!next&&!keys.size)return;
@@ -705,5 +706,5 @@ function turn(delta) {
   const navTurn=1+(typeof officerBonus==='function'?officerBonus('navigator')*.5:0);
   ship.angle+=delta*skillFactor(1)*(hasSailingFit()?1.12:1)*navTurn;ship.target=null;
   if(s.fight)s.fight.closing=false;
-  if(!s.fight&&!s.harbour){ship.route=[];ship.auto=false;ship.stopped=false;}
+  if(!s.fight&&!s.harbour){delete ship.shadow;ship.route=[];ship.auto=false;ship.stopped=false;}
 }

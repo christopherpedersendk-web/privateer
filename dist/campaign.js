@@ -84,6 +84,14 @@ function campaignAction(a){
   if(a==='board'&&s.fight){board();return true}
   if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
   if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
+  const contactOrder=/^contact-(shadow|avoid)-(\d+)$/.exec(a);
+  if(contactOrder&&s.warMap&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
+    const contact=s.traffic.find(c=>c.id===Number(contactOrder[2]));
+    if(contact&&!campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,s.voyage)<65){
+      adjustContactCourse(contactOrder[1],contact);
+    }
+    return true;
+  }
   if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&!campaignPatrolUnavailable(c)&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(a==='advance')return takeAdmiraltyAdvance();
@@ -200,6 +208,52 @@ function harbourDraw(){
   ship(h,false,1.05,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
 }
 const shipNames=['Lark','Freja','Indefatigable','Fortune','Mercury','Union'];
+function adjustContactCourse(command,contact){
+  const voyage=s.voyage;
+  voyage.auto=false;
+  voyage.route=[];
+  voyage.stopped=true;
+  delete voyage.shadow;
+  if(command==='shadow'){
+    voyage.shadow=contact.id;
+    notify('Shadowing '+contact.name+'. Turn the helm or plot a course to break off.');
+    return;
+  }
+  const away=bearing(contact,voyage);
+  for(const angle of [away,away+Math.PI/4,away-Math.PI/4]){
+    const target={x:voyage.x+Math.cos(angle)*42,y:voyage.y+Math.sin(angle)*42};
+    if(water(target.x,target.y)&&clearLine(voyage,target)){
+      voyage.route=[target];voyage.stopped=false;
+      notify('Altered course to avoid '+contact.name+'.');
+      return;
+    }
+  }
+  notify('No clear evasion course. The brig is holding position.');
+}
+function updateShadowCourse(voyage){
+  if(voyage.shadow===undefined)return;
+  const contact=s.traffic.find(c=>c.id===voyage.shadow&&!c.cooldown&&!campaignPatrolUnavailable(c));
+  if(!contact||gap(voyage,contact)>90){
+    delete voyage.shadow;
+    voyage.route=[];voyage.stopped=true;
+    notify('Lost sight of the shadowed contact.');
+    return;
+  }
+  const trailing={x:contact.x-36*Math.cos(contact.angle),y:contact.y-36*Math.sin(contact.angle)};
+  const canFollow=gap(voyage,contact)>35&&gap(voyage,trailing)>6&&
+    water(trailing.x,trailing.y)&&clearLine(voyage,trailing);
+  voyage.route=canFollow?[trailing]:[];
+  voyage.stopped=!canFollow;
+}
+function campaignContactActions(contact){
+  if(!s.warMap)return '';
+  const risk=contact.kind==='Neutral merchant'?'Neutral · lawful hail':
+    contact.kind==='British merchant'?'British merchant · prize eligible':
+    'British combatant · '+contact.guns+' estimated guns';
+  return '<div class="contact-options"><small>'+risk+'</small>'+
+    act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
+    act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
+}
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(at);
   return {id,kind,from,to,home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
@@ -227,7 +281,8 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const near=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&gap(v,c)<65&&!c.cooldown);
   const box=el('contacts');
   if(box){
-    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');
+    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+
+      c.name+' · '+c.kind+' · captain '+captainLevel(c.id))+campaignContactActions(c)).join('');
     // The telemetry updater owns the live distance within each card.
     if(box.dataset.cards!==cards){
       box.dataset.cards=cards;

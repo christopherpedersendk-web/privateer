@@ -582,6 +582,11 @@ test('intercepts a moving merchant without the distance display replacing its bu
   await page.locator('[data-action=sail]').click();
   const merchant = page.locator('.contact-card').filter({ hasText: 'British merchant' }).first();
   await expect(merchant.locator('.contact-dist')).toContainText('nm');
+  const contactId = (await merchant.getAttribute('data-action')).slice('contact-'.length);
+  await page.locator('[data-action="contact-shadow-' + contactId + '"]').click();
+  await expect(page.locator('#seaNote')).toContainText('Shadowing');
+  await page.locator('[data-action="course"]').click();
+  await expect.poll(() => page.evaluate(() => s.voyage.shadow)).toBeUndefined();
   await merchant.click();
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
   await expect(page.locator('#combatHud')).toContainText('British merchant');
