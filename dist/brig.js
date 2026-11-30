@@ -77,7 +77,7 @@ function brigPanel(away){
       refitButton('less',key,'−','Remove '+label,away||!proposed[key])+refitButton('more',key,'+','Add '+label,away||proposed[key]>=current.total)+'</td></tr>').join('')+
     '</tbody></table><p>'+preview+'</p>'+comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
     act('brig-reset','Reset proposal',away||!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
-    (expansion?'<h3>Expand the brig</h3><p>130 SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
+    (expansion?'<h3>Expand the brig</h3><p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
     '<h3>Make room for a refit</h3>'+
     act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+
     shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');
@@ -90,11 +90,11 @@ function brigAction(action){
     if(!expansion?.affordable)return true;
     s.cash-=expansion.cash;
     s.cargo[1]-=expansion.timber;
-    s.brig={...s.brig,tier:1};
+    s.brig={...s.brig,tier:expansion.tier};
     refitDraft=null;
     advance(expansion.days);
     logTransaction('HullExpansion',{total:expansion.cash,days:expansion.days});
-    record('The shipyard expanded your brig to 130 SSU.');
+    record('The shipyard expanded your brig to '+expansion.space+' SSU.');
     return true;
   }
   if(action==='brig-confirm'){

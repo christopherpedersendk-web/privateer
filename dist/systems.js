@@ -225,7 +225,9 @@ function tickBlockades() {
       ? 1 + Math.floor(random() * (ports.length - 1))
       : Math.floor(random() * ports.length);
     if (!s.blockades[portId] && strategicPort(portId)?.control!=='liberated') {
-      const good = Math.floor(random() * 4);
+      const goodsRoll = Math.floor(random() * 4);
+      const recoveryShortage = kind==='shortage'&&hasRegionalOperations()&&covertApproachAvailable(portId);
+      const good = recoveryShortage ? recoveryCargo(portId) : goodsRoll;
       const duration = 5 + Math.floor(random() * 6);
       s.blockades[portId] = { kind, good, untilDay: s.day + duration };
       if (kind === 'blockade') {
@@ -548,6 +550,7 @@ function systemsAction(a) {
     if (s.officers.length >= officerCapacity() || s.officers.some(o => o.role === role) || s.cash < spec.hireCost) return false;
     s.cash -= spec.hireCost;
     s.officers.push({ id: 'off-' + role, name: spec.name, role, hireCost: spec.hireCost, upkeep: spec.upkeep });
+    if(s.warMap)logTransaction('OfficerService',{officerAction:'hire',name:spec.name,role,total:spec.hireCost});
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');
     record('Hired ' + spec.title + ' ' + spec.name + ' (' + spec.upkeep + ' rdl./sea day).');
     return true;
@@ -560,6 +563,7 @@ function systemsAction(a) {
     const idx = s.officers.findIndex(o => o && o.role === role);
     if (idx < 0) return false;
     const [removed] = s.officers.splice(idx, 1);
+    if(s.warMap)logTransaction('OfficerService',{officerAction:'dismiss',name:removed.name,role,total:0});
     record('Dismissed ' + removed.name + ' from ship’s company.');
     return true;
   }
@@ -573,7 +577,7 @@ function systemsAction(a) {
     b.accepted = true;
     // Tag or spawn a matching hostile traffic contact
     if (typeof populateTraffic === 'function') populateTraffic();
-    const existing = (s.traffic || []).find(c => c && c.kind === b.kind && !c.bountyId);
+    const existing = (s.traffic || []).find(c => c && c.kind === b.kind && !c.bountyId && !campaignPatrolUnavailable(c));
     if (existing) {
       existing.bountyId = b.id;
       existing.name = b.captainName;

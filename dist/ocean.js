@@ -106,12 +106,16 @@ function water(x,y){
 }
 function clearLine(a,b){let n=Math.ceil(gap(a,b)/2);for(let i=1;i<=n;i++)if(!water(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false;return true}
 function notify(t){tip=t;el('seaNote')&&(el('seaNote').textContent=t)}
-function travel(plotted=true){camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;record('Cast off from '+ports[s.p]+'.')}
-function arrive(p){GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
+let sailingClockRate=1;
+function travel(plotted=true){sailingClockRate=1;startExpedition(plotted);camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;record('Cast off from '+ports[s.p]+'.')}
+function arrive(p){GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
-function engage(c){s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
-function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2)}record(msg);tip=msg;render()}
-function course(){let v=s.voyage,route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
+function engage(c){recordRegionalEncounter(c);s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,home:c.home,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
+function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(!lost&&(f.surrender||!f.h))recordRegionalPatrolLoss(f);if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
+  if(DENMARK.lanes[c.from]?.[c.to])s.traffic[i]=makeTraffic(s.serial++,c.from,c.to,c.kind);
+  else c.cooldown=25;
+}else s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
+function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
@@ -155,8 +159,8 @@ function orders(){
     o.innerHTML=
       '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
-      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' grain crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
-      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*blockadeSupplyRate)+' rdl.</p>':'')
+      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
+      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
       +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
@@ -173,6 +177,7 @@ function orders(){
       +'<p id="harbourSpeed" class="berth-badge '+(berthOk?'berth-ok':'berth-fast')+'">'+(berthOk?'Speed OK for berthing':'Reduce to Reefed or Furled to berth')+'</p>'
       +'<p>Pass through the marked entrance and reach the gold berth at half sail or less. Tap water to steer.</p>'
       +act('harbourBack','Return to open water',false,'btn-secondary')
+      +(pilotAvailable()?act('harbourPilot','Request harbour pilot',false,'btn-secondary'):'')
       +'<p id="seaNote" class="meta"></p>';
     helm.innerHTML=helmControls(false);
     notify(tip);
@@ -236,7 +241,10 @@ function orders(){
         +'<div id="slotBrace" class="tactical-slot" data-state="ready">'+act('brace','Brace [B]',false,'btn-amber')+'<span class="cd-bar"><i id="cdBrace"></i></span></div>'
         +'<div id="slotBoard" class="tactical-slot" data-state="locked">'+act('board','Board [E]',false,'btn-danger')+'<span class="cd-bar"><i id="cdBoard"></i></span></div>'
         +'<div id="slotParley" class="tactical-slot" data-state="locked">'+act('parley','Parley',false,'btn-info')+'<span class="cd-bar"><i id="cdParley"></i></span></div>'
-        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
+        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')
+        +(s.warMap?act('battleBroadside','Hold broadside angle',false,'btn-secondary')+
+          act('battleRigging','Target rigging',false,'btn-secondary')+
+          act('battleDisengage','Disengage',false,'btn-secondary'):'')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
       +'</div>'
       +'<p id="battleStats" class="combat-tactical"></p>'
       +'<p class="meta combat-keys keys-hint">Space Fire · 1–4/C Ammo · B Brace · E Board · W/S/↑↓ Sails · P Pause</p>'
@@ -252,6 +260,7 @@ function orders(){
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
     +'<div class="sail-actions">'
       +act('course','Plot course',false,'btn-secondary')
+      +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
       +act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber')
       +(v.clearPort!=null?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
@@ -287,6 +296,12 @@ function setSailLevel(level){
 function setSails(direction){setSailLevel(s.speed+direction*.5);}
 
 function oceanAction(a){
+  if(/^clock[124]$/.test(a)&&s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight){
+    const rate=Number(a.slice(-1));
+    if(rate===1||canAccelerateSailing())sailingClockRate=rate;
+    return true;
+  }
+  if(a==='harbourPilot'&&pilotAvailable()){arrive(s.harbour.port);return true;}
   if(a==='sail'){if(!s.voyage&&!s.fight&&!s.smuggle)travel(true);return true}
   if(!s.fight&&!s.voyage&&!s.smuggle)return false;
   if(a==='pause'){paused=!paused;return true}
@@ -305,7 +320,7 @@ function oceanAction(a){
 }
 document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.target.value;s.selectedShot=selected;render()}});
 function steerChart(t){if(paused)return;if(s.smuggle){s.smuggle.target=t;return}
-  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
+  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
 document.addEventListener('keydown',e=>{
   if(/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
@@ -332,9 +347,10 @@ function updateDockPrompt(v){
   if(slot&&slot.dataset.port!==String(v.nearPort)){
     slot.dataset.port=String(v.nearPort);
     const control=near?strategicPort(near.i)?.control:null;
-    const label=control==='blockaded'?'Run blockade at ':control==='military'?'Closed: ':'Enter ';
-    slot.innerHTML=near?act('dock',label+ports[near.i],control==='military','btn-primary')+
-      (control==='blockaded'?act('blockadeShore','Take the coastal approach',false,'btn-secondary'):''):'';
+    const covert=near&&covertApproachAvailable(near.i);
+    const label=covert?'Run blockade at ':control==='military'?'Closed: ':'Enter ';
+    slot.innerHTML=near?act('dock',label+ports[near.i],control==='military'&&!covert,'btn-primary')+
+      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary'):''):'';
   }
 }
 
@@ -383,7 +399,7 @@ function voyageTelemetry(){
   const nearPort=v?.nearPort??null;
   const lookoutRange=180*(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0));
   const contacts=v&&Array.isArray(s.traffic)
-    ?s.traffic
+    ?s.traffic.filter(c=>!campaignPatrolUnavailable(c))
       .filter(c=>!c.cooldown&&gap(v,c)<=lookoutRange)
       .map(c=>{
         const rawDist=gap(v,c);
@@ -442,7 +458,7 @@ function updateSailingHud(){
   }
   const cEl=el('contacts');
   if(cEl&&cEl.style){
-    const near=(s.traffic||[]).filter(c=>gap(s.voyage,c)<65&&!c.cooldown).slice(0,6);
+    const near=(s.traffic||[]).filter(c=>!campaignPatrolUnavailable(c)&&gap(s.voyage,c)<65&&!c.cooldown).slice(0,6);
     const cr=near.map((c,idx)=>'c'+idx+' '+Math.round(gap(s.voyage,c))).join(' ');
     if(cEl.style.counterReset!==cr)cEl.style.counterReset=cr;
     if(cEl.querySelectorAll){
@@ -934,6 +950,7 @@ function draw(){
     if(typeof drawWeatherCells==='function')drawWeatherCells();
     if(typeof drawBlockadeBadges==='function')drawBlockadeBadges();
     drawStrategicPortMarkers();
+    drawRegionalFleetRoute();
     if(v)drawTraffic(v);
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
@@ -1141,6 +1158,36 @@ function draw(){
   ctx.restore();
 }
 
+function pilotAvailable(){
+  const port=s.harbour?.port;
+  return !!s.warMap&&portInfo[port]?.open&&strategicPort(port)?.control!=='military'&&!covertApproachAvailable(port)&&
+    !(s.blockades?.[port]?.kind==='blockade'&&s.blockades[port].untilDay>=s.day)&&
+    s.events.some(event=>event.id==='manual-dock-'+port);
+}
+function canAccelerateSailing(){
+  return s.voyage?.auto&&!s.voyage.stopped&&s.speed>0&&!s.harbour&&!s.smuggle&&!s.fight&&
+    !DENMARK.ports.some(point=>gap(s.voyage,at(point))<22)&&
+    !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<70);
+}
+function stepSailingClock(dt){
+  const steps=canAccelerateSailing()?sailingClockRate:1;
+  for(let i=0;i<steps;i++){
+    const hull=s.hull,crew=s.crew;
+    voyageStep(dt);
+    if(s.hull<hull||s.crew<crew||!canAccelerateSailing()){
+      sailingClockRate=1;
+      break;
+    }
+  }
+  if(s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight)syncSailingClockButtons();
+}
+function syncSailingClockButtons(){
+  const allowed=canAccelerateSailing();
+  for(const button of el('orders').querySelectorAll('[data-action^="clock"]')){
+    const rate=Number(button.dataset.action.slice(-1));
+    button.disabled=rate===sailingClockRate||(rate>1&&!allowed);
+  }
+}
 function persist(){try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}}
 function frame(now){
   const frameStart=performance.now();
@@ -1165,7 +1212,7 @@ function frame(now){
     if(s.smuggle)smuggleStep(dt);
     else if(s.harbour)harbourStep(dt);
     else if(s.fight)battleStep(dt);
-    else if(s.voyage)voyageStep(dt);
+    else if(s.voyage)stepSailingClock(dt);
   }
   if(s.smuggle)updateSmuggleHud();
   else if(s.fight&&!s.fight.surrender){updateCombatHud();updateSpeedReadout();}

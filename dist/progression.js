@@ -13,7 +13,7 @@ function migrateProgression(){
 }
 function captainLevel(id){return 1+((id??0)*7)%10}
 
-function marketAsk(port,i){return Math.max(4,Math.round((base[i]*(1.65-s.stock[port][i]/30)+2*Math.sin(s.day+i))*(typeof portPriceMultiplier==='function'?portPriceMultiplier(port,i):1)))}
+function marketAsk(port,i,stock=s.stock[port][i]){return Math.max(4,Math.round((base[i]*(1.65-stock/30)+2*Math.sin(s.day+i))*(typeof portPriceMultiplier==='function'?portPriceMultiplier(port,i):1)))}
 function marketTrendBadge(i){
   const ask=price(i),avg=base[i];
   const pct=Math.round((ask-avg)/avg*100);

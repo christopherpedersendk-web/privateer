@@ -268,3 +268,240 @@ test('Helsingør council relief requires liberation and rewards one dockside del
       s.transactions.filter(t=>t.type==='HarbourRelief').length===1
   `),true);
 });
+
+test('expedition plans retain evidence across reload and reconcile one completed reward',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});expeditionBook().plan='supply';dest=1;
+    travel(true);
+    expeditionEvidence('supply',6,2);
+    expeditionEvidence('supply',4,1);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const tracked=s.expeditionBook.active.evidence===4;
+    finishExpedition(1);finishExpedition(1);
+    const report=s.expeditionBook.history[0];
+    tracked&&s.cash===332&&report.outcome==='completed'&&report.change.cash===32&&s.expeditionBook.history.length===1
+  `),true);
+});
+
+test('regional operation uses the local target and persists a second liberation',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const closed=!covertApproachAvailable(6);
+    strategicPort(1).control='liberated';
+    Object.assign(strategicPort(2),{supplies:52,resistance:56,support:52,presence:19});
+    const distinct=liberationReady(strategicPort(2),2)&&!liberationReady(strategicPort(2),1);
+    s.cargo[0]=4;s.cargo[1]=4;
+    s.voyage={...at(DENMARK.ports[2]),angle:0,route:[],dest:2};
+    enterHarbour(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const mission=s.smuggle?.mission?.liberation;
+    endSmuggleRun('Reached the rendezvous',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    closed&&distinct&&mission&&s.harbour.port===2&&strategicPort(2).control==='liberated'&&
+      !covertApproachAvailable(2)&&strategicPort(3).control==='neutral'&&s.cargo[0]===4&&s.cargo[1]===0
+  `),true);
+});
+
+test('patrol losses persist, scheduled reinforcement is bounded, and the fleet redistributes support',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});strategicPort(1).control='liberated';
+    s.prizes.push({id:'supply-test',kind:'British merchant',status:'Settled',disposition:'supply',refitUntil:2,crew:0});
+    recordRegionalPatrolLoss({home:6});
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const tracked=campaignPatrolUnavailable({home:6})&&strategicPort(6).presence===78;
+    advance(8);
+    tracked&&!campaignPatrolUnavailable({home:6})&&strategicPort(6).presence===83&&strategicPort(2).supplies===25
+  `),true);
+});
+
+test('reborn fleet unlocks a paid 160-SSU tier and the final dispatch records a persistent ending',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.brig.tier=1;s.cash=600;s.cargo[1]=8;
+    const locked=!expansionOffer();
+    for(const id of Object.keys(harbourProfiles)){
+      Object.assign(strategicPort(id),{control:'liberated',presence:0,support:66,supplies:70});
+    }
+    const ready=nationalRecovery().ready&&expansionOffer().space===160;
+    const oldLayout=JSON.stringify(s.brig.layout);
+    brigAction('brig-expand');brigAction('brig-expand');
+    acceptFinalColours();
+    completeNationalCampaign(1);completeNationalCampaign(2);completeNationalCampaign(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    locked&&ready&&s.brig.tier===2&&JSON.stringify(s.brig.layout)===oldLayout&&s.cash===280&&s.cargo[1]===0&&
+      s.events.filter(e=>e.id==='campaign-final-delivered').length===1
+  `),true);
+});
+
+test('fresh commercial campaign can pay for both expansions and finish without capturing a prize',()=>{
+  const game=createGame();
+  assert.equal(game.run(`(()=>{
+    s=fresh({modular:true});s.rng=111;
+    const departures=[1,5,4,2,7,6];
+    for(const id of departures){
+      const good=recoveryCargo(id);
+      let trips=0;
+      while(strategicPort(id).control!=='liberated'&&trips++<8){
+        for(let refill=0;s.cargo[good]<6&&refill<24;refill++){
+          const count=s.cargo[good];
+          handlePortTransaction('buy'+good);
+          if(count===s.cargo[good])advance(1);
+        }
+        if(s.cargo[good]<6)break;
+        dest=id;
+        expeditionBook().plan='supply';
+        travel(true);
+        // Skip continuous steering in this simulation. Use normal supply, docking and progression rules.
+        enterHarbour(id);
+        endSmuggleRun('Reached the rendezvous',true);
+        arrive(id);
+        dest=0;
+        travel(true);
+        arrive(0);
+      }
+    }
+    const ready=nationalRecovery().ready&&nationalRecovery().reborn;
+    for(let tier=1;tier<=2;tier++){
+      const offer=expansionOffer();
+      if(!offer)return false;
+      while(s.cargo[1]<offer.timber&&s.cash>=marketAsk(s.p,1)){
+        const stock=s.stock[s.p][1];
+        handlePortTransaction('buy1');
+        if(s.stock[s.p][1]===stock)break;
+      }
+      brigAction('brig-expand');
+      if(s.brig.tier!==tier)return false;
+    }
+    progressionAction('acceptFinalColours');
+    dest=2;travel(true);enterHarbour(2);arrive(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const finished=s.events.some(event=>event.id==='campaign-final-delivered');
+    dest=0;travel(true);
+    return ready&&s.brig.tier===2&&s.prizes.length===0&&s.warMap.ports.filter(port=>port.control==='liberated').length===6&&
+      finished&&s.voyage?.dest===0;
+  })()`),true);
+});
+
+test('royal dispatch respects rank and tactical orders yield to the manual helm',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});expeditionBook().plan='royalDispatch';dest=2;
+    startExpedition(true);
+    const locked=expeditionBook().active.kind==='free';
+    s.rank=1;startExpedition(true);finishExpedition(2);
+    const royal=s.cash===336&&expeditionBook().history[0].kind==='royalDispatch';
+    s.fight=newBattle();s.fight.closing=true;
+    campaignAction('battleRigging');
+    const rigging=s.fight.intent==='broadside'&&!s.fight.closing&&s.selectedShot===1;
+    turn(.12);
+    const manual=s.fight.intent===undefined;
+    campaignAction('battleDisengage');
+    locked&&royal&&rigging&&manual&&s.fight.player.target!==null&&s.speed===1
+  `),true);
+});
+
+test('regional convoy losses, rival encounters and a shortage premium survive save reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});strategicPort(1).control='liberated';
+    const convoy={kind:'British merchant',home:2};
+    recordRegionalPatrolLoss(convoy);recordRegionalPatrolLoss(convoy);
+    recordRegionalEncounter({kind:'British warship',home:2});
+    s.blockades[2]={kind:'shortage',good:1,untilDay:12};
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const depleted=campaignPatrolUnavailable(convoy)&&recoveryCargoRate(2)===36&&regionalStrategy().rivals[2]===1;
+    advance(8);
+    depleted&&!campaignPatrolUnavailable(convoy)&&regionalStrategy().convoyLosses[2]===1
+  `),true);
+});
+
+test('a warned counteroffensive resolves once after reload and a fleet defender protects stores',()=>{
+  for(const defended of [false,true]){
+    const game=createGame();
+    assert.equal(game.run(`
+      s=fresh({modular:true});
+      for(const id of [1,2])Object.assign(strategicPort(id),{control:'liberated',presence:0,supplies:60,support:40});
+      if(${defended})s.prizes.push({id:'guard',status:'Settled',disposition:'defence',refitUntil:3});
+      regionalStrategy();
+      advance(18);
+      s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+      const announced=regionalStrategy().threat?.port===2&&regionalStrategy().threat.due===23;
+      advance(3);
+      const grace=strategicPort(2).supplies===60;
+      advance(1);advanceNationalCampaign();
+      announced&&grace&&regionalStrategy().threat===null&&strategicPort(2).control==='liberated'&&
+        strategicPort(2).supplies===${defended?60:48}
+    `),true);
+  }
+});
+
+test('accelerated passages use the same sea-day updates and stop at an interruption',()=>{
+  const game=createGame();
+  const exercise=rate=>game.run(`(()=>{
+    s=fresh({modular:true});s.rng=111;dest=2;travel(true);
+    s.traffic.forEach(contact=>contact.cooldown=100);
+    const lanePoint=DENMARK.lanes[0][2].map(at)
+      .find(point=>DENMARK.ports.every(port=>gap(point,at(port))>30));
+    Object.assign(s.voyage,lanePoint,{route:[at(DENMARK.lanes[0][2].at(-1))]});
+    s.clock=84.99;
+    const ready=canAccelerateSailing();
+    oceanAction('clock${rate}');
+    for(let i=0;i<${4/rate};i++)stepSailingClock(.02);
+    return JSON.stringify({ready,day:s.day,grain:s.grain,clock:s.clock,rng:s.rng,x:s.voyage.x,y:s.voyage.y});
+  })()`);
+  const normal=exercise(1);
+  assert.equal(exercise(4),normal);
+  assert.equal(JSON.parse(normal).ready,true);
+  assert.equal(JSON.parse(normal).day,2);
+  assert.equal(game.run(`
+    const armed=sailingClockRate===4;
+    const originalWater=water;
+    water=()=>false;
+    stepSailingClock(.02);
+    water=originalWater;
+    const grounded=s.voyage.stopped&&sailingClockRate===1;
+    oceanAction('clock4');
+    armed&&grounded&&sailingClockRate===1
+  `),true);
+});
+
+test('a harbour pilot requires an earlier lawful manual berth at that port',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});dest=3;travel(true);enterHarbour(3);
+    const first=!pilotAvailable();
+    const layout=s.harbour.layout;
+    Object.assign(s.harbour,{x:layout.berth,y:110,passed:true});
+    harbourStep(.01);
+    const learned=s.p===3&&!s.voyage;
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    dest=8;travel(true);enterHarbour(8);
+    const other=!pilotAvailable();
+    beginHarbourApproach(3);
+    s.blockades[3]={kind:'blockade',untilDay:s.day};
+    const unsafe=!pilotAvailable();
+    oceanAction('harbourPilot');
+    const refused=unsafe&&s.harbour?.port===3;
+    delete s.blockades[3];
+    const assisted=pilotAvailable()&&oceanAction('harbourPilot');
+    first&&learned&&other&&refused&&assisted&&s.p===3&&!s.voyage
+  `),true);
+});
+
+test('restored regional ports specialise through normal stock and recruitment rules',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const before=portMod(6).hireCost;
+    for(const id of [1,4,6,7])strategicPort(id).control='liberated';
+    advance(8);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    s.p=6;s.crew=12;
+    campaignAction('hire');
+    before===16&&s.crew===16&&s.cash===290&&s.stock[4][0]===initial[4][0]+8&&
+      s.stock[7][2]===initial[7][2]+8&&s.stock[3].join()===initial[3].join()
+  `),true);
+});

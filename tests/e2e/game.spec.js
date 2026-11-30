@@ -523,6 +523,8 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   }
   for (let i = 0; i < 4; i++) await action('buy1').click();
   await page.locator('#dest').selectOption('1');
+  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await page.locator('#expeditionPlan').selectOption('supply');
   await action('sail').click();
 
   for (const grain of [6, 6, 6, 4]) {
@@ -564,6 +566,9 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.getByRole('button', { name: 'Journal', exact: true }).first().click();
   await expect(page.locator('#panel')).toContainText('Øresund Star');
   await expect(page.locator('#panel')).toContainText('Helsingør is free');
+  const summary=page.locator('summary').filter({ hasText: /Copenhagen → Helsingør · completed/ });
+  await summary.click();
+  await expect(page.locator('#panel')).toContainText('Commission payment 32 rdl.');
   await page.locator('#dest').selectOption('0');
   await action('sail').click();
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
@@ -577,6 +582,11 @@ test('intercepts a moving merchant without the distance display replacing its bu
   await page.locator('[data-action=sail]').click();
   const merchant = page.locator('.contact-card').filter({ hasText: 'British merchant' }).first();
   await expect(merchant.locator('.contact-dist')).toContainText('nm');
+  const contactId = (await merchant.getAttribute('data-action')).slice('contact-'.length);
+  await page.locator('[data-action="contact-shadow-' + contactId + '"]').click();
+  await expect(page.locator('#seaNote')).toContainText('Shadowing');
+  await page.locator('[data-action="course"]').click();
+  await expect.poll(() => page.evaluate(() => s.voyage.shadow)).toBeUndefined();
   await merchant.click();
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
   await expect(page.locator('#combatHud')).toContainText('British merchant');
@@ -671,4 +681,101 @@ test('first commission opens the historical introduction and modular settings ho
   await page.reload();
   await settings.click();
   await expect(dialog.getByRole('button', { name: 'Effects off' })).toBeVisible();
+});
+
+test('Release E quotes and executes selected market quantity and persists the expedition plan', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  const quantity = page.getByLabel('Qty Grain', { exact: true });
+  await quantity.fill('3');
+  const quote = await page.locator('#tradeQuote0').innerText();
+  const cost = Number(/Buy 3 for (\d+)/.exec(quote)[1]);
+  await page.locator('[data-action=buyQty0]').click();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('3/32');
+  expect(await page.evaluate(() => s.cash)).toBe(300-cost);
+
+  await page.locator('#dest').selectOption('2');
+  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(page.locator('#panel')).toContainText('Copenhagen to Aarhus');
+  await page.locator('#expeditionPlan').selectOption('dispatch');
+  await page.reload();
+  await page.getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(page.locator('#expeditionPlan')).toHaveValue('dispatch');
+  await expect(page.locator('#dest')).toHaveValue('2');
+});
+
+test('Release E clock controls return to normal speed near harbour', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#dest').selectOption('2');
+  await page.locator('[data-action=sail]').click();
+  const normal = page.getByRole('button', { name: '1× time' });
+  const fast = page.getByRole('button', { name: '4× time' });
+  await expect(fast).toBeDisabled();
+  // Isolate the open-water and approach transitions from random traffic.
+  await page.evaluate(() => {
+    s.traffic.forEach(contact => { contact.cooldown = 100; });
+    Object.assign(s.voyage,DENMARK.lanes[0][2].map(at)
+      .find(point=>DENMARK.ports.every(port=>gap(point,at(port))>30)));
+    s.voyage.route=[at(DENMARK.lanes[0][2].at(-1))];
+  });
+  await fast.click();
+  await expect(normal).toBeEnabled();
+  await page.evaluate(() => Object.assign(s.voyage,at(DENMARK.ports[2])));
+  await expect(normal).toBeDisabled();
+  await expect(fast).toBeDisabled();
+});
+
+test('Release E recovered fleet can commission a 160-SSU hull and conclude the campaign', async ({ page }) => {
+  test.setTimeout(100000);
+  const action = name => page.locator('[data-action="' + name + '"]');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+  // Seed the national endgame conditions only. The final voyage uses normal controls.
+  const preparedSave = await page.evaluate(() => {
+    const saved=JSON.parse(localStorage.kattegatVoyage);
+    saved.brig.tier=1;
+    saved.cash=500;
+    saved.cargo[1]=8;
+    for(const id of [1,2,4,5,6,7]){
+      Object.assign(saved.warMap.ports[id],{control:'liberated',presence:0,support:66,supplies:70});
+    }
+    return JSON.stringify(saved);
+  });
+  await page.addInitScript(saved=>{
+    if(sessionStorage.getItem('endgame-fixture'))return;
+    localStorage.kattegatVoyage=saved;
+    sessionStorage.setItem('endgame-fixture','ready');
+  },preparedSave);
+  await page.reload();
+  await page.getByRole('button', { name: 'Ship', exact: true }).click();
+  await action('brig-expand').click();
+  await expect(page.locator('#panel')).toContainText('100/160 SSU allocated');
+  await page.getByRole('button', { name: 'Admiralty', exact: true }).click();
+  await action('acceptFinalColours').click();
+  await expect(page.locator('#panel')).toContainText('Carry the final Admiralty colours');
+  await page.locator('#dest').selectOption('2');
+  await action('sail').click();
+
+  await page.getByRole('button', { name: 'Enter Aarhus' }).click({ timeout: 50000 });
+  const canvas=page.locator('#sea');
+  const steer=async(x,y)=>{
+    const bounds=await canvas.boundingBox();
+    await canvas.click({position:{x:x*bounds.width/900,y:y*bounds.height/630}});
+  };
+  await steer(await page.evaluate(()=>s.harbour.layout.gate),265);
+  await page.waitForFunction(()=>s.harbour?.passed,null,{timeout:15000});
+  await steer(await page.evaluate(()=>s.harbour.layout.berth),110);
+  await expect(page.locator('body')).toHaveAttribute('data-mode','port',{timeout:15000});
+  await expect(page.locator('#portName')).toHaveText('Aarhus');
+  await page.reload();
+  await page.locator('[data-tab=Journal]').first().click();
+  await expect(page.locator('#panel')).toContainText('Nation Reclaimed. The fleet convened at Aarhus');
+  await page.locator('#dest').selectOption('0');
+  await action('sail').click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');
 });

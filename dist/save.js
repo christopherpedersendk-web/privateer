@@ -149,16 +149,19 @@ const GameSave = (() => {
     }));
     value.traffic=undefined; // Routes are reconstructed using current chart geometry.
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
+    if(value.voyage)delete value.voyage.shadow; // Contact identities are rebuilt on load.
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
     value.brig=hydrateBrig(raw.brig,value);
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
+    if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
+    value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
+    if(value.expeditionBook&&!value.voyage)value.expeditionBook.active=null;
     const mission=raw.smuggle?.mission;
-    const strategic=value.warMap?.ports[mission?.port];
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
-      strategic?.control==='blockaded'&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
+      covertApproachAvailable(mission.port,value.warMap)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
     const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
-    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:mission.port===liberationPort&&mission.liberation===true};
+    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:!!harbourProfiles[mission.port]&&mission.liberation===true};
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
     if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);

@@ -82,9 +82,18 @@ function campaignAction(a){
   if(a==='brace'&&s.fight){return triggerBrace()}
   if(a==='parley'&&s.fight){return demandSurrender()}
   if(a==='board'&&s.fight){board();return true}
-  if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
+  if(s.warMap&&s.fight&&!s.fight.surrender&&tacticalOrder(a))return true;
+  if(a==='close'&&s.fight){delete s.fight.intent;s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
   if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
-  if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
+  const contactOrder=/^contact-(shadow|avoid)-(\d+)$/.exec(a);
+  if(contactOrder&&s.warMap&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
+    const contact=s.traffic.find(c=>c.id===Number(contactOrder[2]));
+    if(contact&&!campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,s.voyage)<65){
+      adjustContactCourse(contactOrder[1],contact);
+    }
+    return true;
+  }
+  if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&!campaignPatrolUnavailable(c)&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
@@ -132,7 +141,7 @@ function harbourStep(dt){
   if(h.y<298&&old.y>=298&&Math.abs(h.x-layout.gate)<layout.half-12)h.passed=true;
   if(h.x<140||h.x>760||h.y<64||h.y>619||(Math.abs(h.y-285)<16&&Math.abs(h.x-layout.gate)>layout.half-12)||layout.moorings.some(p=>gap(h,at(p))<29)){
     s.hull=Math.max(1,s.hull-4);Object.assign(h,{x:layout.start,y:570,angle:-Math.PI/2,target:null,passed:false,bumps:h.bumps+1});GameAudio.play('hit');notify('Collision. Four hull points lost. Approach again.');render();return}
-  if(h.passed&&gap(h,{x:layout.berth,y:110})<33){if(s.speed<=.5){arrive(h.port);return}notify('Reduce sail to berth.')}
+  if(h.passed&&gap(h,{x:layout.berth,y:110})<33){if(s.speed<=.5){if(s.warMap&&!covertApproachAvailable(h.port))eventOnce('manual-dock-'+h.port,'Manual docking recorded',0);arrive(h.port);return}notify('Reduce sail to berth.')}
 }
 function harbourDraw(){
   const h=s.harbour,layout=h.layout||classicApproach;
@@ -200,9 +209,75 @@ function harbourDraw(){
   ship(h,false,1.05,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
 }
 const shipNames=['Lark','Freja','Indefatigable','Fortune','Mercury','Union'];
+function tacticalOrder(action){
+  if(!['battleBroadside','battleRigging','battleDisengage'].includes(action))return false;
+  const fight=s.fight;
+  fight.closing=false;
+  delete fight.intent;
+  fight.player.target=null;
+  if(action==='battleDisengage'){
+    const heading=bearing(fight.enemy,fight.player);
+    fight.player.target={x:fight.player.x+Math.cos(heading)*1200,y:fight.player.y+Math.sin(heading)*1200};
+    s.speed=1;
+    notify('Disengaging. Steer manually to change course.');
+    return true;
+  }
+  fight.intent='broadside';
+  if(action==='battleRigging'){selected=1;s.selectedShot=1;}
+  notify(action==='battleRigging'?'Chain shot selected. Fire when the broadside is ready.':
+    'Holding a broadside angle. Turn or select a point to resume manual steering.');
+  return true;
+}
+function adjustContactCourse(command,contact){
+  const voyage=s.voyage;
+  voyage.auto=false;
+  voyage.route=[];
+  voyage.stopped=true;
+  delete voyage.shadow;
+  if(command==='shadow'){
+    voyage.shadow=contact.id;
+    notify('Shadowing '+contact.name+'. Turn the helm or plot a course to break off.');
+    return;
+  }
+  const away=bearing(contact,voyage);
+  for(const angle of [away,away+Math.PI/4,away-Math.PI/4]){
+    const target={x:voyage.x+Math.cos(angle)*42,y:voyage.y+Math.sin(angle)*42};
+    if(water(target.x,target.y)&&clearLine(voyage,target)){
+      voyage.route=[target];voyage.stopped=false;
+      notify('Altered course to avoid '+contact.name+'.');
+      return;
+    }
+  }
+  notify('No clear evasion course. The brig is holding position.');
+}
+function updateShadowCourse(voyage){
+  if(voyage.shadow===undefined)return;
+  const contact=s.traffic.find(c=>c.id===voyage.shadow&&!c.cooldown&&!campaignPatrolUnavailable(c));
+  if(!contact||gap(voyage,contact)>90){
+    delete voyage.shadow;
+    voyage.route=[];voyage.stopped=true;
+    notify('Lost sight of the shadowed contact.');
+    return;
+  }
+  const trailing={x:contact.x-36*Math.cos(contact.angle),y:contact.y-36*Math.sin(contact.angle)};
+  const canFollow=gap(voyage,contact)>35&&gap(voyage,trailing)>6&&
+    water(trailing.x,trailing.y)&&clearLine(voyage,trailing);
+  voyage.route=canFollow?[trailing]:[];
+  voyage.stopped=!canFollow;
+}
+function campaignContactActions(contact){
+  if(!s.warMap)return '';
+  const risk=contact.kind==='Neutral merchant'?'Neutral · lawful hail':
+    contact.kind==='British merchant'?'British merchant · prize eligible':
+    'British combatant · '+contact.guns+' estimated guns'+
+      (regionalCommanders[contact.home]?' · '+regionalCommanders[contact.home]:'');
+  return '<div class="contact-options"><small>'+risk+'</small>'+
+    act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
+    act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
+}
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(at);
-  return {id,kind,faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
+  return {id,kind,from,to,home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
 }
 function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
   const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
@@ -213,20 +288,22 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const strategicPatrols=s.warMap?.ports.flatMap((port,id)=>
     port.presence>=40&&port.control!=='liberated'?[at(DENMARK.ports[id])]:[])??[];
   const patrolAreas=blockadedPts.concat(strategicPatrols);
-  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
+  for(const c of s.traffic){if(campaignPatrolUnavailable(c))continue;c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
-  const chaseR=(nearBlockade?44:36)*vis;
+  const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
+  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0))*vis;
   if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
   else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));
 }const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
-  const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
+  const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
   const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
-  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);
+  const near=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&gap(v,c)<65&&!c.cooldown);
   const box=el('contacts');
   if(box){
-    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');
+    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+
+      c.name+' · '+c.kind+' · captain '+captainLevel(c.id))+campaignContactActions(c)).join('');
     // The telemetry updater owns the live distance within each card.
     if(box.dataset.cards!==cards){
       box.dataset.cards=cards;
@@ -238,6 +315,7 @@ function drawTraffic(v){
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
   for(const c of s.traffic||[]){
+    if(campaignPatrolUnavailable(c))continue;
     const distance=gap(c,v);
     if(distance>220*lookoutMult)continue;
     const warship=c.kind==='British warship'&&distance<115*lookoutMult;
@@ -280,7 +358,7 @@ function startSmuggleRun(mission=null){
       ?'Follow the western shallows. Turn east once clear of the reefs to reach the cove.'
       :'Thread the channel between the reefs and reach the cove before dawn.'
     :'Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
-  if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' grain crates.');
+  if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' '+goods[recoveryCargo(mission.port)].toLowerCase()+' crates.');
   else record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();
 }

@@ -1412,12 +1412,21 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 @media (max-width: 440px) {
   header {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 3px 5px;
     padding: 4px 8px;
   }
   header b { grid-column: 1 / -1; grid-row: 1; font-size: 16px; }
-  #soundControls { grid-column: 1; grid-row: 2; margin-left: 0; justify-self: start; }
+  #soundControls {
+    grid-column: 1;
+    grid-row: 2;
+    margin-left: 0;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  header #settingsToggle { grid-column: 1; grid-row: 2; justify-self: start; }
   header #newGame { grid-column: 2; grid-row: 2; }
   header #ledgerToggle { grid-column: 3; grid-row: 2; }
   header button { min-height: 34px; padding: 3px 7px; font-size: 12px; }
@@ -1570,3 +1579,9 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 #settingsDialog form { display: flex; justify-content: flex-end; }
 #settingsDialog label { display: block; margin-block: .5rem; }
 #headerSound { display: contents; }
+
+.trade-cell input[type="number"] { width: 3.5rem; }
+.trade-cell small[id^="tradeQuote"] { display: block; }
+
+.contact-options { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.contact-options small { flex: 1 0 100%; }
