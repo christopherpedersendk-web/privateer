@@ -58,11 +58,50 @@ function portConditionStrip(){
   if(supplyDays()<=2)badges.push('<span class="cond-badge cond-danger">🍞 Low Provisions ('+supplyDays()+'d)</span>');
   return badges.length?'<div class="port-conditions">'+badges.join('')+'</div>':'';
 }
+function tabBadge(t){
+  if(t==='Crew'&&(s.disease||(s.rats||0)>0||supplyDays()<=2))return '<span class="tab-badge badge-warn">!</span>';
+  if(t==='Shipyard'&&(s.hull<maxHull()*.75||s.rigging<75))return '<span class="tab-badge badge-warn">!</span>';
+  if(t==='Cabin'){
+    const n=(s.treasures||[]).filter(x=>x&&x.type==='book'&&!x.studied).length+(s.guests||[]).filter(g=>g&&s.day<=g.deadline).length;
+    if(n>0)return '<span class="tab-badge">'+n+'</span>';
+  }
+  if(t==='Crown'){
+    const n=(s.prisoners||[]).length+(s.p===0?(s.prizes||[]).length:0);
+    if(n>0)return '<span class="tab-badge">'+n+'</span>';
+  }
+  if(t==='Tavern'){
+    const openB=(s.bounties||[]).some(b=>b&&!b.claimed&&!b.accepted&&b.port===s.p&&b.expires>=s.day);
+    if(openB)return '<span class="tab-badge badge-star">★</span>';
+  }
+  return '';
+}
+function quickPrepStrip(){
+  const btns=[];
+  const needHull=Math.round(s.hull)<maxHull(),needRig=Math.round(s.rigging)<100;
+  if(needHull||needRig){
+    const rc=needHull&&typeof repairCost==='function'?repairCost('hull'):0;
+    const rg=needRig&&typeof repairCost==='function'?repairCost('rigging'):0;
+    if(needHull)btns.push(act('repair','Refit hull · '+rc+' rdl.',s.cash<rc,'btn-secondary'));
+    if(needRig&&typeof campaignAction==='function')btns.push(act('rigging','Mend sails · '+rg+' rdl.',s.cash<rg,'btn-secondary'));
+  }
+  if(supplyDays()<10){
+    btns.push(act('food','+6 stores · 9 rdl.',s.cash<9,'btn-secondary'));
+  }
+  if(s.disease&&typeof diseaseTreatCost==='function'){
+    const dc=diseaseTreatCost();
+    btns.push(act('treatDisease','Surgeon · '+dc+' rdl.',s.cash<dc,'btn-amber'));
+  }
+  if((s.rats||0)>0&&typeof fumigateCost==='function'){
+    const fmc=fumigateCost();
+    btns.push(act('fumigate','Fumigate · '+fmc+' rdl.',s.cash<fmc,'btn-amber'));
+  }
+  return btns.length?'<div class="quick-prep"><span class="qp-label">Quick prep:</span>'+btns.join('')+'</div>':'';
+}
 function record(msg){s.logs.unshift(msg);s.logs=s.logs.slice(0,40);el('notice').textContent=msg}
-function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();el('tabs').innerHTML=['Market','Crew','Armoury','Shipyard','Crown','Journal','Logbook','Help','Credits','Cabin','Tavern'].map(x=>'<button class="'+(tab===x?'active':'')+'" data-tab="'+x+'">'+x+'</button>').join('');
+function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();el('tabs').innerHTML=['Market','Tavern','Crew','Shipyard','Armoury','Cabin','Crown','Journal','Logbook','Help','Credits'].map(x=>'<button class="'+(tab===x?'active':'')+'" data-tab="'+x+'">'+x+tabBadge(x)+'</button>').join('');
 if(tab==='Credits'){el('panel').replaceChildren(el('credits').content.cloneNode(true));GameAudio.syncControls();return}
 let content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
-if(tab==='Market'&&!f)content+=portConditionStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div></td></tr>').join('')+'</table>';
+if(tab==='Market'&&!f)content+=portConditionStrip()+quickPrepStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div></td></tr>').join('')+'</table>';
 if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>'+desc[i]+'. '+act('ammo'+i,'Buy '+ammoPacks[i]+' · '+cost[i]+' rdl.',f||s.cash<cost[i]||s.ammo[i]+ammoPacks[i]>BALANCE.ammoCap,'btn-buy')+'</p>').join('');
 if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+='<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>Enter a harbour near a port marker. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';

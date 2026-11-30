@@ -803,12 +803,7 @@ body[data-mode="sailing"] #orders .meta {
   color: #132927;
 }
 .contact-warship .contact-cta { background: #d9534f; color: #fff8f2; }
-#contacts .contact-card:nth-child(1) .contact-dist::after { content: counter(c0) " nm"; }
-#contacts .contact-card:nth-child(2) .contact-dist::after { content: counter(c1) " nm"; }
-#contacts .contact-card:nth-child(3) .contact-dist::after { content: counter(c2) " nm"; }
-#contacts .contact-card:nth-child(4) .contact-dist::after { content: counter(c3) " nm"; }
-#contacts .contact-card:nth-child(5) .contact-dist::after { content: counter(c4) " nm"; }
-#contacts .contact-card:nth-child(6) .contact-dist::after { content: counter(c5) " nm"; }
+/* Live contact distance, bearing & Closing! pill populated directly by updateSailingHud() */
 
 /* Horizon Strip */
 .horizon-strip {
@@ -1341,8 +1336,8 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
     right: 6px;
     bottom: 48px;
     width: auto;
-    max-height: 144px;
-    padding: 6px 8px;
+    max-height: 184px;
+    padding: 5px 8px;
     gap: 4px;
   }
   body[data-mode="sailing"] #orders h2 { font-size: 15px; }
@@ -1494,4 +1489,17 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
   .thumb-bust{width:42px;height:50px}
   .thumb-icon{width:40px;height:40px}
   .contact-ship-wrap{width:28px;height:28px}
+}
+
+/* === Milestone A: Tab Badges, Quick Prep Strip, Closing Pill & Reduced Motion === */
+.tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin-left:5px;padding:0 4px;border-radius:999px;font-size:.68rem;font-weight:700;line-height:1;background:#b8863a;color:#fff}
+.tab-badge.badge-warn{background:#b83b2a}
+.tab-badge.badge-star{background:#1b5c58;color:#ffe49c}
+#tabs button.active .tab-badge{background:#ffe49c;color:#113433}
+.quick-prep{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;padding:6px 8px;border-radius:5px;border:1px solid rgba(138,109,59,.32);background:rgba(17,52,51,.05)}
+.qp-label{font-size:.78rem;font-weight:700;color:var(--teal-deep,#113433);margin-right:2px}
+.quick-prep button{font-size:.78rem;padding:4px 8px;min-height:28px}
+.closing-pill{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:3px;font-size:.66rem;font-weight:700;background:#b83b2a;color:#fff;vertical-align:middle}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
