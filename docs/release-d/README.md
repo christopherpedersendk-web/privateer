@@ -4,7 +4,7 @@ Development preview at commit 51cf651afd1fe7696d5a009149968df1fbefc040. The prev
 
 ## Run the preview
 
-Check out the branch linked in PR #14, run `npm run serve` from its root and open http://127.0.0.1:4173. Choose **New game** to enable the modular campaign. The game has no build step. A separate local origin keeps this preview's saves apart from the hosted game.
+Check out the branch linked in PR #14, run `npm run serve` from its root and open http://127.0.0.1:4173. Choose **Start commission** on a first visit or **New game** to start a modular campaign from an existing session. The game has no build step. A separate local origin keeps this preview's saves apart from the hosted game.
 
 ## Current verification status
 
@@ -14,13 +14,13 @@ The project owner reports that the combined Release D playthrough and independen
 
 | Criterion | Status | Implementation and evidence | Remaining work |
 | --- | --- | --- | --- |
-| C01 | NOT VERIFIED | Historical commission, editable names, ambitions and optional Journal guidance in dist/campaign-foundation.js, dist/restart.js, dist/campaign.js and dist/save.js. Commission identity, legacy hydration and restart tests passed. | First-visit flow, full achievement-driven chapter progression and unfamiliar-player timing. |
-| C02 | NOT VERIFIED | Five command destinations and schematic Shipyard in dist/game.js, dist/brig.js and dist/style.css. The commissioned-brig browser test passes on desktop and a touch-emulated viewport. | Final command deck and usability evaluation, dedicated audio/settings treatment and physical Safari. |
-| C03 | NOT VERIFIED | Versioned port control and dated conditions in dist/war-map.js, dist/campaign.js and dist/save.js. Simulated military closure, normal browser blockade approach and saved retreat pass. | Local repair, recruiting, provisions, market modifiers, strategic patrol pressure and chart markers are implemented. Broader service and mission variation remains open. |
+| C01 | NOT VERIFIED | Historical commission, editable names, ambitions and optional Journal guidance in dist/campaign-foundation.js, dist/restart.js, dist/campaign.js and dist/save.js. Commission identity, legacy hydration and restart tests passed. | First visits now open the historical introduction from Start commission. The Journal tracks the first four chapters. Unfamiliar-player timing remains unverified. |
+| C02 | NOT VERIFIED | Five command destinations and schematic Shipyard in dist/game.js, dist/brig.js and dist/style.css. The commissioned-brig browser test passes on desktop and a touch-emulated viewport. | Modular campaigns have a Settings & help dialog for audio, credits and controls. Usability evaluation and physical Safari remain unverified. |
+| C03 | NOT VERIFIED | Versioned port control and dated conditions in dist/war-map.js, dist/campaign.js and dist/save.js. Simulated military closure, normal browser blockade approach and saved retreat pass. | Local repair, recruiting, provisions, market modifiers, strategic patrol pressure and chart markers are implemented. Helsingør now offers a dockside relief mission after liberation. |
 | C04 | NOT VERIFIED | Cargo-backed grain manifests, success/retreat settlement and load effects. Normal-input voyage and retreat pass. Manifest persistence and one-time successful delivery pass in simulation. | Browser-verified coastal deliveries and channel retreat. Verified intelligence alters the blockade. A Copenhagen courier dispatch and revised grain payout are implemented. |
-| C05 | NOT VERIFIED | Prize court adjudication and exclusive sale/donation in dist/rules.js and dist/war-map.js. Dispatch arrival and one-time donation pass in simulation. | A separate normal-input browser run captured, dispatched and donated Lark 1. Additional fleet dispositions remain open. |
-| C06 | NOT VERIFIED | Helsingør operation in dist/war-map.js. Merchant supply progression, liberation, normal entry and reload passed through browser controls. | Owner reports the combined playthrough complete. Link its evidence and record any remaining post-liberation mission findings. |
-| C12 | NOT VERIFIED | Live shared capacities, timed refits and optional timber-funded expansion in dist/brig.js and dist/war-map.js. Desktop/touch refit and reload passed. Paid expansion and reconfiguration passed through browser controls. Duplicate prevention passed in simulation. | Three-build expedition comparison is recorded below. Long-campaign balance and a more complete performance preview remain open. |
+| C05 | NOT VERIFIED | Prize court adjudication and exclusive sale/donation in dist/rules.js and dist/war-map.js. Dispatch arrival and one-time donation pass in simulation. | A separate normal-input browser run captured, dispatched and donated Lark 1. Supply conversion, regional defence and recovery of captured ammunition are implemented. |
+| C06 | NOT VERIFIED | Helsingør operation in dist/war-map.js. Merchant supply progression, liberation, normal entry and reload passed through browser controls. | Owner reports the combined playthrough complete. The merchant browser regression now completes post-liberation civilian relief before expansion. |
+| C12 | NOT VERIFIED | Live shared capacities, timed refits and optional timber-funded expansion in dist/brig.js and dist/war-map.js. Desktop/touch refit and reload passed. Paid expansion and reconfiguration passed through browser controls. Duplicate prevention passed in simulation. | Three-build expedition comparison is recorded below. The preview now compares sailing fit, hull strength and surgery. Long-campaign balance remains unverified. |
 
 ## Developer evidence
 
@@ -70,3 +70,13 @@ The separate courier walkthrough accepted the dispatch, abandoned a first attemp
 - The owner-reported combined playthrough and independent review need their evidence links and exact reviewed SHA on the release record. Follow-up review coverage of the newer gameplay changes is unverified.
 - Physical iPhone/Safari and unfamiliar-player timing remain unverified. The current browser evidence covers Windows and emulated mobile viewports.
 - The [soundtrack credit file](../../dist/music/CREDITS.md) identifies three recordings. The runtime also selects fifteen Flow tracks from dist/music. Git history identifies the artwork imports at f6f7bda and 4908da8 and part of the Flow soundtrack import at f6f7bda. The in-repository credits do not establish origin and redistribution permission for the full Flow and raster artwork inventory. Record the source and applicable permissions before release approval.
+
+
+## Milestone implementation follow-up
+
+Gameplay commit 1c5b7561a571142f9b2bc54a5186417e5c8ac715 passed 83 Node tests, five baseline checks and 109 Playwright tests locally in Edge on Windows. The browser suite checked the first-commission introduction, settings and audio persistence at a mobile viewport, and a dockside relief delivery following the ordinary entry into liberated Helsingør. Node tests checked magazine capacity and repeat settlement prevention for prize ammunition and verified that relief delivery requires liberation and only pays once. The Shipyard performance preview uses the same rigging and gun-weight factor as the sailing simulation.
+
+- [First commission on mobile](screenshots/first-commission-mobile.png)
+- [Settings and help on mobile](screenshots/settings-mobile.png)
+
+The owner deferred further review. The acceptance status remains open for external evidence such as physical iPhone/Safari, long-campaign measurements and asset provenance.
