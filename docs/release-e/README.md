@@ -2,6 +2,8 @@
 
 This development branch builds on the Release D draft. Review the changes in [draft PR #15](https://github.com/christopherpedersendk-web/privateer/pull/15). Gameplay and test commit `047b679116d661875afa828abe6db7547e418c80`. Suggested release version after approval: 0.17.0, following Release D's proposed 0.16.0. The package version remains 0.15.0.
 
+The [A–E milestone follow-up](milestone-follow-up.md) records the current gameplay commit, fixes, regression results and remaining acceptance work. The results below cover the earlier commit named above.
+
 ## Play the branch
 
 Check out `development/release-e`, run `npm run serve`, and open http://127.0.0.1:4173. Choose **Start commission** on a fresh visit or use **New game** to create a modular campaign. Existing modular saves carry forward, including Helsingør's liberation. Existing legacy equipment saves retain their old gameplay path.
