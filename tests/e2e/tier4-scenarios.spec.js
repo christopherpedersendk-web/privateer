@@ -654,10 +654,10 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
 
     await ensureLedgerOpen(page);
     await page.locator('#tabs button[data-tab="Credits"]').click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Haul Away, Joe');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Title & Harbour Port');
 
     await nextBtn.click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Copenhagen Quay Jig (6/8)');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Copenhagen Royal Quay');
 
     await page.keyboard.press('m');
     await expect(musicBtn).toHaveAttribute('aria-pressed', 'false');

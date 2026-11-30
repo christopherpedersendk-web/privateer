@@ -1346,9 +1346,9 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
 
     await ensureLedgerVisible(page);
     await page.locator('#tabs button[data-tab="Credits"]').click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Haul Away, Joe');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Title & Harbour Port');
     await page.locator('#nextShanty').click();
-    await expect(page.locator('#musicStatus')).toContainText('Copenhagen Quay Jig');
+    await expect(page.locator('#musicStatus')).toContainText('Copenhagen Royal Quay');
     await page.keyboard.press('m');
     await expect(musicBtn).toHaveAttribute('aria-pressed', 'false');
 

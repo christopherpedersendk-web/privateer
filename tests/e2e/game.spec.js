@@ -143,7 +143,7 @@ test.describe('Kattegat Privateer browser E2E', () => {
     await expect(page.locator('#musicStatus')).toContainText('Now playing: Title & Harbour Port');
 
     await nextBtn.click();
-    await expect(page.locator('#musicStatus')).toContainText('Now playing: Haul Away, Joe');
+    await expect(page.locator('#musicStatus')).toContainText('Now playing: Copenhagen Royal Quay');
 
     await page.keyboard.press('m');
     await expect(musicBtn).toHaveAttribute('aria-pressed', 'false');
