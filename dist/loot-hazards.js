@@ -260,6 +260,11 @@ function tickSeaHazards() {
 
 function onHarbourArrival(portId) {
   s.seaStreak = 0;
+  if (typeof awardOfficerXp === 'function') awardOfficerXp(1);
+  if ((s.morale ?? 75) <= 20 && s.crew > 6) {
+    s.crew = Math.max(6, s.crew - 1);
+    record('Grumbling on the lower deck! Low morale caused 1 sailor to desert in ' + (ports[portId] || 'port') + '. Grant shore leave or share plunder.');
+  }
   const guests = Array.isArray(s.guests) ? s.guests : [];
   for (const g of guests) {
     if (g.dest === portId && s.day <= g.deadline) {
@@ -279,6 +284,7 @@ function renderPrisonerList(away) {
       + '<div class="media-actions">'
       + act('ransom-' + escHtml(p.id), 'Ransom · +' + p.ransom + ' rdl.', away, 'btn-primary')
       + act('handover-' + escHtml(p.id), 'Hand to Crown · +' + (p.service || 15) + ' srv', away, 'btn-secondary')
+      + act('interrogate-' + escHtml(p.id), 'Interrogate · Intel +12 srv', away, 'btn-info')
       + '</div></div></div>';
   }).join('') + '</div>';
 }
@@ -391,7 +397,7 @@ function lootHazardsAction(a) {
   }
 
   // All other M3 actions require being docked in port
-  if (a.startsWith('ransom-') || a.startsWith('handover-') || a.startsWith('study-') || a.startsWith('sellTreasure-') || a.startsWith('deliverGuest-') || a === 'treatDisease' || a === 'fumigate' || a === 'buyCat') {
+  if (a.startsWith('ransom-') || a.startsWith('handover-') || a.startsWith('interrogate-') || a.startsWith('study-') || a.startsWith('sellTreasure-') || a.startsWith('deliverGuest-') || a === 'treatDisease' || a === 'fumigate' || a === 'buyCat') {
     if (s.voyage || s.fight || s.smuggle || s.harbour) return false;
   } else {
     return false;
@@ -418,6 +424,20 @@ function lootHazardsAction(a) {
     s.prisoners.splice(idx, 1);
     royalService('handover-' + p.id, p.service || 15, 'Handed over ' + p.name + ' to the Crown');
     GameAudio.play('prize');
+    return true;
+  }
+
+  if (a.startsWith('interrogate-')) {
+    const id = a.slice(12);
+    const idx = (s.prisoners || []).findIndex(p => p.id === id);
+    if (idx < 0) return true;
+    const p = s.prisoners[idx];
+    s.prisoners.splice(idx, 1);
+    royalService('intel-' + p.id, 12, 'Extracted naval intelligence from ' + p.name);
+    if (typeof ensureTavernOffers === 'function') ensureTavernOffers();
+    if (typeof adjustMorale === 'function') adjustMorale(4);
+    GameAudio.play('trade');
+    record('Interrogated ' + p.name + ': Admiralty intel logged (+12 Crown service, +4 morale).');
     return true;
   }
 
