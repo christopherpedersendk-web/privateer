@@ -30,13 +30,10 @@ jobs:
       - name: Run unit tests and baseline probes
         run: npm test
 
-  deploy:
-    name: Deploy dist/ to GitHub Pages
+  build:
+    name: Build and upload dist/ artifact
     needs: verify
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -49,6 +46,14 @@ jobs:
         with:
           path: dist
 
+  deploy:
+    name: Deploy dist/ to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
