@@ -10,8 +10,8 @@ const GameSave = (() => {
     for(const [k,v] of Object.entries(src))if(!FORBIDDEN_KEYS.has(k))out[k]=v;
     return out;
   }
-  function fresh(stock) {
-    return {schemaVersion,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+  function fresh(stock, options) {
+    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -42,6 +42,8 @@ const GameSave = (() => {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Array.isArray(raw.stock) || !Array.isArray(raw.cargo))throw Error('Invalid campaign structure');
     if(raw.schemaVersion>schemaVersion)throw Error('Save is from a newer game');
     const value={...fresh(stock),...cleanObj(raw)};
+    // Saves written before the commission record continue their existing voyage.
+    value.commission=CampaignFoundation.hydrateCommission(raw.commission);
     value.edition=raw.edition===0?0:3;value.won=!!raw.won;
     if(raw.lastPaid&&typeof raw.lastPaid==='object'&&!Array.isArray(raw.lastPaid)){
       const lp={};
@@ -56,9 +58,9 @@ const GameSave = (() => {
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
     value.hull=number(raw.hull,100,1,135);value.rigging=number(raw.rigging,100,1,100);value.speed=number(raw.speed,1,0,1);
-    value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]?135:100);
+    value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]||raw.brig?.layout?.reinforcement===1?135:100);
     value.skills=list(raw.skills,[1,1,1],10).map(n=>Math.min(10,Math.max(1,n+(raw.progressionEdition?0:1))));
-    value.cannons=2*Math.floor(number(raw.cannons,8,8,32)/2);value.damagedGuns=Math.min(value.cannons,value.damagedGuns);
+    value.cannons=2*Math.floor(number(raw.cannons,8,8,32)/2);value.damagedGuns=Math.min(raw.brig?32:value.cannons,value.damagedGuns);
     value.cargo=list(raw.cargo,[0,0,0,0]);value.ammo=list(raw.ammo,[72,48,48,4]);
     if(!raw.progressionEdition)value.ammo=value.ammo.map((n,i)=>n*[8,8,8,2][i]);
     value.stock=stock.map((r,p)=>list(raw.stock?.[p],r));value.practice=list(raw.practice,[0,0,0]);
@@ -67,7 +69,7 @@ const GameSave = (() => {
     value.transactions=value.transactions.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(cleanObj);
     for(const key of ['marketBook','reports','observations'])value[key]=cleanObj(raw[key]);
     const unique = records => [...new Map(records.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map((x,i)=>{const c=cleanObj(x);const id=String(c.id??('legacy-'+i));c.id=id;return [id,c];})).values()];
-    value.prizes=unique(value.prizes).map(p=>({...p,name:String(p.name||'Prize'),value:Math.floor(number(p.value,0)),crew:Math.floor(number(p.crew,6,0,12)),due:number(p.due,value.day+1),status:['In transit','Awaiting collection','Settled','Lost at sea','Rejected'].includes(p.status)?p.status:'Rejected'}));
+    value.prizes=unique(value.prizes).map(p=>({...p,name:String(p.name||'Prize'),value:Math.floor(number(p.value,0)),crew:Math.floor(number(p.crew,6,0,12)),due:number(p.due,value.day+1),status:['In transit','Awaiting collection','Adjudicated','Settled','Lost at sea','Rejected'].includes(p.status)?p.status:'Rejected'}));
     value.dispatches=unique(value.dispatches);value.events=unique(value.events);
     // Phase 4-6 fields (schema v5)
     value.halfRations=!!raw.halfRations;
@@ -149,9 +151,17 @@ const GameSave = (() => {
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
-    const smuggle=!value.voyage&&!value.fight?hydrateSmuggle(raw.smuggle):undefined;
+    value.brig=hydrateBrig(raw.brig,value);
+    value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
+    const mission=raw.smuggle?.mission;
+    const strategic=value.warMap?.ports[mission?.port];
+    const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
+      strategic?.control==='blockaded'&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
+    const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
+    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:mission.port===liberationPort&&mission.liberation===true};
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
+    if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);
     value.schemaVersion=schemaVersion;value.progressionEdition=1;
     return value;
   }
@@ -165,5 +175,8 @@ const GameSave = (() => {
       const state=fresh(stock);state.logs.unshift('A damaged save was recovered. A new commission is ready.');return state;
     }
   }
-  return {fresh,load,hydrate,schemaVersion};
+  function isFirstVisit() {
+    try{return !localStorage.kattegatVoyage;}catch{return false;}
+  }
+  return {fresh,load,hydrate,schemaVersion,isFirstVisit};
 })();

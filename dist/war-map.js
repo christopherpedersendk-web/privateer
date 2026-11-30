@@ -1,0 +1,270 @@
+const campaignPortLabels={
+  stronghold:'Danish stronghold',liberated:'Liberated Danish harbour',
+  contested:'Contested harbour',blockaded:'British-blockaded harbour',
+  military:'British military stronghold',neutral:'Neutral harbour'
+};
+const campaignPortIcons={stronghold:'⚓',liberated:'⚓',contested:'◆',blockaded:'⛔',military:'⚑',neutral:'◇'};
+const liberationPort=1;
+const blockadeSupplyRate=18;
+const liberationRequirements={supplies:60,resistance:65,support:40,presence:25};
+function liberationReady(port){
+  return port.control==='blockaded'&&port.supplies>=liberationRequirements.supplies&&
+    port.resistance>=liberationRequirements.resistance&&port.support>=liberationRequirements.support&&
+    port.presence<=liberationRequirements.presence;
+}
+function newWarMap(){
+  const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
+  return {
+    version:1,
+    ports:controls.map(control=>({
+      control,
+      presence:{blockaded:65,contested:40,military:90}[control]??0,
+      supplies:control==='stronghold'?100:20,
+      resistance:control==='blockaded'?25:15,
+      support:control==='stronghold'?100:10,
+      observed:1
+    }))
+  };
+}
+function hydrateWarMap(raw){
+  const map=newWarMap();
+  if(raw?.version!==1||!Array.isArray(raw.ports))return map;
+  return {...map,ports:map.ports.map((original,index)=>{
+    const saved=raw.ports[index];
+    if(!saved||!['blockaded','contested','military'].includes(original.control))return original;
+    const port={...original};
+    if(index===liberationPort&&saved.control==='liberated')port.control='liberated';
+    for(const key of ['presence','supplies','resistance','support']){
+      if(Number.isSafeInteger(saved[key]))port[key]=Math.max(0,Math.min(100,saved[key]));
+    }
+    if(Number.isSafeInteger(saved.observed))port.observed=Math.max(1,saved.observed);
+    return port;
+  })};
+}
+function strategicPort(id){return s.warMap?.ports[id];}
+function warMapJournal(){
+  if(!s.warMap)return '';
+  const target=strategicPort(liberationPort);
+  const objective=target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.';
+  return '<section><h2>War map</h2><p>'+objective+'</p><p>Harbour intelligence is dated by its last report. ⛔ Blockaded ports require a covert approach. ⚑ Military strongholds are closed.</p><ul>'+
+    s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
+      ' · Day '+port.observed+(index===liberationPort?' · Supplies '+port.supplies+' · Resistance '+port.resistance+
+        ' · British presence '+port.presence+' · Danish support '+port.support:'')+'</li>').join('')+'</ul></section>';
+}
+function blockadeEntry(port,approach='channel'){
+  const strategic=strategicPort(port);
+  if(!strategic)return false;
+  if(strategic.control==='military'){
+    notify('This British military stronghold is closed to your commission.');
+    return true;
+  }
+  if(strategic.control!=='blockaded')return false;
+  if(!s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  strategic.observed=s.day;
+  startSmuggleRun({port,approach,grain:Math.min(6,s.cargo[0]),liberation:port===liberationPort&&liberationReady(strategic)&&s.cargo[0]>=4});
+  return true;
+}
+function finishBlockadeRun(mission,success,msg){
+  const port=strategicPort(mission.port);
+  if(!s.voyage||!port)return;
+  s.voyage.route=[];
+  s.voyage.stopped=true;
+  s.voyage.clearPort=mission.port;
+  port.observed=s.day;
+  if(!success){record(msg+' Returned to open water.');return;}
+  const liberates=mission.liberation&&liberationReady(port)&&s.cargo[0]>=4;
+  const grain=Math.min(mission.grain,s.cargo[0]);
+  s.cargo[0]-=grain;
+  port.supplies=Math.min(100,port.supplies+grain*5);
+  port.resistance=Math.min(100,port.resistance+grain*4);
+  port.support=Math.min(100,port.support+grain*2);
+  port.presence=Math.max(0,port.presence-grain*3);
+  const payment=grain*blockadeSupplyRate;
+  s.cash+=payment;
+  logTransaction('BlockadeSupply',{port:mission.port,quantity:grain,total:payment});
+  record(grain?'Delivered '+grain+' grain crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
+  if(mission.port===liberationPort)deliverHelsingorDispatch(port);
+  if(liberates){
+    port.control='liberated';
+    port.presence=0;
+    delete s.blockades[mission.port];
+    eventOnce('first-harbour-liberated','Helsingør liberated',0);
+    record('Helsingør is free. Danish pilots have reopened its harbour and the Crown authorises a brig expansion.');
+  }
+  beginHarbourApproach(mission.port);
+}
+
+function expansionOffer(){
+  if(![0,liberationPort].includes(s.p))return null;
+  const gate=ShipLayoutRules.expansionEligibility(s.brig.tier,{
+    firstHarbourLiberated:strategicPort(liberationPort)?.control==='liberated',
+    rebornFleet:false
+  });
+  if(!gate.ok)return null;
+  const cash=180,timber=4,days=5;
+  return {cash,timber,days,affordable:s.cash>=cash&&s.cargo[1]>=timber};
+}
+
+const fleetAssignments={
+  donate:{label:'Donate to the Navy',active:'Active naval vessel',days:3,support:20,presence:10,service:35},
+  supply:{label:'Convert to supply ship',active:'Active supply ship',days:2,support:12,supplies:24,service:25},
+  defence:{label:'Assign to harbour defence',active:'Regional defence vessel',days:2,support:14,presence:18,service:30}
+};
+function eligibleFleetAssignment(prize,assignment){
+  if(assignment==='sell'||assignment==='donate')return true;
+  if(assignment==='recover')return prizeStoresRecovery(prize).some(n=>n>0);
+  if(assignment==='supply')return prize.kind==='British merchant';
+  return assignment==='defence'&&['British privateer','British warship'].includes(prize.kind);
+}
+function applyFleetAssignment(prize,assignment){
+  const plan=fleetAssignments[assignment];
+  if(!plan)return;
+  prize.refitUntil=s.day+plan.days;
+  const port=strategicPort(liberationPort);
+  port.support=Math.min(100,port.support+plan.support);
+  port.presence=Math.max(0,port.presence-(plan.presence??0));
+  port.supplies=Math.min(100,port.supplies+(plan.supplies??0));
+  port.observed=s.day;
+  royalService('fleet-'+prize.id,plan.service,plan.label+' · '+prize.name);
+}
+function admiraltyFleet(away){
+  if(!s.warMap)return '';
+  return courierPanel(away)+'<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
+    const plan=Object.hasOwn(fleetAssignments,prize.disposition)?fleetAssignments[prize.disposition]:null;
+    const state=plan?(s.day<prize.refitUntil?'Undergoing refit':plan.active):
+      prize.disposition==='sell'?'Sold':prize.disposition==='recover'?'Stores recovered':prize.status;
+    const actions=prize.status==='Adjudicated'?
+      act('fleet-sell-'+index,'Sell for '+prize.value+' rdl.',away||s.p!==0)+
+      (eligibleFleetAssignment(prize,'recover')?act('fleet-recover-'+index,
+        'Recover '+prizeStoresRecovery(prize).reduce((sum,n)=>sum+n,0)+' rounds for the brig',away||s.p!==0):'')+
+      Object.entries(fleetAssignments).filter(([id])=>eligibleFleetAssignment(prize,id))
+        .map(([id,assignment])=>act('fleet-'+id+'-'+index,assignment.label,away||s.p!==0)).join(''):'';
+    return '<p>'+sysEsc(prize.name)+' · '+state+'</p>'+actions;
+  }).join('');
+}
+function fleetDisposition(action){
+  const match=/^fleet-(sell|donate|supply|defence|recover)-(\d+)$/.exec(action);
+  if(!match)return false;
+  const prize=s.prizes[+match[2]];
+  if(s.warMap&&s.p===0&&prize?.status==='Adjudicated'&&eligibleFleetAssignment(prize,match[1])){
+    settleDeliveredPrize(prize,match[1]);
+  }
+  return true;
+}
+
+function campaignChapters(){
+  if(!s.warMap)return '';
+  const achievements=[
+    ['The Last Commission',true,'Accept command of the brig in Copenhagen.'],
+    ['Through the Blockade',s.transactions.some(t=>t.type==='BlockadeSupply'&&t.quantity>0),'Deliver grain across a British blockade.'],
+    ['The First Prize',s.prizes.some(p=>p.status==='Adjudicated'||p.status==='Settled'),'Bring a prize before the court in Copenhagen.'],
+    ['The First Free Harbour',strategicPort(liberationPort)?.control==='liberated','Help reopen Helsingør.']
+  ];
+  return '<section><h2>Campaign chapters</h2><ul>'+achievements.map(([name,complete,objective])=>
+    '<li><strong>'+name+'</strong> · '+(complete?'Complete':'Open')+'. '+objective+'</li>').join('')+'</ul></section>';
+}
+
+function blockadeShoals(approach){
+  const reefs=[[385,472,32],[532,390,34],[410,326,31],[486,290,28],[568,227,35],[350,209,33],[500,124,27]];
+  const shore=approach==='shore';
+  return {
+    x:shore?100:450,
+    time:shore?24:20,
+    reefs:reefs.map(([x,y,r])=>({x,y,r})),
+    patrols:shore
+      ?[{x:285,y:325,angle:0,speed:.7,range:155,arc:.32},{x:596,y:196,angle:1,speed:-.75,range:145,arc:.3}]
+      :[{x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
+        {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32},
+        {x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.3}]
+  };
+}
+
+function applyBlockadeIntelligence(){
+  const target=strategicPort(liberationPort);
+  if(target?.control!=='blockaded')return;
+  target.presence=Math.max(0,target.presence-8);
+  target.resistance=Math.min(100,target.resistance+6);
+  target.observed=s.day;
+}
+
+function drawStrategicPortMarkers(){
+  if(!s.warMap)return;
+  ctx.save();
+  ctx.font=(14/camera.scale)+'px system-ui';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  s.warMap.ports.forEach((port,id)=>{
+    const [x,y]=DENMARK.ports[id];
+    const radius=9/camera.scale;
+    const markY=y-14/camera.scale;
+    ctx.fillStyle='#192e36';
+    ctx.beginPath();
+    ctx.arc(x,markY,radius,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#fff0c7';
+    ctx.fillText(campaignPortIcons[port.control],x,markY);
+  });
+  ctx.restore();
+}
+
+function helsingorDispatchStatus(){
+  if(s.events.some(event=>event.id==='helsingor-dispatch-delivered'))return 'delivered';
+  if(s.events.some(event=>event.id==='helsingor-dispatch-issued'))return 'aboard';
+  return 'available';
+}
+function courierPanel(away){
+  const status=helsingorDispatchStatus();
+  if(status==='delivered')return '<h2>Admiralty courier</h2><p>The Helsingør dispatch reached the resistance.</p>';
+  if(strategicPort(liberationPort).control!=='blockaded')return '';
+  return '<h2>Admiralty courier</h2>'+(status==='aboard'
+    ?'<p>A sealed dispatch is aboard. Reach the Helsingør cove to deliver it.</p>'
+    :'<p>Carry a sealed dispatch to the Helsingør resistance. The Admiralty pays 24 rdl. on delivery.</p>'+
+      act('acceptHelsingorDispatch','Accept courier dispatch',away||s.p!==0));
+}
+function acceptHelsingorDispatch(){
+  if(s.warMap&&s.p===0&&strategicPort(liberationPort).control==='blockaded'&&
+    eventOnce('helsingor-dispatch-issued','Helsingør courier commissioned',0)){
+    record('Sealed dispatch aboard for the Helsingør resistance.');
+  }
+}
+function deliverHelsingorDispatch(port){
+  if(helsingorDispatchStatus()!=='aboard'||
+    !eventOnce('helsingor-dispatch-delivered','Helsingør dispatch delivered',0))return;
+  port.resistance=Math.min(100,port.resistance+6);
+  port.support=Math.min(100,port.support+6);
+  port.presence=Math.max(0,port.presence-8);
+  s.cash+=24;
+  logTransaction('Courier',{port:liberationPort,total:24});
+  record('Delivered the Admiralty dispatch to the resistance · 24 rdl.');
+}
+
+function prizeStoresRecovery(prize){
+  let room=ammoRoom(0);
+  return s.ammo.map((count,index)=>{
+    const remaining=Array.isArray(prize.stores)?prize.stores[index]:0;
+    const available=Number.isSafeInteger(remaining)?Math.max(0,remaining):0;
+    const recovered=Math.min(available,room);
+    room-=recovered;
+    return recovered;
+  });
+}
+function postLiberationReliefAvailable(){
+  return s.p===liberationPort&&strategicPort(liberationPort)?.control==='liberated'&&
+    !s.events.some(event=>event.id==='helsingor-relief-delivered');
+}
+function harbourReliefPanel(){
+  if(!postLiberationReliefAvailable())return '';
+  return '<section><h2>Relief for Helsingør</h2><p>The harbour council needs four grain crates for local families. The Crown will pay 72 rdl.</p>'+
+    act('helsingorRelief','Deliver four grain crates',s.cargo[0]<4)+'</section>';
+}
+function deliverHarbourRelief(){
+  if(!postLiberationReliefAvailable()||s.cargo[0]<4||
+    !eventOnce('helsingor-relief-delivered','Helsingør civilian relief delivered',0))return;
+  s.cargo[0]-=4;
+  s.cash+=72;
+  const port=strategicPort(liberationPort);
+  port.supplies=Math.min(100,port.supplies+20);
+  port.observed=s.day;
+  logTransaction('HarbourRelief',{port:liberationPort,quantity:4,total:72});
+  record('Delivered four grain crates to the Helsingør harbour council · 72 rdl.');
+}

@@ -138,14 +138,14 @@ function orders(){
     o.innerHTML=
       '<div class="port-dest-row">'
         +'<label for="dest">Destination</label>'
-        +'<select id="dest">'+ports.map((p,i)=>i===s.p?'':'<option value="'+i+'" '+(dest===i?'selected':'')+'>'+p+'</option>').join('')+'</select>'
+        +'<select id="dest">'+ports.map((p,i)=>i===s.p?'':'<option value="'+i+'" '+(dest===i?'selected':'')+'>'+p+(strategicPort(i)?' · '+campaignPortLabels[strategicPort(i).control]:'')+'</option>').join('')+'</select>'
       +'</div>'
       +'<p class="meta port-meta">'+supplyDays()+' days of provisions · '+seaWeather().label+' sea</p>'
       +(alerts.length?'<p class="crown-alert">'+alerts.join(' · ')+'</p>':'')
       +'<div class="port-actions">'
         +act('free','Cast off · free sailing',false,'btn-primary')
         +act('sail','Sail plotted course',false,'btn-secondary')
-        +act('smuggle','Smuggler’s Night Run',false,'btn-amber')
+        +(s.warMap?'':act('smuggle','Smuggler’s Night Run',false,'btn-amber'))
         +act('work','Work the docks · earn 8 rdl.',false,'btn-secondary')
       +'</div>';
     return;
@@ -153,9 +153,11 @@ function orders(){
   if(s.smuggle){
     el('chartTitle').textContent='Smuggler’s Night Run';
     o.innerHTML=
-      '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.p]+' Shoals</h2></div>'
+      '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
-      +'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>'
+      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' grain crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
+      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*blockadeSupplyRate)+' rdl.</p>':'')
+      +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
     helm.innerHTML=act('left','◀ Port')+act('right','Stbd ▶')+act('pause',paused?'Resume [P]':'Pause [P]');
@@ -285,10 +287,10 @@ function setSailLevel(level){
 function setSails(direction){setSailLevel(s.speed+direction*.5);}
 
 function oceanAction(a){
-  if(a==='sail'){if(!s.voyage&&!s.fight)travel(true);return true}
+  if(a==='sail'){if(!s.voyage&&!s.fight&&!s.smuggle)travel(true);return true}
   if(!s.fight&&!s.voyage&&!s.smuggle)return false;
   if(a==='pause'){paused=!paused;return true}
-  if(!s.fight&&!s.voyage){
+  if(s.smuggle){
     if(!paused&&(a==='left'||a==='right')&&s.smuggle)s.smuggle.angle+=(a==='left'?-.32:.32);
     return true;
   }
@@ -329,7 +331,10 @@ function updateDockPrompt(v){
   const slot=el('dockPrompt');
   if(slot&&slot.dataset.port!==String(v.nearPort)){
     slot.dataset.port=String(v.nearPort);
-    slot.innerHTML=near?act('dock','Enter '+ports[near.i],false,'btn-primary'):'';
+    const control=near?strategicPort(near.i)?.control:null;
+    const label=control==='blockaded'?'Run blockade at ':control==='military'?'Closed: ':'Enter ';
+    slot.innerHTML=near?act('dock',label+ports[near.i],control==='military','btn-primary')+
+      (control==='blockaded'?act('blockadeShore','Take the coastal approach',false,'btn-secondary'):''):'';
   }
 }
 
@@ -368,8 +373,7 @@ function voyageTelemetry(){
     const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0);
     const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
     unitsPerSec=20*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
-      *windEfficiency*s.speed*(s.rigging/100)*(s.fits[0]?1.15:1)
-      *(1-(s.cannons-8)*.003)*sailMult*disMult;
+      *windEfficiency*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
   }
   const knots=+(unitsPerSec*.42).toFixed(1);
   const cells=Array.isArray(s.weatherCells)?s.weatherCells:[];
@@ -929,6 +933,7 @@ function draw(){
     const dp=at(DENMARK.ports[v?v.dest:dest]);ctx.strokeStyle='rgba(255,227,156,'+(0.35+0.3*Math.sin(wavePhase*4))+')';ctx.lineWidth=1.5/camera.scale;ctx.beginPath();ctx.arc(dp.x,dp.y,(7+Math.sin(wavePhase*4)*2)/camera.scale,0,Math.PI*2);ctx.stroke();
     if(typeof drawWeatherCells==='function')drawWeatherCells();
     if(typeof drawBlockadeBadges==='function')drawBlockadeBadges();
+    drawStrategicPortMarkers();
     if(v)drawTraffic(v);
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});

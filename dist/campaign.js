@@ -5,17 +5,28 @@ function initialiseCampaign(){
   for(const [key,value] of Object.entries(defaults))s[key]??=value;
   if(!s.edition){s.edition=3;s.won=false;s.logs=s.logs.filter(x=>!x.includes('1,000'));s.logs.unshift('Royal commission: deliver British prizes to Copenhagen and earn ennoblement.')}
 }
-function capacity(){return s.fits[2]?36:24}
-function maxHull(){return s.fits[1]?135:100}
+function commissionJournal(){
+  const commission=s.commission;
+  if(!commission)return '';
+  const escape=value=>value.replace(/[&<>"']/g,char=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[char]);
+  const ambitions={commerce:'Commerce',royalService:'Royal service',freeAdventure:'Free adventure'};
+  return '<section><h2>The Last Commission</h2><p>'+escape(commission.captain)+' commands the merchant brig <em>'+escape(commission.shipName)+'</em>. Ambition: '+ambitions[commission.ambition]+'.</p>'+
+    '<details><summary>Copenhagen, autumn 1807</summary>'+CampaignFoundation.opening.map(line=>'<p>'+line+'</p>').join('')+'</details>'+
+    (commission.guided?'<h3>Choosing your first voyage</h3><ul><li>Compare prices in the Market and choose a cargo.</li><li>Ask in the Tavern about local opportunities.</li><li>Read the Crown ledger for terms on lawful prizes.</li></ul><p>Check crew, stores and ammunition before plotting a course.</p>':'')+'</section>';
+}
+function capacity(){return s.brig?.layout.cargo??(s.fits[2]?36:24)}
+function maxHull(){return (s.brig?s.brig.layout.reinforcement:s.fits[1])?135:100}
 function ration(){const base=Math.max(1,Math.ceil(s.crew/10));return s.halfRations?Math.max(1,Math.ceil(base/2)):base}
 function supplyDays(){return Math.floor(s.grain/ration())}
 function campaignPanel(name,away){
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   if(name==='Crew'){
     const neededSacks=Math.max(0,ration()*10-s.grain);
-    const packs=Math.ceil(neededSacks/6);
+    const packs=Math.min(Math.ceil(neededSacks/6),Math.floor(provisionRoom()/6));
     const topUpCost=packs*mod.rationCost;
-    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost)+(packs>0?act('restock','Top up 10d stores · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0])+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
+    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost||provisionRoom()<6)+(packs>0?act('restock','Stock '+Math.floor((s.grain+packs*6)/ration())+' days of provisions · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0]||provisionRoom()<6)+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
     if(!away&&portInfo[s.p]?.faction==='Danish'&&s.cash<25&&(s.debt||0)<120){
       html+=act('advance','Admiralty advance · +40 rdl., +6 sacks (55 rdl. debt)');
     }
@@ -26,6 +37,7 @@ function campaignPanel(name,away){
     return html;
   }
   if(name==='Shipyard'){
+    if(s.brig)return brigPanel(away);
     const baseFits=fittings.map((x,i)=>'<h3>'+x+'</h3><p>'+['Faster passage and more responsive harbour steering.','Raises hull capacity from 100 to 135.','Adds 12 crates and twelve crew berths.'][i]+'</p>'+act('fit'+i,s.fits[i]?'Installed':'Fit · '+fitCosts[i]+' rdl.',away||s.fits[i]||s.cash<fitCosts[i])).join('');
     const refs=[
       {id:'copper',title:'Copper Sheathing',desc:'+10% sailing & battle speed and bilge-rat immunity.'},
@@ -45,6 +57,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(s.brig&&brigAction(a))return true;
   if(a.startsWith('masterRefit-')&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
     const id=a.slice(12);
     if(['copper','carronade','berths'].includes(id)&&!s.masterRefit&&(s.rank||0)>=2&&s.cash>=220){
@@ -57,18 +70,21 @@ function campaignAction(a){
     return true;
   }
   if(a==='harbourBack'&&s.harbour){const h=s.harbour;delete s.harbour;s.voyage.route=[];s.voyage.stopped=true;s.voyage.clearPort=h.port;tip='Outside the harbour. Steer away or re-enter.';return true}
+  if(a==='blockadeShore'&&s.voyage?.nearPort!=null){
+    blockadeEntry(s.voyage.nearPort,'shore');return true;
+  }
   if(a==='enterAgain'&&s.voyage&&s.voyage.clearPort!=null&&gap(s.voyage,at(DENMARK.ports[s.voyage.clearPort]))<=15){enterHarbour(s.voyage.clearPort);return true}
   if(a==='speed'&&s.voyage){s.speed=s.speed===1?.5:1;return true}
   if(a==='halfRations'){s.halfRations=!s.halfRations;record(s.halfRations?'Half rations ordered: grain lasts longer, speed slightly reduced.':'Full rations restored.');return true}
   if(a==='free'&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){travel(false);return true}
-  if(a==='smuggle'&&!s.voyage&&!s.fight&&!s.smuggle){startSmuggleRun();return true}
-  if(a==='smuggleAbort'&&s.smuggle){endSmuggleRun('Aborted the night run and slipped back to port.',false);return true}
+  if(a==='smuggle'&&!s.warMap&&!s.voyage&&!s.fight&&!s.smuggle){startSmuggleRun();return true}
+  if(a==='smuggleAbort'&&s.smuggle){endSmuggleRun(s.smuggle.mission?'Aborted the blockade run.':'Aborted the night run and slipped back to port.',false);return true}
   if(a==='brace'&&s.fight){return triggerBrace()}
   if(a==='parley'&&s.fight){return demandSurrender()}
   if(a==='board'&&s.fight){board();return true}
   if(a==='close'&&s.fight){s.fight.closing=true;tip='Closing alongside. Select Board when in reach.';return true}
   if(a==='take'||a==='scuttle'||a==='release'){if(s.fight?.surrender)resolvePrize(a);return true}
-  if(a.startsWith('contact-')&&s.voyage&&!s.fight){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
+  if(a.startsWith('contact-')&&s.voyage&&!s.fight&&!s.smuggle){const c=s.traffic.find(c=>c.id===+a.slice(8));if(c&&gap(c,s.voyage)<65){if(c.kind==='Neutral merchant'){GameAudio.play('hail');rememberHail(c)}else engage(c)}return true}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
@@ -77,8 +93,8 @@ function campaignAction(a){
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   let i=+a.slice(-1);
   if(a==='hire'&&s.cash>=mod.hireCost&&s.crew+4<=crewCapacity()){s.cash-=mod.hireCost;s.crew+=4;GameAudio.play('trade');record('Four sailors signed on.')}
-  else if(a==='ration'&&s.cash>=mod.rationCost){s.cash-=mod.rationCost;s.grain+=6;GameAudio.play('trade');record('Six sacks stowed.')}
-  else if(a==='convert'&&s.cargo[0]){s.cargo[0]--;s.grain+=6;record('One crate transferred to provisions.')}
+  else if(a==='ration'&&s.cash>=mod.rationCost&&provisionRoom()>=6){s.cash-=mod.rationCost;s.grain+=6;GameAudio.play('trade');record('Six sacks stowed.')}
+  else if(a==='convert'&&s.cargo[0]&&provisionRoom()>=6){s.cargo[0]--;s.grain+=6;record('One crate transferred to provisions.')}
   else if(a.startsWith('fit')&&!s.fits[i]&&s.cash>=fitCosts[i]){s.cash-=fitCosts[i];s.fits[i]=true;if(i===1)s.hull+=35;GameAudio.play('trade');record(fittings[i]+' installed.')}
   else return false;
   return true;
@@ -98,13 +114,17 @@ function newApproach(){
 }
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
+  if(blockadeEntry(port))return;
+  beginHarbourApproach(port);
+}
+function beginHarbourApproach(port){
   const layout=newApproach();
   s.harbour={port,layout,x:layout.start,y:570,angle:-Math.PI/2,time:0,passed:false,bumps:0};
   s.speed=.5;tip='Pass between the breakwaters. Berth at the gold ring under reduced sail.';render();
 }
 function harbourStep(dt){
   let h=s.harbour,layout=h.layout||classicApproach;if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
-  if(h.target)angleToward(h,bearing(h,h.target),dt*(2+s.skills[1]*.3+(s.fits[0]?.4:0)));
+  if(h.target)angleToward(h,bearing(h,h.target),dt*(2+s.skills[1]*.3+(hasSailingFit()?.4:0)));
   const old={x:h.x,y:h.y};move(h,72*s.speed,dt);h.time+=dt;
   const driftMult=typeof seaWeather==='function'?seaWeather().driftMult:1;
   h.x+=Math.sin(h.time*1.3+layout.phase)*dt*layout.wind*driftMult/(1+s.skills[1]);
@@ -190,8 +210,11 @@ function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);
 function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const blockadedPts=Object.entries(s.blockades||{}).filter(([,b])=>b&&b.kind==='blockade'&&b.untilDay>=s.day).map(([pid])=>at(DENMARK.ports[Number(pid)]));
+  const strategicPatrols=s.warMap?.ports.flatMap((port,id)=>
+    port.presence>=40&&port.control!=='liberated'?[at(DENMARK.ports[id])]:[])??[];
+  const patrolAreas=blockadedPts.concat(strategicPatrols);
   for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
-  const nearBlockade=blockadedPts.some(pt=>gap(c,pt)<75);
+  const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const chaseR=(nearBlockade?44:36)*vis;
   if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
   else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
@@ -200,7 +223,17 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
   const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
-  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);let box=el('contacts');if(box){let html=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');if(box.innerHTML!==html)box.innerHTML=html}}
+  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);
+  const box=el('contacts');
+  if(box){
+    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');
+    // The telemetry updater owns the live distance within each card.
+    if(box.dataset.cards!==cards){
+      box.dataset.cards=cards;
+      box.innerHTML=cards;
+    }
+  }
+}
 function drawTraffic(v){
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
@@ -223,8 +256,8 @@ function drawTraffic(v){
 
 
 // === Smuggler's Night Run Mini-Game (v15) ===
-function startSmuggleRun(){
-  if(s.voyage||s.fight||s.smuggle)return;
+function startSmuggleRun(mission=null){
+  if((s.voyage&&!mission)||s.fight||s.smuggle)return;
   const reefs=[];
   for(let i=0;i<7;i++){
     reefs.push({x:150+random()*600,y:170+random()*310,r:20+random()*18});
@@ -233,22 +266,32 @@ function startSmuggleRun(){
   for(let i=0;i<5;i++){
     crates.push({x:140+random()*620,y:140+random()*350,taken:false,val:18+Math.floor(random()*16)});
   }
-  const blockaded=!!(s.blockades&&s.blockades[s.p]&&s.blockades[s.p].kind==='blockade'&&s.blockades[s.p].untilDay>=s.day);
+  const blockaded=!!mission||!!(s.blockades&&s.blockades[s.p]&&s.blockades[s.p].kind==='blockade'&&s.blockades[s.p].untilDay>=s.day);
   const patrols=[
     {x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
     {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32}
   ];
   if(blockaded)patrols.push({x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.30});
-  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,blockaded,reefs,crates,patrols,target:null,cove:{x:450,y:72,r:40}};
+  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,mission,blockaded,reefs,crates:mission?[]:crates,patrols,target:null,cove:{x:450,y:72,r:40}};
+  if(mission)Object.assign(s.smuggle,blockadeShoals(mission.approach));
   paused=false;
-  tip='Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
-  record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
+  tip=mission
+    ?mission.approach==='shore'
+      ?'Follow the western shallows. Turn east once clear of the reefs to reach the cove.'
+      :'Thread the channel between the reefs and reach the cove before dawn.'
+    :'Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
+  if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' grain crates.');
+  else record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();
 }
 function endSmuggleRun(msg,success){
   const sm=s.smuggle;if(!sm)return;
   delete s.smuggle;
   advance(1);
+  if(sm.mission){
+    finishBlockadeRun(sm.mission,success,msg);
+    trackPrizes();render();return;
+  }
   if(success){
     const baseBonus=25+sm.loot;
     const bonus=sm.blockaded?Math.round(baseBonus*1.5):baseBonus;
@@ -272,7 +315,7 @@ function smuggleStep(dt){
   if(keys.has('ArrowLeft'))sm.angle-=2.6*dt;
   if(keys.has('ArrowRight'))sm.angle+=2.6*dt;
   if(sm.target){angleToward(sm,bearing(sm,sm.target),3*dt);if(gap(sm,sm.target)<8)sm.target=null;}
-  const spd=95*(s.fits[0]?1.12:1)*skillFactor(1);
+  const spd=95*(hasSailingFit()?1.12:1)*skillFactor(1)*(sm.mission?1-Math.min(.25,hold()/Math.max(1,capacity())*.25):1);
   move(sm,spd,dt);
   sm.x=Math.max(24,Math.min(W-24,sm.x));
   sm.y=Math.max(24,Math.min(H-24,sm.y));
@@ -299,7 +342,7 @@ function smuggleStep(dt){
       sm.caught+=dt;
       if(sm.caught>.55){
         GameAudio.play('warning');
-        endSmuggleRun('Spotted by a British patrol lantern! Forced to dump cargo and flee.',false);
+        endSmuggleRun(sm.mission?'Spotted by a British patrol lantern!':'Spotted by a British patrol lantern! Forced to dump cargo and flee.',false);
         return;
       }
     }

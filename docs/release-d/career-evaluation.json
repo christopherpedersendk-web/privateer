@@ -1,0 +1,183 @@
+{
+  "gameplayCommit": "9366725d699226ce01e2b7fd3d2057f3e2ce607c",
+  "browser": "Microsoft Edge on Windows",
+  "evidence": [
+    {
+      "status": "passed",
+      "career": "merchant",
+      "fit": {
+        "cash": 300,
+        "day": 1,
+        "hull": 100,
+        "crew": 24,
+        "guns": 8,
+        "broadside": 4,
+        "cargo": 0,
+        "hold": 32,
+        "provisions": 18,
+        "ration": 3,
+        "improvedRigging": false
+      },
+      "cargoCost": 91,
+      "start": {
+        "cash": 209,
+        "day": 1,
+        "hull": 100,
+        "crew": 24,
+        "guns": 8,
+        "broadside": 4,
+        "cargo": 6,
+        "hold": 32,
+        "provisions": 18,
+        "ration": 3,
+        "improvedRigging": false
+      },
+      "retreat": {
+        "cash": 209,
+        "day": 2,
+        "hull": 100,
+        "crew": 24,
+        "guns": 8,
+        "broadside": 4,
+        "cargo": 6,
+        "hold": 32,
+        "provisions": 18,
+        "ration": 3,
+        "improvedRigging": false
+      },
+      "delivery": {
+        "cash": 317,
+        "day": 3,
+        "hull": 100,
+        "crew": 24,
+        "guns": 8,
+        "broadside": 4,
+        "cargo": 0,
+        "hold": 32,
+        "provisions": 18,
+        "ration": 3,
+        "improvedRigging": false
+      },
+      "approachTimeMs": 4016,
+      "crossingTimeMs": 10744
+    },
+    {
+      "status": "passed",
+      "career": "blockadeRunner",
+      "fit": {
+        "cash": 260,
+        "day": 3,
+        "hull": 100,
+        "crew": 20,
+        "guns": 4,
+        "broadside": 2,
+        "cargo": 0,
+        "hold": 26,
+        "provisions": 18,
+        "ration": 2,
+        "improvedRigging": true
+      },
+      "cargoCost": 83,
+      "start": {
+        "cash": 177,
+        "day": 3,
+        "hull": 100,
+        "crew": 20,
+        "guns": 4,
+        "broadside": 2,
+        "cargo": 6,
+        "hold": 26,
+        "provisions": 18,
+        "ration": 2,
+        "improvedRigging": true
+      },
+      "retreat": {
+        "cash": 177,
+        "day": 4,
+        "hull": 100,
+        "crew": 20,
+        "guns": 4,
+        "broadside": 2,
+        "cargo": 6,
+        "hold": 26,
+        "provisions": 18,
+        "ration": 2,
+        "improvedRigging": true
+      },
+      "delivery": {
+        "cash": 285,
+        "day": 5,
+        "hull": 100,
+        "crew": 20,
+        "guns": 4,
+        "broadside": 2,
+        "cargo": 0,
+        "hold": 26,
+        "provisions": 18,
+        "ration": 2,
+        "improvedRigging": true
+      },
+      "approachTimeMs": 3998,
+      "crossingTimeMs": 9562
+    },
+    {
+      "status": "passed",
+      "career": "privateer",
+      "fit": {
+        "cash": 220,
+        "day": 4,
+        "hull": 100,
+        "crew": 32,
+        "guns": 12,
+        "broadside": 6,
+        "cargo": 0,
+        "hold": 12,
+        "provisions": 18,
+        "ration": 4,
+        "improvedRigging": false
+      },
+      "cargoCost": 72,
+      "start": {
+        "cash": 148,
+        "day": 4,
+        "hull": 100,
+        "crew": 32,
+        "guns": 12,
+        "broadside": 6,
+        "cargo": 6,
+        "hold": 12,
+        "provisions": 18,
+        "ration": 4,
+        "improvedRigging": false
+      },
+      "retreat": {
+        "cash": 148,
+        "day": 5,
+        "hull": 100,
+        "crew": 32,
+        "guns": 12,
+        "broadside": 6,
+        "cargo": 6,
+        "hold": 12,
+        "provisions": 18,
+        "ration": 4,
+        "improvedRigging": false
+      },
+      "delivery": {
+        "cash": 256,
+        "day": 6,
+        "hull": 100,
+        "crew": 32,
+        "guns": 12,
+        "broadside": 6,
+        "cargo": 0,
+        "hold": 12,
+        "provisions": 18,
+        "ration": 4,
+        "improvedRigging": false
+      },
+      "approachTimeMs": 6022,
+      "crossingTimeMs": 11748
+    }
+  ]
+}

@@ -454,3 +454,221 @@ test.describe('Kattegat Privateer browser E2E', () => {
   });
 });
 
+
+test('configures the commissioned brig with normal desktop and touch controls', async ({ browser }) => {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+      isMobile: mobile, hasTouch: mobile,
+    });
+    try {
+      const press = locator => mobile ? locator.tap() : locator.click();
+      const action = name => page.locator('[data-action="' + name + '"]');
+      await page.goto('/');
+      await press(page.locator('#newGame'));
+      await press(page.locator('#restartDialog button[value=restart]'));
+      await press(page.getByRole('button', { name: 'Ship', exact: true }));
+      await expect(page.locator('#panel')).toContainText('100/100 SSU allocated');
+      await press(action('brig-less-berths'));
+      await press(action('brig-more-cargo'));
+      await expect(action('brig-confirm')).toBeDisabled();
+      await press(action('brig-release'));
+      await press(action('brig-release'));
+      await expect(action('brig-confirm')).toBeEnabled();
+      await press(action('brig-confirm'));
+      await expect(page.locator('#notice')).toContainText('Brig refitted for 10 rdl.');
+      await page.reload();
+      await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+      await expect(page.locator('#status [data-gauge=crew]')).toContainText('22');
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test('sails to the Helsingør blockade and retreats without losing its grain manifest', async ({ page }) => {
+  const action = name => page.locator('[data-action="' + name + '"]');
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await action('buy0').click();
+  await page.locator('#dest').selectOption('1');
+  await action('sail').click();
+  await expect(page.getByRole('button', { name: 'Run blockade at Helsingør' })).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Run blockade at Helsingør' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-submode', 'smuggle');
+  await expect(page.locator('#orders')).toContainText('1 grain crates');
+  await action('smuggleAbort').click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('1/32');
+});
+
+test('merchant liberates Helsingør and expands the same brig through normal controls', async ({ page }, testInfo) => {
+  test.setTimeout(120000);
+  const action = name => page.locator('[data-action="' + name + '"]');
+  const chart = page.locator('#sea');
+  const steer = async (x, y) => {
+    const bounds = await chart.boundingBox();
+    await chart.click({ position: { x: x * bounds.width / 900, y: y * bounds.height / 630 } });
+  };
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#brigName').fill('Øresund Star');
+  await page.locator('#restartDialog button[value=restart]').click();
+  for (let i = 0; i < 10; i++) await action('work').click();
+  for (let i = 0; i < 22; i++) {
+    await expect(action('buy0')).toBeEnabled();
+    await action('buy0').click();
+    if (i < 9) await action('work').click();
+  }
+  for (let i = 0; i < 4; i++) await action('buy1').click();
+  await page.locator('#dest').selectOption('1');
+  await action('sail').click();
+
+  for (const grain of [6, 6, 6, 4]) {
+    await expect(action('blockadeShore')).toBeVisible({ timeout: 20000 });
+    await action('blockadeShore').click();
+    await expect(page.locator('#orders')).toContainText('with ' + grain + ' grain crates');
+    await steer(100, 72);
+    // Read the same ship position drawn by the canvas to time pointer input.
+    await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
+    await steer(450, 72);
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    if(grain===4)await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
+    await action('harbourBack').click();
+  }
+
+  await page.getByRole('button', { name: 'Enter Helsingør' }).click();
+  const gate = await page.evaluate(() => s.harbour.layout.gate);
+  await steer(gate, 265);
+  await page.waitForFunction(() => s.harbour?.passed, null, { timeout: 15000 });
+  const berth = await page.evaluate(() => s.harbour.layout.berth);
+  await steer(berth, 110);
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'port', { timeout: 15000 });
+  await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+  for (let i = 0; i < 4; i++) await action('buy0').click();
+  await action('helsingorRelief').click();
+  await expect(page.locator('#notice')).toContainText('Helsingør harbour council');
+  await expect(action('helsingorRelief')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ship', exact: true }).click();
+  await expect(action('brig-expand')).toBeEnabled();
+  await action('brig-expand').click();
+  await expect(page.locator('#panel')).toContainText('100/130 SSU allocated');
+  await testInfo.attach('Expanded brig at Helsingor',{body:await page.screenshot(),contentType:'image/png'});
+  await action('brig-more-cargo').click();
+  await action('brig-confirm').click();
+  await page.reload();
+  await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+  await page.getByRole('button', { name: 'Journal', exact: true }).first().click();
+  await expect(page.locator('#panel')).toContainText('Øresund Star');
+  await expect(page.locator('#panel')).toContainText('Helsingør is free');
+  await page.locator('#dest').selectOption('0');
+  await action('sail').click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+});
+
+test('intercepts a moving merchant without the distance display replacing its button', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#dest').selectOption('2');
+  await page.locator('[data-action=sail]').click();
+  const merchant = page.locator('.contact-card').filter({ hasText: 'British merchant' }).first();
+  await expect(merchant.locator('.contact-dist')).toContainText('nm');
+  await merchant.click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
+  await expect(page.locator('#combatHud')).toContainText('British merchant');
+});
+
+for (const career of [
+  { id: 'merchant', crew: 24, guns: 8, hold: 32, outfitCost: 0 },
+  { id: 'blockadeRunner', crew: 20, guns: 4, hold: 26, outfitCost: 40 },
+  { id: 'privateer', crew: 32, guns: 12, hold: 12, outfitCost: 80 },
+]) {
+  test('career evaluation: ' + career.id + ' retreats and delivers the same manifest', async ({ page }, testInfo) => {
+    test.setTimeout(45000);
+    const action = name => page.locator('[data-action="' + name + '"]');
+    const readShip = () => page.evaluate(() => ({
+      cash: s.cash, day: s.day, hull: s.hull, crew: s.crew, guns: mountedGuns(), broadside: effectiveGuns(),
+      cargo: s.cargo[0], hold: capacity(), provisions: s.grain, ration: ration(), improvedRigging: !!hasSailingFit(),
+    }));
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/');
+    await page.locator('#newGame').click();
+    await page.locator('#restartDialog button[value=restart]').click();
+    await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+    if (career.id !== 'merchant') {
+      await page.getByRole('button', { name: 'Ship', exact: true }).click();
+      if (career.id === 'blockadeRunner') {
+        for (let i = 0; i < 4; i++) await action('brig-release').click();
+      }
+      await action('brig-preset-' + career.id).click();
+      await action('brig-confirm').click();
+      if (career.id === 'privateer') {
+        await page.locator('[data-tab=Crew]').click();
+        await action('hire').click();
+        await action('hire').click();
+      }
+      await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+    }
+    const fit = await readShip();
+    expect(fit).toMatchObject({ crew: career.crew, guns: career.guns, hold: career.hold, cash: 300 - career.outfitCost });
+    for (let i = 0; i < 6; i++) await action('buy0').click();
+    const start = await readShip();
+    await page.locator('#dest').selectOption('1');
+    const sailingStarted = Date.now();
+    await action('sail').click();
+    await action('blockadeShore').click({ timeout: 20000 });
+    const approachTimeMs = Date.now() - sailingStarted;
+    await action('smuggleAbort').click();
+    const retreat = await readShip();
+    expect(retreat).toMatchObject({ cargo: 6, cash: start.cash, hull: 100 });
+
+    await action('blockadeShore').click();
+    const chart = page.locator('#sea');
+    const steer = async (x, y) => {
+      const bounds = await chart.boundingBox();
+      await chart.click({ position: { x: x * bounds.width / 900, y: y * bounds.height / 630 } });
+    };
+    const crossingStarted = Date.now();
+    await steer(100, 72);
+    await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
+    await steer(450, 72);
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    const crossingTimeMs = Date.now() - crossingStarted;
+    const delivery = await readShip();
+    expect(delivery).toMatchObject({ cargo: 0, cash: start.cash + 108, hull: 100 });
+    expect(delivery.cash).toBeGreaterThan(fit.cash);
+    expect(errors).toEqual([]);
+    await testInfo.attach('career evidence', {
+      contentType: 'application/json',
+      body: JSON.stringify({ career: career.id, fit, cargoCost: fit.cash - start.cash,
+        start, retreat, delivery, approachTimeMs, crossingTimeMs }, null, 2),
+    });
+  });
+}
+
+test('first commission opens the historical introduction and modular settings hold audio and help', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await expect(page.locator('#commissionOpening')).toHaveAttribute('open', '');
+  await expect(page.locator('#restartDescription')).toContainText('Accept command of a merchant brig');
+  await page.locator('#restartDialog button[value=restart]').click();
+  const settings = page.getByRole('button', { name: 'Settings & help' });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Settings & help' });
+  await expect(dialog.getByRole('heading', { name: 'Helm and gunnery' })).toBeVisible();
+  await expect(dialog.getByRole('slider', { name: 'Effects volume' })).toBeVisible();
+  const effects = dialog.getByRole('button', { name: 'Effects on' });
+  await effects.click();
+  await expect(dialog.getByRole('button', { name: 'Effects off' })).toHaveAttribute('aria-pressed', 'false');
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await settings.click();
+  await expect(dialog.getByRole('button', { name: 'Effects off' })).toBeVisible();
+});

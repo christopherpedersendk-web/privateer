@@ -1,0 +1,270 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {ShipLayoutRules,CampaignFoundation}=require('../dist/campaign-foundation.js');
+function suite(rules,campaign,check,test) {
+  const load={crew:24,officers:0,cargo:0,food:18,ammo:172,damagedGuns:0};
+  test('all three starting layouts exactly fill the same hull',()=>{for(const n of ['merchant','blockadeRunner','privateer']){const v=rules.inspect(0,rules.preset(n));check(v.ok&&v.used===100&&v.free===0,n)}});
+  test('starter load fits allocated stores and berths',()=>{const v=rules.validateLoad(0,rules.preset('merchant'),load);check(v.ok&&v.capacity.crew===24&&v.capacity.cargo===32&&v.capacity.ammo===192&&v.capacity.food===30)});
+  test('additional guns require freeing space',()=>{const m=rules.preset('merchant');m.guns+=4;check(!rules.inspect(0,m).ok);m.cargo-=8;check(rules.inspect(0,m).ok)});
+  test('essential spaces and minimum crew berths cannot be removed',()=>{for(const patch of [{structure:0},{captainCabin:0},{berths:2}])check(!rules.inspect(0,{...rules.preset('merchant'),...patch}).ok)});
+  test('gunport limits and symmetrical batteries enforced',()=>{for(const guns of [3,14,32])check(!rules.inspect(0,{...rules.preset('merchant'),guns,cargo:0}).ok)});
+  test('invalid and extra module quantities rejected',()=>{for(const cargo of [-1,0.5,NaN,Infinity,'10',999999])check(!rules.inspect(0,{...rules.preset('merchant'),cargo}).ok);check(!rules.inspect(0,{...rules.preset('merchant'),unexpected:1}).ok)});
+  test('refit cannot silently discard occupied cargo or crew',()=>{const m=rules.preset('merchant');check(!rules.previewRefit(0,m,rules.preset('privateer'),{...load,cargo:20}).ok);check(!rules.previewRefit(0,m,rules.preset('blockadeRunner'),load).ok)});
+  test('all other occupied capacities enforced',()=>{const m=rules.preset('merchant');for(const patch of [{officers:1},{food:31},{ammo:193},{crew:5},{damagedGuns:9},{cargo:-1}])check(!rules.validateLoad(0,m,{...load,...patch}).ok)});
+  test('valid refit preview is reversible and does not mutate live layout or load',()=>{const m=rules.preset('merchant'),p=rules.preset('privateer'),before=JSON.stringify([m,p,load]);const a=rules.previewRefit(0,m,p,load);check(a.ok&&a.after.capacity.guns===12&&a.after.capacity.cargo===12);check(rules.previewRefit(0,p,m,load).ok);check(before===JSON.stringify([m,p,load]));a.layout.guns=0;check(p.guns===12)});
+  test('broadside is limited by crew and undamaged guns',()=>{const p=rules.preset('privateer');check(rules.validateLoad(0,p,{...load,crew:6}).usableBroadside===2);check(rules.validateLoad(0,p,{...load,damagedGuns:6}).usableBroadside===3)});
+  test('story gates do not grant automatic expansion',()=>{check(!rules.expansionEligibility(0,{}).ok);check(!rules.expansionEligibility(0,{firstHarbourLiberated:'true'}).ok);check(rules.expansionEligibility(0,{firstHarbourLiberated:true}).nextSpace===130);check(!rules.expansionEligibility(1,{firstHarbourLiberated:true}).ok);check(rules.expansionEligibility(1,{rebornFleet:true}).nextSpace===160);check(!rules.expansionEligibility(2,{rebornFleet:true}).ok);check(rules.inspect(0,rules.preset('merchant')).total===100)});
+  test('larger hull retains old layout and provides unallocated space',()=>{check(rules.inspect(1,rules.preset('merchant')).free===30);check(rules.inspect(2,rules.preset('merchant')).free===60)});
+  test('fresh campaign is merchant configured and independent',()=>{const a=campaign.newCampaign({captain:'  Anne ',shipName:'Brig',ambition:'commerce',guided:false});const b=campaign.newCampaign();check(a.captain==='Anne'&&a.shipName==='Brig'&&a.ambition==='commerce'&&!a.guided);check(a.hullTier===0&&rules.inspect(0,a.layout).ok&&!a.achievements.firstHarbourLiberated);a.layout.guns=0;a.achievements.rebornFleet=true;check(b.layout.guns===8&&!b.achievements.rebornFleet)});
+  test('campaign names and choices are bounded',()=>{const a=campaign.newCampaign({captain:'\u0000 ',shipName:'x'.repeat(100),ambition:'unknown'});check(a.captain==='Captain'&&a.shipName.length===60&&a.ambition==='freeAdventure');check(campaign.opening.length===4)});
+}
+suite(ShipLayoutRules,CampaignFoundation,(value,message)=>assert.ok(value,message),test);
+
+const {createGame}=require('./harness.cjs');
+
+test('commission identity and guidance survive save hydration without replacing gameplay state',()=>{
+  const game=createGame();
+  assert.equal(game.run('s.p'),0);
+  assert.equal(game.run('s.commission.shipName'),'The North Star');
+  assert.equal(game.run(`
+    s=fresh({captain:' Anne ',shipName:'<Sea Fox>',ambition:'commerce',guided:false});
+    s.cash=142;
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    s.commission.captain==='Anne' && s.commission.ambition==='commerce' &&
+      s.cash===142 && s.p===0 && commissionJournal().includes('&lt;Sea Fox&gt;') &&
+      !commissionJournal().includes('Choosing your first voyage')
+  `),true);
+});
+
+test('legacy saves and unsupported commission records preserve the active voyage',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    const old={...s,p:2,cash:91};
+    delete old.commission;
+    const migrated=GameSave.hydrate(old,initial);
+    const unsupported=GameSave.hydrate({...old,commission:{version:99}},initial);
+    migrated.commission===null && migrated.p===2 && migrated.cash===91 &&
+      unsupported.commission===null && unsupported.cash===91
+  `),true);
+});
+
+test('modular refit rejects excess load and funds, commits once, and survives reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const cash=s.cash, day=s.day;
+    brigAction('brig-less-berths');
+    brigAction('brig-more-cargo');
+    brigAction('brig-confirm');
+    const blocked=s.cash===cash && s.day===day && crewCapacity()===24 && capacity()===32;
+    brigAction('brig-release');
+    brigAction('brig-release');
+    s.cash=0;
+    brigAction('brig-confirm');
+    const broke=capacity()===32 && s.day===day;
+    s.cash=cash;
+    brigAction('brig-confirm');
+    brigAction('brig-confirm');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    blocked && broke && crewCapacity()===22 && capacity()===33 && s.cash===cash-10 &&
+      s.day===day+1 && s.transactions.filter(entry=>entry.type==='BrigRefit').length===1
+  `),true);
+});
+
+test('modular ammunition, provision and officer bounds apply to live transactions',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    s.ammo=[72,48,48,24];
+    s.grain=29;
+    s.cargo[0]=1;
+    const cash=s.cash;
+    handlePortTransaction('ammo0');
+    campaignAction('ration');
+    campaignAction('convert');
+    systemsAction('hireOfficer-gunner');
+    s.cash===cash && s.grain===29 && s.cargo[0]===1 && s.ammo[0]===72 && s.officers.length===0
+  `),true);
+});
+
+test('blockade entry and retreat preserve the voyage and manifest across a reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.cargo[0]=6;
+    s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
+    enterHarbour(6);
+    const closed=!s.harbour&&!s.smuggle;
+    enterHarbour(1);
+    const running=!!s.smuggle&&!s.harbour&&s.smuggle.mission.grain===6;
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    campaignAction('smuggleAbort');
+    closed&&running&&!s.smuggle&&!s.harbour&&s.voyage.clearPort===1&&s.p===0&&
+      s.cargo[0]===6&&s.cash===300&&s.day===2&&strategicPort(1).supplies===20
+  `),true);
+});
+
+test('one successful blockade run delivers its manifest and cannot settle twice',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.cargo[0]=8;
+    s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
+    enterHarbour(1);
+    endSmuggleRun('Reached the cove.',true);
+    endSmuggleRun('Reached the cove.',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    s.p===0&&s.harbour.port===1&&s.cargo[0]===2&&s.cash===408&&s.day===2&&
+      strategicPort(1).supplies===50&&strategicPort(1).resistance===49&&
+      s.transactions.filter(entry=>entry.type==='BlockadeSupply').length===1
+  `),true);
+});
+
+test('merchant supplies can unlock liberation and an optional paid first expansion',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
+    for(let i=0;i<3;i++){s.cargo[0]=6;approach();endSmuggleRun('Reached the cove.',true);}
+    const ready=liberationReady(strategicPort(1))&&s.brig.tier===0;
+    s.cargo[0]=4;approach();
+    const operation=s.smuggle.mission.liberation;
+    endSmuggleRun('Reached the cove.',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    approach();
+    const reopened=!!s.harbour&&!s.smuggle;
+    s.harbour=null;s.voyage=null;s.p=1;s.cargo[1]=4;
+    const cash=s.cash,day=s.day;
+    brigAction('brig-expand');
+    brigAction('brig-expand');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    ready&&operation&&reopened&&s.brig.tier===1&&s.cash===cash-180&&s.day===day+5&&
+      s.cargo[1]===0&&strategicPort(1).control==='liberated'&&s.brig.layout.cargo===32
+  `),true);
+});
+
+test('the prize court settles donations once only after dispatch arrival',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=18;
+    s.prizes.push({id:'test-prize',name:'Test prize',kind:'British warship',status:'In transit',crew:6,value:200,due:3});
+    fleetDisposition('fleet-donate-0');
+    const pending=s.prizes[0].status==='In transit'&&strategicPort(1).support===10;
+    advance(2);trackPrizes();
+    const adjudicated=s.prizes[0].status==='Adjudicated';
+    fleetDisposition('fleet-donate-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    fleetDisposition('fleet-sell-0');
+    pending&&adjudicated&&s.prizes[0].status==='Settled'&&s.prizes[0].disposition==='donate'&&
+      s.cash===300&&s.crew===24&&strategicPort(1).support===30&&s.prizes[0].refitUntil===6
+  `),true);
+});
+
+test('fresh intelligence and liberation change local strategy without duplicating effects',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const blockadeRepair=portMod(1).repairRate, blockadeGrain=portPriceMultiplier(1,0);
+    s.dispatches.push({id:'recon',verified:true,day:1,expires:4});
+    fileDispatches();
+    fileDispatches();
+    const recon=strategicPort(1).presence===57&&strategicPort(1).resistance===31&&s.standing===15;
+    strategicPort(1).control='liberated';
+    recon&&portMod(1).repairRate<blockadeRepair&&portPriceMultiplier(1,0)<blockadeGrain
+  `),true);
+});
+
+test('compatible prize assignments grant distinct fleet support and settle once',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=12;
+    s.prizes=[
+      {id:'merchant',name:'Merchant',kind:'British merchant',status:'Adjudicated',crew:6,value:175,due:1},
+      {id:'warship',name:'Warship',kind:'British warship',status:'Adjudicated',crew:6,value:300,due:1}
+    ];
+    fleetDisposition('fleet-defence-0');fleetDisposition('fleet-supply-1');
+    const invalid=s.prizes.every(p=>p.status==='Adjudicated')&&s.standing===0;
+    fleetDisposition('fleet-supply-0');fleetDisposition('fleet-defence-1');fleetDisposition('fleet-sell-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    advance(2);
+    const fleet=admiraltyFleet(false);
+    invalid&&s.cash===300&&s.crew===24&&s.standing===55&&
+      strategicPort(1).supplies===44&&strategicPort(1).support===36&&strategicPort(1).presence===47&&
+      fleet.includes('Active supply ship')&&fleet.includes('Regional defence vessel')
+  `),true);
+});
+
+test('chapter achievements follow recorded outcomes rather than a required order',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const initialJournal=campaignChapters();
+    s.prizes=[{id:'early',name:'Early',kind:'British merchant',status:'Adjudicated',crew:6,value:120,due:1}];
+    const prizeFirst=campaignChapters();
+    logTransaction('BlockadeSupply',{quantity:6});
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    initialJournal.includes('The Last Commission</strong> · Complete')&&
+      prizeFirst.includes('Through the Blockade</strong> · Open')&&
+      prizeFirst.includes('The First Prize</strong> · Complete')&&
+      campaignChapters().includes('Through the Blockade</strong> · Complete')
+  `),true);
+});
+
+test('career preset previews preserve the installed fit and describe the trade-offs',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.crew=18;s.ammo=[60,40,40,4];
+    brigAction('brig-preset-blockadeRunner');
+    const runner=currentRefit();
+    brigAction('brig-preset-privateer');
+    const privateer=currentRefit();
+    runner.ok&&privateer.ok&&s.brig.layout.guns===8&&s.cash===300&&
+      runner.after.capacity.cargo>privateer.after.capacity.cargo&&
+      runner.after.usableBroadside<privateer.after.usableBroadside&&runner.layout.sailingFit===1
+  `),true);
+});
+
+test('courier dispatch survives retreat and reload and pays only on successful delivery',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    progressionAction('acceptHelsingorDispatch');
+    progressionAction('acceptHelsingorDispatch');
+    const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
+    approach();endSmuggleRun('Aborted.',false);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const retained=helsingorDispatchStatus()==='aboard'&&s.cash===300;
+    approach();endSmuggleRun('Arrived.',true);
+    approach();endSmuggleRun('Arrived again.',true);
+    retained&&helsingorDispatchStatus()==='delivered'&&s.cash===324&&
+      strategicPort(1).resistance===31&&strategicPort(1).support===16&&strategicPort(1).presence===57&&
+      s.transactions.filter(t=>t.type==='Courier').length===1
+  `),true);
+});
+
+test('prize stores fit the live shared magazine and cannot settle twice',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    s.ammo=[72,48,48,4];
+    s.prizes.push({id:'stores',name:'Prize',status:'Adjudicated',crew:0,stores:[15,14,13],value:210});
+    progressionAction('fleet-recover-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    progressionAction('fleet-sell-0');
+    s.ammo.join() === '87,53,48,4' && s.cash===300 && s.prizes[0].disposition==='recover'
+  `),true);
+});
+
+test('Helsingør council relief requires liberation and rewards one dockside delivery',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.p=1;s.cargo[0]=4;
+    progressionAction('helsingorRelief');
+    const before=s.cargo[0]===4&&s.cash===300;
+    strategicPort(1).control='liberated';
+    progressionAction('helsingorRelief');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    progressionAction('helsingorRelief');
+    before&&s.cargo[0]===0&&s.cash===372&&strategicPort(1).supplies===40&&
+      s.transactions.filter(t=>t.type==='HarbourRelief').length===1
+  `),true);
+});
