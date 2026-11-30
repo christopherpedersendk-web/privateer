@@ -223,7 +223,17 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const threat=s.traffic.filter(c=>c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
   const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
-  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);let box=el('contacts');if(box){let html=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');if(box.innerHTML!==html)box.innerHTML=html}}
+  const near=s.traffic.filter(c=>gap(v,c)<65&&!c.cooldown);
+  const box=el('contacts');
+  if(box){
+    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+c.name+' · '+c.kind+' · captain '+captainLevel(c.id))).join('');
+    // The telemetry updater owns the live distance within each card.
+    if(box.dataset.cards!==cards){
+      box.dataset.cards=cards;
+      box.innerHTML=cards;
+    }
+  }
+}
 function drawTraffic(v){
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;

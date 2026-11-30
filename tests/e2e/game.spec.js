@@ -563,3 +563,16 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await action('sail').click();
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
 });
+
+test('intercepts a moving merchant without the distance display replacing its button', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#dest').selectOption('2');
+  await page.locator('[data-action=sail]').click();
+  const merchant = page.locator('.contact-card').filter({ hasText: 'British merchant' }).first();
+  await expect(merchant.locator('.contact-dist')).toContainText('nm');
+  await merchant.click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'combat');
+  await expect(page.locator('#combatHud')).toContainText('British merchant');
+});
