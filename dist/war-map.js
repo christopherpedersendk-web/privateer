@@ -112,6 +112,7 @@ const fleetAssignments={
 };
 function eligibleFleetAssignment(prize,assignment){
   if(assignment==='sell'||assignment==='donate')return true;
+  if(assignment==='recover')return prizeStoresRecovery(prize).some(n=>n>0);
   if(assignment==='supply')return prize.kind==='British merchant';
   return assignment==='defence'&&['British privateer','British warship'].includes(prize.kind);
 }
@@ -131,16 +132,18 @@ function admiraltyFleet(away){
   return courierPanel(away)+'<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
     const plan=Object.hasOwn(fleetAssignments,prize.disposition)?fleetAssignments[prize.disposition]:null;
     const state=plan?(s.day<prize.refitUntil?'Undergoing refit':plan.active):
-      prize.disposition==='sell'?'Sold':prize.status;
+      prize.disposition==='sell'?'Sold':prize.disposition==='recover'?'Stores recovered':prize.status;
     const actions=prize.status==='Adjudicated'?
       act('fleet-sell-'+index,'Sell for '+prize.value+' rdl.',away||s.p!==0)+
+      (eligibleFleetAssignment(prize,'recover')?act('fleet-recover-'+index,
+        'Recover '+prizeStoresRecovery(prize).reduce((sum,n)=>sum+n,0)+' rounds for the brig',away||s.p!==0):'')+
       Object.entries(fleetAssignments).filter(([id])=>eligibleFleetAssignment(prize,id))
         .map(([id,assignment])=>act('fleet-'+id+'-'+index,assignment.label,away||s.p!==0)).join(''):'';
     return '<p>'+sysEsc(prize.name)+' · '+state+'</p>'+actions;
   }).join('');
 }
 function fleetDisposition(action){
-  const match=/^fleet-(sell|donate|supply|defence)-(\d+)$/.exec(action);
+  const match=/^fleet-(sell|donate|supply|defence|recover)-(\d+)$/.exec(action);
   if(!match)return false;
   const prize=s.prizes[+match[2]];
   if(s.warMap&&s.p===0&&prize?.status==='Adjudicated'&&eligibleFleetAssignment(prize,match[1])){
@@ -233,4 +236,35 @@ function deliverHelsingorDispatch(port){
   s.cash+=24;
   logTransaction('Courier',{port:liberationPort,total:24});
   record('Delivered the Admiralty dispatch to the resistance · 24 rdl.');
+}
+
+function prizeStoresRecovery(prize){
+  let room=ammoRoom(0);
+  return s.ammo.map((count,index)=>{
+    const remaining=Array.isArray(prize.stores)?prize.stores[index]:0;
+    const available=Number.isSafeInteger(remaining)?Math.max(0,remaining):0;
+    const recovered=Math.min(available,room);
+    room-=recovered;
+    return recovered;
+  });
+}
+function postLiberationReliefAvailable(){
+  return s.p===liberationPort&&strategicPort(liberationPort)?.control==='liberated'&&
+    !s.events.some(event=>event.id==='helsingor-relief-delivered');
+}
+function harbourReliefPanel(){
+  if(!postLiberationReliefAvailable())return '';
+  return '<section><h2>Relief for Helsingør</h2><p>The harbour council needs four grain crates for local families. The Crown will pay 72 rdl.</p>'+
+    act('helsingorRelief','Deliver four grain crates',s.cargo[0]<4)+'</section>';
+}
+function deliverHarbourRelief(){
+  if(!postLiberationReliefAvailable()||s.cargo[0]<4||
+    !eventOnce('helsingor-relief-delivered','Helsingør civilian relief delivered',0))return;
+  s.cargo[0]-=4;
+  s.cash+=72;
+  const port=strategicPort(liberationPort);
+  port.supplies=Math.min(100,port.supplies+20);
+  port.observed=s.day;
+  logTransaction('HarbourRelief',{port:liberationPort,quantity:4,total:72});
+  record('Delivered four grain crates to the Helsingør harbour council · 72 rdl.');
 }

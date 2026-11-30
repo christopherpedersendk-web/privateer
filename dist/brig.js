@@ -18,6 +18,9 @@ function hydrateBrig(raw,state){
   if(raw?.version!==1||!ShipLayoutRules.validateLoad(raw.tier,raw.layout,shipLoad(state)).ok)return null;
   return {version:1,tier:raw.tier,layout:{...raw.layout}};
 }
+function sailingFitFactor(guns,improvedRigging){
+  return (improvedRigging?1.15:1)*(1-(guns-8)*.003);
+}
 function mountedGuns(){return s.brig?.layout.guns??s.cannons;}
 function hasSailingFit(){return s.brig?.layout.sailingFit??s.fits[0];}
 function officerCapacity(){return s.brig?.layout.officerCabins??3;}
@@ -42,9 +45,17 @@ function brigPanel(away){
   const preview=report.ok
     ?report.after.used+'/'+report.after.total+' SSU allocated · '+report.after.free+' free · '+report.before.usableBroadside+' → '+report.after.usableBroadside+' usable guns per broadside.'
     :report.reason;
+  const performance=layout=>[
+    Math.round(100*sailingFitFactor(layout.guns,layout.sailingFit))+'%',
+    layout.reinforcement?'135':'100',
+    layout.surgery?'Fitted':'None'
+  ];
+  const before=performance(s.brig.layout),after=performance(proposed);
   const comparison=report.ok?'<dl class="refit-comparison">'+
     Object.entries({cargo:'Cargo crates',crew:'Crew capacity',officers:'Officer cabins',food:'Provision sacks',ammo:'Magazine rounds'})
       .map(([key,label])=>'<dt>'+label+'</dt><dd>'+report.before.capacity[key]+' → '+report.after.capacity[key]+'</dd>').join('')+
+    ['Sailing fit multiplier','Maximum hull','Surgery'].map((label,index)=>
+      '<dt>'+label+'</dt><dd>'+before[index]+' → '+after[index]+'</dd>').join('')+
     '</dl>':'';
   const expansion=expansionOffer();
   const deck=[

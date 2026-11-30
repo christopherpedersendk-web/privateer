@@ -237,7 +237,11 @@ function settleDeliveredPrize(p,disposition){
     if(p.status!=='Awaiting collection'&&p.status!=='Adjudicated')return;
     if(!eventOnce('settle-'+p.id,'Prize settlement',0))return;
     p.status='Settled';p.settledDay=s.day;p.disposition=disposition;
-    if(disposition!=='sell')applyFleetAssignment(p,disposition);
+    if(disposition==='recover'){
+      const recovered=prizeStoresRecovery(p);
+      s.ammo=s.ammo.map((n,index)=>n+recovered[index]);
+      p.recoveredStores=recovered;
+    }else if(disposition!=='sell')applyFleetAssignment(p,disposition);
     p.rejoinedCrew=Math.min(p.crew,crewCapacity()-s.crew);p.dischargedCrew=p.crew-p.rejoinedCrew;s.crew+=p.rejoinedCrew;
     const award=disposition==='sell'?p.value:0;
     const debtRepaid=Math.min(s.debt||0,award);
@@ -301,7 +305,7 @@ function resolvePrize(action) {
     const distance=gap(s.voyage||at(DENMARK.ports[s.p]),at(DENMARK.ports[0]));
     const days=Math.max(1,Math.ceil(distance/140));
     const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
-    s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,armament:f.guns,remainingCrew:Math.round(f.c),cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
+    s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,armament:f.guns,stores:Array.isArray(f.enemyAmmo)?f.enemyAmmo.slice(0,3):[],remainingCrew:Math.round(f.c),cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
     finish(f.name+' dispatched to Copenhagen · '+days+' day(s) · '+Math.round(risk*100)+'% loss risk.');
   } else if(action==='scuttle'){if(typeof scuttleSalvage==='function')scuttleSalvage(f);else finish(f.name+' scuttled. No captured-vessel settlement.');}
   else if(action==='release')finish(f.name+' released.');
@@ -347,6 +351,7 @@ function progressionPanel(tab,away) {
 function progressionAction(action) {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(fleetDisposition(action))return true;
+  if(action==='helsingorRelief'){deliverHarbourRelief();return true;}
   if(action==='acceptHelsingorDispatch'){acceptHelsingorDispatch();return true;}
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}
   if(action==='audience'&&s.p===0&&canPromote()){s.rank++;s.won=s.rank===3;GameAudio.play('prize');record(titles[s.rank]+' awarded.');return true;}
@@ -648,7 +653,7 @@ function voyageStep(dt) {
   const wx=typeof localWeather==='function'?localWeather(v):seaWeather();
   const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
   const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*(hasSailingFit()?1.15:1)*(1-(mountedGuns()-8)*.003)*sailMult*disMult;
+  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
   if(next)distance=Math.min(distance,gap(v,next));
   const p={x:v.x+Math.cos(v.angle)*distance,y:v.y+Math.sin(v.angle)*distance};
   if(!water(p.x,p.y)) {

@@ -175,5 +175,8 @@ const GameSave = (() => {
       const state=fresh(stock);state.logs.unshift('A damaged save was recovered. A new commission is ready.');return state;
     }
   }
-  return {fresh,load,hydrate,schemaVersion};
+  function isFirstVisit() {
+    try{return !localStorage.kattegatVoyage;}catch{return false;}
+  }
+  return {fresh,load,hydrate,schemaVersion,isFirstVisit};
 })();

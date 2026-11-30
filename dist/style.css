@@ -1555,3 +1555,18 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
   gap: 2px 1em;
 }
 .refit-comparison dd { margin: 0; }
+
+#settingsDialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  box-sizing: border-box;
+  background: #f7edd6;
+  color: #242d2d;
+  border: 2px solid #8a693b;
+  border-radius: .5rem;
+}
+#settingsDialog::backdrop { background: rgb(11 22 28 / .7); }
+#settingsDialog form { display: flex; justify-content: flex-end; }
+#settingsDialog label { display: block; margin-block: .5rem; }
+#headerSound { display: contents; }

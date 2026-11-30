@@ -546,6 +546,11 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await steer(berth, 110);
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'port', { timeout: 15000 });
   await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+  for (let i = 0; i < 4; i++) await action('buy0').click();
+  await action('helsingorRelief').click();
+  await expect(page.locator('#notice')).toContainText('Helsingør harbour council');
+  await expect(action('helsingorRelief')).toHaveCount(0);
   await page.getByRole('button', { name: 'Ship', exact: true }).click();
   await expect(action('brig-expand')).toBeEnabled();
   await action('brig-expand').click();
@@ -645,3 +650,25 @@ for (const career of [
     });
   });
 }
+
+test('first commission opens the historical introduction and modular settings hold audio and help', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start commission' }).click();
+  await expect(page.locator('#commissionOpening')).toHaveAttribute('open', '');
+  await expect(page.locator('#restartDescription')).toContainText('Accept command of a merchant brig');
+  await page.locator('#restartDialog button[value=restart]').click();
+  const settings = page.getByRole('button', { name: 'Settings & help' });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Settings & help' });
+  await expect(dialog.getByRole('heading', { name: 'Helm and gunnery' })).toBeVisible();
+  await expect(dialog.getByRole('slider', { name: 'Effects volume' })).toBeVisible();
+  const effects = dialog.getByRole('button', { name: 'Effects on' });
+  await effects.click();
+  await expect(dialog.getByRole('button', { name: 'Effects off' })).toHaveAttribute('aria-pressed', 'false');
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await settings.click();
+  await expect(dialog.getByRole('button', { name: 'Effects off' })).toBeVisible();
+});

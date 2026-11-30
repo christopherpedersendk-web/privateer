@@ -240,3 +240,31 @@ test('courier dispatch survives retreat and reload and pays only on successful d
       s.transactions.filter(t=>t.type==='Courier').length===1
   `),true);
 });
+
+test('prize stores fit the live shared magazine and cannot settle twice',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    s.ammo=[72,48,48,4];
+    s.prizes.push({id:'stores',name:'Prize',status:'Adjudicated',crew:0,stores:[15,14,13],value:210});
+    progressionAction('fleet-recover-0');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    progressionAction('fleet-sell-0');
+    s.ammo.join() === '87,53,48,4' && s.cash===300 && s.prizes[0].disposition==='recover'
+  `),true);
+});
+
+test('Helsingør council relief requires liberation and rewards one dockside delivery',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.p=1;s.cargo[0]=4;
+    progressionAction('helsingorRelief');
+    const before=s.cargo[0]===4&&s.cash===300;
+    strategicPort(1).control='liberated';
+    progressionAction('helsingorRelief');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    progressionAction('helsingorRelief');
+    before&&s.cargo[0]===0&&s.cash===372&&strategicPort(1).supplies===40&&
+      s.transactions.filter(t=>t.type==='HarbourRelief').length===1
+  `),true);
+});

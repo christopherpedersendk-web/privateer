@@ -6,6 +6,10 @@ el('newGame').addEventListener('click',()=>{
   paused=true;
   keys.clear();
   restartDialog.returnValue='';
+  el('restartDescription').textContent=firstCommission
+    ?'Accept command of a merchant brig and begin your campaign in Copenhagen.'
+    :'This replaces your saved campaign and starts you in Copenhagen with a fresh brig.';
+  el('commissionOpening').open=firstCommission;
   el('restartOpening').textContent=CampaignFoundation.opening.join(' ');
   el('captainName').value='';
   el('brigName').value='';
@@ -20,6 +24,7 @@ restartDialog.addEventListener('close',()=>{
     return;
   }
   restartDialog.returnValue='';
+  firstCommission=false;
   s=fresh({
     modular:true,
     captain:el('captainName').value,
@@ -52,4 +57,21 @@ restartDialog.addEventListener('close',()=>{
   el('ledgerToggle').setAttribute('aria-expanded','false');
   record('New commission received in Copenhagen.');
   render();
+});
+
+const settingsDialog=el('settingsDialog');
+let pauseBeforeSettings=false;
+el('settingsToggle').addEventListener('click',()=>{
+  if(settingsDialog.open)return;
+  pauseBeforeSettings=paused;
+  paused=true;
+  keys.clear();
+  el('settingsCredits').replaceChildren(el('credits').content.cloneNode(true));
+  el('settingsHelp').innerHTML=helmHelp();
+  settingsDialog.showModal();
+  GameAudio.syncControls();
+});
+settingsDialog.addEventListener('close',()=>{
+  paused=pauseBeforeSettings;
+  orders();
 });
