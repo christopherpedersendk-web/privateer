@@ -97,24 +97,50 @@ function drawWeatherCells() {
   const inv = typeof camera !== 'undefined' && camera.scale ? 1 / camera.scale : 1;
   for (const c of s.weatherCells) {
     ctx.save();
+    const grad = ctx.createRadialGradient ? ctx.createRadialGradient(c.x, c.y, c.r * 0.12, c.x, c.y, c.r) : null;
     if (c.kind === 'fog') {
-      ctx.fillStyle = 'rgba(215, 232, 235, 0.28)';
-      ctx.strokeStyle = 'rgba(235, 248, 250, 0.55)';
+      if (grad && grad.addColorStop) {
+        grad.addColorStop(0, 'rgba(224, 238, 240, 0.42)');
+        grad.addColorStop(0.7, 'rgba(215, 232, 235, 0.24)');
+        grad.addColorStop(1, 'rgba(215, 232, 235, 0)');
+        ctx.fillStyle = grad;
+      } else ctx.fillStyle = 'rgba(215, 232, 235, 0.28)';
+      ctx.strokeStyle = 'rgba(235, 248, 250, 0.35)';
     } else if (c.kind === 'squall') {
-      ctx.fillStyle = 'rgba(18, 46, 62, 0.26)';
-      ctx.strokeStyle = 'rgba(160, 204, 224, 0.55)';
+      if (grad && grad.addColorStop) {
+        grad.addColorStop(0, 'rgba(16, 38, 54, 0.42)');
+        grad.addColorStop(0.72, 'rgba(18, 46, 62, 0.22)');
+        grad.addColorStop(1, 'rgba(18, 46, 62, 0)');
+        ctx.fillStyle = grad;
+      } else ctx.fillStyle = 'rgba(18, 46, 62, 0.26)';
+      ctx.strokeStyle = 'rgba(160, 204, 224, 0.38)';
     } else {
-      ctx.fillStyle = 'rgba(241, 203, 114, 0.14)';
-      ctx.strokeStyle = 'rgba(241, 203, 114, 0.55)';
+      if (grad && grad.addColorStop) {
+        grad.addColorStop(0, 'rgba(241, 203, 114, 0.24)');
+        grad.addColorStop(0.75, 'rgba(241, 203, 114, 0.10)');
+        grad.addColorStop(1, 'rgba(241, 203, 114, 0)');
+        ctx.fillStyle = grad;
+      } else ctx.fillStyle = 'rgba(241, 203, 114, 0.14)';
+      ctx.strokeStyle = 'rgba(241, 203, 114, 0.36)';
     }
-    ctx.lineWidth = 1.5 * inv;
-    ctx.setLineDash([5 * inv, 4 * inv]);
     ctx.beginPath();
     ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
     ctx.fill();
+    ctx.lineWidth = 1.1 * inv;
+    ctx.setLineDash([4 * inv, 5 * inv]);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(255, 248, 228, 0.85)';
+    if (c.kind === 'squall') {
+      ctx.strokeStyle = 'rgba(190, 225, 240, 0.32)';
+      ctx.lineWidth = 1 * inv;
+      ctx.beginPath();
+      for (let i = -2; i <= 2; i++) {
+        const ox = c.x + i * c.r * 0.24, oy = c.y - c.r * 0.25;
+        ctx.moveTo(ox, oy); ctx.lineTo(ox - 5 * inv, oy + 12 * inv);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255, 248, 228, 0.88)';
     ctx.font = 'bold ' + Math.round(11 * inv) + 'px Georgia';
     ctx.textAlign = 'center';
     const lbl = c.kind === 'fog' ? 'Fog' : c.kind === 'squall' ? 'Squall' : 'Gust';
