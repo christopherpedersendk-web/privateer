@@ -38,7 +38,8 @@ const keys=new Set();let paused=false,previous=0,saveTime=0,selected=s.selectedS
 let smoke=[],rings=[],callouts=[],splinters=[],muzzles=[],wavePhase=0,shakeTime=0;
 let lastRouteKey='',lastHorizonKey='',lastSpeedKey='',lastCombatKey='',lastSmuggleKey='';
 
-function triggerShake(duration=.18){shakeTime=Math.max(shakeTime,duration);}
+const reducedMotion=()=>typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function triggerShake(duration=.18){if(!reducedMotion())shakeTime=Math.max(shakeTime,duration);}
 function spawnMuzzle(x,y,angle,raking=false){muzzles.push({x,y,angle,raking,t:.16,max:.16});}
 function spawnSmoke(x,y,angle,count=3){
   const puffs=Math.min(8,Math.max(3,count));
@@ -412,6 +413,18 @@ function updateSailingHud(){
     const near=(s.traffic||[]).filter(c=>gap(s.voyage,c)<65&&!c.cooldown).slice(0,6);
     const cr=near.map((c,idx)=>'c'+idx+' '+Math.round(gap(s.voyage,c))).join(' ');
     if(cEl.style.counterReset!==cr)cEl.style.counterReset=cr;
+    if(cEl.querySelectorAll){
+      const dirs=['E','SE','S','SW','W','NW','N','NE'];
+      const nodes=cEl.querySelectorAll('.contact-dist');
+      near.forEach((c,idx)=>{
+        const node=nodes[idx];if(!node)return;
+        const dist=Math.round(gap(s.voyage,c));
+        const ang=bearing(s.voyage,c);
+        const dir=dirs[((Math.round(ang/(Math.PI/4))%8)+8)%8];
+        const html=dist+' nm · '+dir+(c.chasing?' <span class="closing-pill">Closing!</span>':'');
+        if(node._lastHtml!==html){node._lastHtml=html;node.innerHTML=html;}
+      });
+    }
   }
   const hEl=el('horizonStrip');
   if(hEl){
@@ -686,9 +699,14 @@ function drawWindCompass(x,y,r=46){
   // Favorable downwind/broad reach sector (wd + PI ± 1.15 rad)
   ctx.strokeStyle='rgba(98,214,158,.40)';
   ctx.beginPath();ctx.arc(0,0,rMid,downwind-1.15,downwind+1.15);ctx.stroke();
-  // Dead-into-wind headwind sector (wd ± 0.65 rad)
+  // Dead-into-wind headwind sector (wd ± 0.65 rad) with colorblind-safe dash cue
   ctx.strokeStyle='rgba(218,86,64,.46)';
   ctx.beginPath();ctx.arc(0,0,rMid,wd-.65,wd+.65);ctx.stroke();
+  if(ctx.setLineDash){
+    ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle='#ffd6cc';ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.arc(0,0,rMid+bandW*.45,wd-.65,wd+.65);ctx.stroke();
+    ctx.restore();
+  }
   // Cardinal labels
   const cFont=Math.max(9,Math.round(r*.24));
   ctx.font='bold '+cFont+'px Georgia';
@@ -806,11 +824,24 @@ function battleWater(){
   ctx.stroke();
 }
 
+function drawPauseOverlay(w,h){
+  ctx.save();
+  ctx.fillStyle='rgba(10,24,28,.45)';ctx.fillRect(0,0,w,h);
+  const bw=Math.min(310,w-24),bh=66,bx=(w-bw)/2,by=(h-bh)/2;
+  ctx.fillStyle='rgba(17,52,51,.94)';ctx.strokeStyle='#cfa75c';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,bw,bh,8):ctx.rect(bx,by,bw,bh);ctx.fill();ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#ffe7b0';ctx.font='bold 18px Georgia';ctx.fillText('PAUSED',w/2,by+24);
+  ctx.fillStyle='#dce8e2';ctx.font='12px system-ui,sans-serif';ctx.fillText('Press P or tap Resume to continue',w/2,by+46);
+  ctx.restore();
+}
+
 function draw(){
   if(!s.voyage&&!s.fight&&!s.smuggle)return;
   sizeChart();let f=s.fight,v=s.voyage;
-  if(s.smuggle){smuggleDraw();drawSmuggleOverlay();return}
-  if(s.harbour){harbourDraw();return}
+  const dpr=camera.dpr||1;
+  if(s.smuggle){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);smuggleDraw();drawSmuggleOverlay();if(paused)drawPauseOverlay(W,H);ctx.restore();return}
+  if(s.harbour){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);harbourDraw();if(paused)drawPauseOverlay(W,H);ctx.restore();return}
   if(!f){
     ctx.save();applyCamera();
     if(chart.complete&&chart.naturalWidth)ctx.drawImage(chart,0,0,W,H);
@@ -830,12 +861,17 @@ function draw(){
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
     ctx.restore();
-    drawWeatherOverlay(canvas.width,canvas.height);
-    const cr=Math.min(48,Math.max(32,Math.round(Math.min(canvas.width,canvas.height)*.09)));
-    drawWindCompass(canvas.width-cr-14,cr+12,cr);
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+    const cw=camera.cssW||canvas.width/dpr,ch=camera.cssH||canvas.height/dpr;
+    drawWeatherOverlay(cw,ch);
+    const cr=Math.min(48,Math.max(32,Math.round(Math.min(cw,ch)*.09)));
+    drawWindCompass(cw-cr-14,cr+12,cr);
+    if(paused)drawPauseOverlay(cw,ch);
+    ctx.restore();
     return;
   }
   ctx.save();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   if(shakeTime>0){
     const mag=shakeTime*14;
     ctx.translate((Math.random()-.5)*mag,(Math.random()-.5)*mag);
@@ -1005,6 +1041,7 @@ function draw(){
   for(const c of callouts){ctx.save();ctx.globalAlpha=Math.min(1,c.t/c.max*1.4);ctx.textAlign='center';ctx.font='bold 16px Georgia';ctx.fillStyle='#ffe878';ctx.strokeStyle='#3a2410';ctx.lineWidth=3;ctx.strokeText(c.text,c.x,c.y);ctx.fillText(c.text,c.x,c.y);ctx.restore();}
   drawWeatherOverlay(W,H);
   drawWindCompass(W-56,56,40);
+  if(paused)drawPauseOverlay(W,H);
   ctx.restore();
 }
 

@@ -1,10 +1,13 @@
 // The chart camera uses world coordinates for steering and CSS pixels for gestures.
 const chartBounds={left:369,top:51,width:400,height:430};
-const camera={zoom:1.25,scale:1,x:0,y:0,follow:true,center:null};
+const camera={zoom:1.25,scale:1,x:0,y:0,follow:true,center:null,dpr:1,cssW:900,cssH:630};
 function sizeChart(){
   const sailing=!s.fight&&!s.harbour&&!s.smuggle;
-  const width=sailing?Math.max(1,Math.round(canvas.clientWidth)):W;
-  const height=sailing?Math.max(1,Math.round(canvas.clientHeight)):H;
+  const dpr=Math.min(Math.max(1,window.devicePixelRatio||1),2);
+  const cssW=sailing?Math.max(1,Math.round(canvas.clientWidth)):W;
+  const cssH=sailing?Math.max(1,Math.round(canvas.clientHeight)):H;
+  const width=Math.round(cssW*dpr),height=Math.round(cssH*dpr);
+  camera.dpr=dpr;camera.cssW=cssW;camera.cssH=cssH;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
 }
 function applyCamera(){
@@ -37,14 +40,14 @@ function installCamera(){
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(Math.hypot(dx,dy)<6&&!drag.moved)return;
     drag.moved=true;camera.follow=false;
-    camera.center={x:drag.originX+(canvas.width/2-dx)/camera.scale,y:drag.originY+(canvas.height/2-dy)/camera.scale};frame.docked=false;
+    camera.center={x:drag.originX+(canvas.width/2-dx*camera.dpr)/camera.scale,y:drag.originY+(canvas.height/2-dy*camera.dpr)/camera.scale};frame.docked=false;
   });
   canvas.addEventListener('pointercancel',()=>drag=null);
   canvas.addEventListener('pointerup',e=>{
     if(!drag||drag.id!==e.pointerId)return;
     const moved=drag.moved;drag=null;if(moved)return;
     const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
-    steerChart(s.smuggle||s.harbour||s.fight?{x,y}:chartPoint(x,y));
+    steerChart(s.smuggle||s.harbour||s.fight?{x:x/camera.dpr,y:y/camera.dpr}:chartPoint(x,y));
   });
   window.addEventListener('resize',()=>frame.docked=false);
 }
