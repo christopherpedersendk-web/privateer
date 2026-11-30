@@ -57,6 +57,11 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
+    const material=a==='fieldRiggingCanvas';
+    if(FieldRiggingRules.start(s,material))record(material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.');
+    return true;
+  }
   if(s.brig&&brigAction(a))return true;
   if(a.startsWith('masterRefit-')&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
     const id=a.slice(12);

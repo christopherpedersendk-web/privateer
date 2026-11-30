@@ -57,6 +57,7 @@ const GameSave = (() => {
     value.p=Math.floor(number(raw.p,0,0,stock.length-1));
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
+    value.fieldRiggingOrder=FieldRiggingRules.order(raw.fieldRiggingOrder);
     value.hull=number(raw.hull,100,1,135);value.rigging=number(raw.rigging,100,1,100);value.speed=number(raw.speed,1,0,1);
     value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]||raw.brig?.layout?.reinforcement===1?135:100);
     value.skills=list(raw.skills,[1,1,1],10).map(n=>Math.min(10,Math.max(1,n+(raw.progressionEdition?0:1))));
@@ -157,6 +158,7 @@ const GameSave = (() => {
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
     if(value.expeditionBook&&!value.voyage)value.expeditionBook.active=null;
+    if(!value.voyage||value.fight)value.fieldRiggingOrder=0;
     const mission=raw.smuggle?.mission;
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
       covertApproachAvailable(mission.port,value.warMap)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;

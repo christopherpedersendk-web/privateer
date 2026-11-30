@@ -688,6 +688,7 @@ function updateStats() {
 }
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
+  FieldRiggingRules.step(s,dt,typeof officerBonus==='function'?officerBonus('navigator'):0);
   updateDockPrompt(v);
   updateShadowCourse(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
