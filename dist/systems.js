@@ -423,7 +423,7 @@ function systemsPanel(tabName, away) {
     const hired = Array.isArray(s.officers) ? s.officers : [];
     const totalUpkeep = hired.reduce((sum, o) => sum + (o.upkeep || 0), 0);
     const majorPort = isMajorOfficerPort(s.p);
-    html += '<h3>Ship’s officers (' + hired.length + '/3 · upkeep ' + totalUpkeep + ' rdl./sea day)</h3>';
+    html += '<h3>Ship’s officers (' + hired.length + '/' + officerCapacity() + ' · upkeep ' + totalUpkeep + ' rdl./sea day)</h3>';
     if (!majorPort) {
       html += '<p><em>Officers can only be hired in major ports (Copenhagen, Helsingør, Aarhus, Gothenburg).</em></p>';
     }
@@ -439,7 +439,7 @@ function systemsPanel(tabName, away) {
           + '<div class="media-actions">' + act('dismissOfficer-' + sysEsc(spec.role), 'Dismiss', away, 'btn-danger') + '</div>'
           + '</div></div>';
       } else {
-        const disabled = away || !majorPort || hired.length >= 3 || s.cash < spec.hireCost;
+        const disabled = away || !majorPort || hired.length >= officerCapacity() || s.cash < spec.hireCost;
         html += '<div class="media-card"><img class="media-thumb thumb-portrait" src="' + img + '" alt="' + sysEsc(spec.title) + '" loading="lazy"><div class="media-info">'
           + '<strong>' + sysEsc(spec.title) + '</strong> <span class="media-sub">' + sysEsc(spec.name) + ' · ' + spec.upkeep + ' rdl./day</span>'
           + '<p class="media-desc">' + sysEsc(spec.desc) + '</p>'
@@ -542,7 +542,7 @@ function systemsAction(a) {
     const spec = OFFICER_ROLES[role];
     if (!spec) return false;
     if (!Array.isArray(s.officers)) s.officers = [];
-    if (s.officers.length >= 3 || s.officers.some(o => o.role === role) || s.cash < spec.hireCost) return false;
+    if (s.officers.length >= officerCapacity() || s.officers.some(o => o.role === role) || s.cash < spec.hireCost) return false;
     s.cash -= spec.hireCost;
     s.officers.push({ id: 'off-' + role, name: spec.name, role, hireCost: spec.hireCost, upkeep: spec.upkeep });
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');

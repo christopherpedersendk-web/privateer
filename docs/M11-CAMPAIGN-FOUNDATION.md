@@ -10,3 +10,13 @@ Status: draft, not integrated, not approved for release. Base GitHub main 14e9f5
 - The pure preview does not implement pricing, inventory resolution, port access, material consumption, time, persistence or atomic settlement. Broadside estimate is a conservative prototype, not a replacement for existing combat rules. Expansion eligibility is not authoritative until verified campaign events, transaction ledger and port rules are connected. Names are plain data and must be escaped/textContent-rendered in UI.
 - Before integration: reconcile independent release gate; inventory all legacy capacity callers (campaign.js, rules.js, game.js, systems.js, loot-hazards.js, save.js and ocean.js), validate actual gun/crew rules, define costs, inventory resolution, legacy migration and atomic refit settlement, integrate new campaign separately, then build M12 GUI and independent C01/C12 playthrough.
 - Tests: `node --test tests/campaign-foundation.cjs`; also added to npm test. Existing suite retained. No claim that browser acceptance or independent review is complete.
+
+## Live modular brig checkpoint
+
+The **New game** commission creates a versioned tier-one merchant layout. Saves created before this change and the initial first-visit session use legacy equipment rules. The two paths share the existing wallet, cargo, crew, officers, provisions, ammunition and damage state. The brig layout supplies the modular capacities and fitted equipment. An invalid or unsupported brig record falls back to legacy equipment rules so hydration preserves the voyage and contents.
+
+The Shipyard lets players move space between modules, preview the resulting broadside and space budget, and confirm a priced, timed refit. Players can discharge sailors, unload consumables, sell cargo and dismiss officers before reducing capacity. The final confirmation checks the live load and wallet. The proposal is session-local. A successful refit is persisted and clears the proposal.
+
+Focused tests cover rejection, transaction replay, reload, shared magazine limits, provision transfers and officer accommodation. The normal-control Playwright scenario refits and reloads the same brig on desktop and a touch-emulated viewport.
+
+First-visit onboarding for the modular campaign, the Release D ship diagram, story-gated hull expansion and strategic campaign systems remain open.

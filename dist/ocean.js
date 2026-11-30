@@ -368,8 +368,8 @@ function voyageTelemetry(){
     const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0);
     const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
     unitsPerSec=20*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
-      *windEfficiency*s.speed*(s.rigging/100)*(s.fits[0]?1.15:1)
-      *(1-(s.cannons-8)*.003)*sailMult*disMult;
+      *windEfficiency*s.speed*(s.rigging/100)*(hasSailingFit()?1.15:1)
+      *(1-(mountedGuns()-8)*.003)*sailMult*disMult;
   }
   const knots=+(unitsPerSec*.42).toFixed(1);
   const cells=Array.isArray(s.weatherCells)?s.weatherCells:[];

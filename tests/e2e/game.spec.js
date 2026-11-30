@@ -454,3 +454,34 @@ test.describe('Kattegat Privateer browser E2E', () => {
   });
 });
 
+
+test('configures the commissioned brig with normal desktop and touch controls', async ({ browser }) => {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+      isMobile: mobile, hasTouch: mobile,
+    });
+    try {
+      const press = locator => mobile ? locator.tap() : locator.click();
+      const action = name => page.locator('[data-action="' + name + '"]');
+      await page.goto('/');
+      await press(page.locator('#newGame'));
+      await press(page.locator('#restartDialog button[value=restart]'));
+      await press(page.locator('[data-tab=Shipyard]'));
+      await expect(page.locator('#panel')).toContainText('100/100 SSU allocated');
+      await press(action('brig-less-berths'));
+      await press(action('brig-more-cargo'));
+      await expect(action('brig-confirm')).toBeDisabled();
+      await press(action('brig-release'));
+      await press(action('brig-release'));
+      await expect(action('brig-confirm')).toBeEnabled();
+      await press(action('brig-confirm'));
+      await expect(page.locator('#notice')).toContainText('Brig refitted for 10 rdl.');
+      await page.reload();
+      await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+      await expect(page.locator('#status [data-gauge=crew]')).toContainText('22');
+    } finally {
+      await page.close();
+    }
+  }
+});

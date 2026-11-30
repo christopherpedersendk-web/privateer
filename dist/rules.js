@@ -18,7 +18,7 @@ function random() {
   return s.rng/4294967296;
 }
 function skillFactor(i,level=s.skills[i]) {const curve=SKILL_CURVES[['gunnery','sailing','trading'][i]]||SKILL_CURVES.sailing;return curve[Math.max(1,Math.min(10,Math.round(Number(level)||1)))-1];}
-function crewCapacity() {return BALANCE.crewCap+(s.fits[2]?12:0)+(s.masterRefit==='berths'?12:0);}
+function crewCapacity() {return s.brig?2*s.brig.layout.berths:BALANCE.crewCap+(s.fits[2]?12:0)+(s.masterRefit==='berths'?12:0);}
 function windDirection() {return -.6+.55*Math.sin(s.day*.8);}
 function seaWeather() {
   const wave=Math.sin(s.day*1.37)+Math.cos(s.day*.53);
@@ -37,7 +37,7 @@ function windFactor(angle,pos) {
   const reach=0.46+0.52*(1-c)/2+0.10*Math.max(0,1-Math.pow((c+0.65)/0.55,2));
   return Math.max(0.45,Math.min(1.08,reach));
 }
-function effectiveGuns() {return Math.min(Math.floor((s.cannons-s.damagedGuns)/2),Math.floor(s.crew/3));}
+function effectiveGuns() {return Math.min(Math.floor((mountedGuns()-s.damagedGuns)/2),Math.floor(s.crew/3));}
 function volleySize(i) {return i===3?Math.min(s.ammo[i],1):Math.min(s.ammo[i],effectiveGuns());}
 function shotDamage(i) {
   const closeBonus=s.masterRefit==='carronade'&&s.fight&&gap(s.fight.player,s.fight.enemy)<140?1.2:1;
@@ -45,7 +45,7 @@ function shotDamage(i) {
 }
 function saleRate() {return Math.min(.94,.78+skillFactor(2)+(typeof instrumentBonus==='function'?instrumentBonus('trade'):0)+(typeof officerBonus==='function'?officerBonus('quartermaster'):0));}
 function gunCost() {return 100+(s.cannons-8)*12;}
-function nextGunTier() {return BALANCE.gunTiers.find(n=>n>s.cannons);}
+function nextGunTier() {if(s.brig)return undefined;return BALANCE.gunTiers.find(n=>n>s.cannons);}
 function eventOnce(id,type,value) {
   if(s.events.some(e=>e.id===id))return false;
   s.events.push({id,type,value,day:s.day});return true;
@@ -137,7 +137,7 @@ function restockProvisions() {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   const mod=portMod();
   const needed=Math.max(0,ration()*10-s.grain);
-  const packs=Math.ceil(needed/6);
+  const packs=Math.min(Math.ceil(needed/6),Math.floor(provisionRoom()/6));
   const total=packs*mod.rationCost;
   if(packs<=0||s.cash<total)return true;
   s.cash-=total;s.grain+=packs*6;
@@ -148,10 +148,11 @@ function restockProvisions() {
 function takeAdmiraltyAdvance() {
   if(s.voyage||s.fight||s.smuggle||s.harbour||portInfo[s.p]?.faction!=='Danish')return false;
   if(s.cash>=25||(s.debt||0)>=120){notify('Admiralty credit is only granted to distressed captains under 120 rdl. debt.');return true;}
-  s.cash+=40;s.grain+=6;s.debt=(s.debt||0)+55;
+  const sacks=Math.min(6,provisionRoom());
+  s.cash+=40;s.grain+=sacks;s.debt=(s.debt||0)+55;
   logTransaction('Advance',{total:40,debtAdded:55});
   GameAudio.play('trade');
-  record('Admiralty advance: +40 rdl. and 6 sacks stowed (55 rdl. owed on next prize settlement).');
+  record('Admiralty advance: +40 rdl. and '+sacks+' sacks stowed (55 rdl. owed on next prize settlement).');
   return true;
 }
 function payAdmiraltyDebt() {
@@ -202,7 +203,7 @@ function handlePortTransaction(action) {
     logTransaction('Sale',{port:s.p,good:i,quantity:sold,unitPrice:Math.round(earned/sold),total:earned});
     GameAudio.play('trade');record('Sold '+sold+' '+goods[i]+' · '+earned+' rdl.');return true;
   } else {
-    if(s.cash<packPrices[i]||s.ammo[i]+ammoPacks[i]>BALANCE.ammoCap)return true;
+    if(s.cash<packPrices[i]||ammoRoom(i)<ammoPacks[i])return true;
     s.cash-=packPrices[i];s.ammo[i]+=ammoPacks[i];logTransaction('Ammo',{ammoType:i,quantity:ammoPacks[i],total:packPrices[i]});
   }
   GameAudio.play('trade');record('Ammunition stowed.');return true;
@@ -301,6 +302,7 @@ function fileDispatches() {
 }
 function progressionPanel(tab,away) {
   if(tab==='Market')return marketHistory();
+  if(tab==='Armoury'&&s.brig)return '<p>'+mountedGuns()+' mounted guns, '+effectiveGuns()+' usable per broadside. '+s.brig.layout.magazine*32+' rounds of shared storage. Visit the Shipyard to change the battery.</p>';
   if(tab==='Armoury')return '<h3>Gun deck · '+s.cannons+'/32 mounted cannons</h3><p>'+effectiveGuns()+' usable per broadside · '+s.damagedGuns+' damaged. Three sailors serve each firing gun. Shot locker capacity '+BALANCE.ammoCap+' rounds per type.</p>'+act('guns',nextGunTier()?'Fit '+nextGunTier()+' total guns · '+gunCost()+' rdl.':'Fully armed',away||!nextGunTier()||s.cash<gunCost());
   if(tab==='Shipyard'){
     const refit=fullRefitCost();
@@ -423,7 +425,7 @@ function segmentHitsShipHull(x0,y0,x1,y1,ship,kind) {
 function playerBattleSpeed() {
   const sailMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0))*(s.masterRefit==='copper'?1.10:1);
   const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-  return 36*s.speed*(s.halfRations?.9:1)*(s.rigging/100)*skillFactor(1)*(s.fits[0]?1.15:1)*windFactor(s.fight?.player.angle||0)*sailMult*disMult;
+  return 36*s.speed*(s.halfRations?.9:1)*(s.rigging/100)*skillFactor(1)*(hasSailingFit()?1.15:1)*windFactor(s.fight?.player.angle||0)*sailMult*disMult;
 }
 function enemyBattleSpeed(f) {return (12+f.s*.13)*(f.retreating?1.35:1)*windFactor(f.enemy.angle);}
 function isRakingAngle(shooter,target) {
@@ -471,7 +473,7 @@ function fire(own,lockedOpts) {
     const gunOff=typeof officerBonus==='function'?officerBonus('gunner'):0;
     const mMult=typeof moraleFactor==='function'?moraleFactor():1;
     const disReload=typeof diseasePenalty==='function'?diseasePenalty().reloadMult:1;
-    s.ammo[i]-=count;f.reload=4.5/skillFactor(0)*(1+Math.max(0,s.cannons/2-s.crew/3)*.08)*disReload/((1+gunInst+gunOff)*mMult);f.maxReload=f.reload;
+    s.ammo[i]-=count;f.reload=4.5/skillFactor(0)*(1+Math.max(0,mountedGuns()/2-s.crew/3)*.08)*disReload/((1+gunInst+gunOff)*mMult);f.maxReload=f.reload;
   }
   else {f.enemyAmmo??=[60,30,30];f.enemyAmmo[i]-=count;f.enemyReload=4.8/(.8+f.level*.055);}
   const raking=own&&isRakingAngle(p,target);
@@ -510,7 +512,7 @@ function applyShot(shot) {
       s.hull=Math.max(0,s.hull-damage);
       if(typeof triggerShake==='function')triggerShake(.15);
       if(prevHull>=maxHull()*.3&&s.hull<maxHull()*.3&&!f.lowHullWarned){f.lowHullWarned=true;GameAudio.play('warning');}
-      if(random()<.07*braceMult)s.damagedGuns=Math.min(s.cannons,s.damagedGuns+1);
+      if(random()<.07*braceMult)s.damagedGuns=Math.min(mountedGuns(),s.damagedGuns+1);
     }
     if(shot.i===1)s.rigging=Math.max(15,Math.round(s.rigging-damage*1.4));
     if(shot.i===2)s.crew=Math.max(BALANCE.minCrew,s.crew-Math.max(1,Math.round(damage/2)));
@@ -625,7 +627,7 @@ function voyageStep(dt) {
   const wx=typeof localWeather==='function'?localWeather(v):seaWeather();
   const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
   const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*(s.fits[0]?1.15:1)*(1-(s.cannons-8)*.003)*sailMult*disMult;
+  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*(hasSailingFit()?1.15:1)*(1-(mountedGuns()-8)*.003)*sailMult*disMult;
   if(next)distance=Math.min(distance,gap(v,next));
   const p={x:v.x+Math.cos(v.angle)*distance,y:v.y+Math.sin(v.angle)*distance};
   if(!water(p.x,p.y)) {
@@ -642,7 +644,7 @@ function voyageStep(dt) {
 function turn(delta) {
   const ship=s.harbour||s.fight?.player||s.voyage;if(!ship)return;
   const navTurn=1+(typeof officerBonus==='function'?officerBonus('navigator')*.5:0);
-  ship.angle+=delta*skillFactor(1)*(s.fits[0]?1.12:1)*navTurn;ship.target=null;
+  ship.angle+=delta*skillFactor(1)*(hasSailingFit()?1.12:1)*navTurn;ship.target=null;
   if(s.fight)s.fight.closing=false;
   if(!s.fight&&!s.harbour){ship.route=[];ship.auto=false;ship.stopped=false;}
 }

@@ -48,3 +48,42 @@ test('legacy saves and unsupported commission records preserve the active voyage
       unsupported.commission===null && unsupported.cash===91
   `),true);
 });
+
+test('modular refit rejects excess load and funds, commits once, and survives reload',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const cash=s.cash, day=s.day;
+    brigAction('brig-less-berths');
+    brigAction('brig-more-cargo');
+    brigAction('brig-confirm');
+    const blocked=s.cash===cash && s.day===day && crewCapacity()===24 && capacity()===32;
+    brigAction('brig-release');
+    brigAction('brig-release');
+    s.cash=0;
+    brigAction('brig-confirm');
+    const broke=capacity()===32 && s.day===day;
+    s.cash=cash;
+    brigAction('brig-confirm');
+    brigAction('brig-confirm');
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    blocked && broke && crewCapacity()===22 && capacity()===33 && s.cash===cash-10 &&
+      s.day===day+1 && s.transactions.filter(entry=>entry.type==='BrigRefit').length===1
+  `),true);
+});
+
+test('modular ammunition, provision and officer bounds apply to live transactions',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    s.ammo=[72,48,48,24];
+    s.grain=29;
+    s.cargo[0]=1;
+    const cash=s.cash;
+    handlePortTransaction('ammo0');
+    campaignAction('ration');
+    campaignAction('convert');
+    systemsAction('hireOfficer-gunner');
+    s.cash===cash && s.grain===29 && s.cargo[0]===1 && s.ammo[0]===72 && s.officers.length===0
+  `),true);
+});

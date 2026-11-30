@@ -16,17 +16,17 @@ function commissionJournal(){
     '<details><summary>Copenhagen, autumn 1807</summary>'+CampaignFoundation.opening.map(line=>'<p>'+line+'</p>').join('')+'</details>'+
     (commission.guided?'<h3>Choosing your first voyage</h3><ul><li>Compare prices in the Market and choose a cargo.</li><li>Ask in the Tavern about local opportunities.</li><li>Read the Crown ledger for terms on lawful prizes.</li></ul><p>Check crew, stores and ammunition before plotting a course.</p>':'')+'</section>';
 }
-function capacity(){return s.fits[2]?36:24}
-function maxHull(){return s.fits[1]?135:100}
+function capacity(){return s.brig?.layout.cargo??(s.fits[2]?36:24)}
+function maxHull(){return (s.brig?s.brig.layout.reinforcement:s.fits[1])?135:100}
 function ration(){const base=Math.max(1,Math.ceil(s.crew/10));return s.halfRations?Math.max(1,Math.ceil(base/2)):base}
 function supplyDays(){return Math.floor(s.grain/ration())}
 function campaignPanel(name,away){
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   if(name==='Crew'){
     const neededSacks=Math.max(0,ration()*10-s.grain);
-    const packs=Math.ceil(neededSacks/6);
+    const packs=Math.min(Math.ceil(neededSacks/6),Math.floor(provisionRoom()/6));
     const topUpCost=packs*mod.rationCost;
-    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost)+(packs>0?act('restock','Top up 10d stores · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0])+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
+    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost||provisionRoom()<6)+(packs>0?act('restock','Top up 10d stores · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0]||provisionRoom()<6)+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
     if(!away&&portInfo[s.p]?.faction==='Danish'&&s.cash<25&&(s.debt||0)<120){
       html+=act('advance','Admiralty advance · +40 rdl., +6 sacks (55 rdl. debt)');
     }
@@ -37,6 +37,7 @@ function campaignPanel(name,away){
     return html;
   }
   if(name==='Shipyard'){
+    if(s.brig)return brigPanel(away);
     const baseFits=fittings.map((x,i)=>'<h3>'+x+'</h3><p>'+['Faster passage and more responsive harbour steering.','Raises hull capacity from 100 to 135.','Adds 12 crates and twelve crew berths.'][i]+'</p>'+act('fit'+i,s.fits[i]?'Installed':'Fit · '+fitCosts[i]+' rdl.',away||s.fits[i]||s.cash<fitCosts[i])).join('');
     const refs=[
       {id:'copper',title:'Copper Sheathing',desc:'+10% sailing & battle speed and bilge-rat immunity.'},
@@ -56,6 +57,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(s.brig&&brigAction(a))return true;
   if(a.startsWith('masterRefit-')&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
     const id=a.slice(12);
     if(['copper','carronade','berths'].includes(id)&&!s.masterRefit&&(s.rank||0)>=2&&s.cash>=220){
@@ -88,8 +90,8 @@ function campaignAction(a){
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   let i=+a.slice(-1);
   if(a==='hire'&&s.cash>=mod.hireCost&&s.crew+4<=crewCapacity()){s.cash-=mod.hireCost;s.crew+=4;GameAudio.play('trade');record('Four sailors signed on.')}
-  else if(a==='ration'&&s.cash>=mod.rationCost){s.cash-=mod.rationCost;s.grain+=6;GameAudio.play('trade');record('Six sacks stowed.')}
-  else if(a==='convert'&&s.cargo[0]){s.cargo[0]--;s.grain+=6;record('One crate transferred to provisions.')}
+  else if(a==='ration'&&s.cash>=mod.rationCost&&provisionRoom()>=6){s.cash-=mod.rationCost;s.grain+=6;GameAudio.play('trade');record('Six sacks stowed.')}
+  else if(a==='convert'&&s.cargo[0]&&provisionRoom()>=6){s.cargo[0]--;s.grain+=6;record('One crate transferred to provisions.')}
   else if(a.startsWith('fit')&&!s.fits[i]&&s.cash>=fitCosts[i]){s.cash-=fitCosts[i];s.fits[i]=true;if(i===1)s.hull+=35;GameAudio.play('trade');record(fittings[i]+' installed.')}
   else return false;
   return true;
@@ -115,7 +117,7 @@ function enterHarbour(port){
 }
 function harbourStep(dt){
   let h=s.harbour,layout=h.layout||classicApproach;if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
-  if(h.target)angleToward(h,bearing(h,h.target),dt*(2+s.skills[1]*.3+(s.fits[0]?.4:0)));
+  if(h.target)angleToward(h,bearing(h,h.target),dt*(2+s.skills[1]*.3+(hasSailingFit()?.4:0)));
   const old={x:h.x,y:h.y};move(h,72*s.speed,dt);h.time+=dt;
   const driftMult=typeof seaWeather==='function'?seaWeather().driftMult:1;
   h.x+=Math.sin(h.time*1.3+layout.phase)*dt*layout.wind*driftMult/(1+s.skills[1]);
@@ -283,7 +285,7 @@ function smuggleStep(dt){
   if(keys.has('ArrowLeft'))sm.angle-=2.6*dt;
   if(keys.has('ArrowRight'))sm.angle+=2.6*dt;
   if(sm.target){angleToward(sm,bearing(sm,sm.target),3*dt);if(gap(sm,sm.target)<8)sm.target=null;}
-  const spd=95*(s.fits[0]?1.12:1)*skillFactor(1);
+  const spd=95*(hasSailingFit()?1.12:1)*skillFactor(1);
   move(sm,spd,dt);
   sm.x=Math.max(24,Math.min(W-24,sm.x));
   sm.y=Math.max(24,Math.min(H-24,sm.y));

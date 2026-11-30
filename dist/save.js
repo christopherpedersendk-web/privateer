@@ -11,7 +11,7 @@ const GameSave = (() => {
     return out;
   }
   function fresh(stock, options) {
-    return {schemaVersion,commission:CampaignFoundation.commission(options),edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -58,9 +58,9 @@ const GameSave = (() => {
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
     value.hull=number(raw.hull,100,1,135);value.rigging=number(raw.rigging,100,1,100);value.speed=number(raw.speed,1,0,1);
-    value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]?135:100);
+    value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]||raw.brig?.layout?.reinforcement===1?135:100);
     value.skills=list(raw.skills,[1,1,1],10).map(n=>Math.min(10,Math.max(1,n+(raw.progressionEdition?0:1))));
-    value.cannons=2*Math.floor(number(raw.cannons,8,8,32)/2);value.damagedGuns=Math.min(value.cannons,value.damagedGuns);
+    value.cannons=2*Math.floor(number(raw.cannons,8,8,32)/2);value.damagedGuns=Math.min(raw.brig?32:value.cannons,value.damagedGuns);
     value.cargo=list(raw.cargo,[0,0,0,0]);value.ammo=list(raw.ammo,[72,48,48,4]);
     if(!raw.progressionEdition)value.ammo=value.ammo.map((n,i)=>n*[8,8,8,2][i]);
     value.stock=stock.map((r,p)=>list(raw.stock?.[p],r));value.practice=list(raw.practice,[0,0,0]);
@@ -154,6 +154,8 @@ const GameSave = (() => {
     const smuggle=!value.voyage&&!value.fight?hydrateSmuggle(raw.smuggle):undefined;
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
+    value.brig=hydrateBrig(raw.brig,value);
+    if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);
     value.schemaVersion=schemaVersion;value.progressionEdition=1;
     return value;
   }

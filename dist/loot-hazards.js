@@ -99,9 +99,9 @@ function scuttleSalvagePreview(f) {
   const rigMissing = Math.max(0, 100 - Math.round(s.rigging));
   const rawRig = Math.max(6, Math.round((warship ? 20 : priv ? 16 : 14) * (0.35 + 0.65 * fs / 100)));
   const rigGain = Math.min(rigMissing, rawRig);
-  const roundGain = Math.min(Math.max(0, BALANCE.ammoCap - finiteNonNeg(s.ammo?.[0])), warship ? 12 : priv ? 8 : 6);
-  const chainGain = Math.min(Math.max(0, BALANCE.ammoCap - finiteNonNeg(s.ammo?.[1])), warship ? 6 : 4);
-  const grapeGain = Math.min(Math.max(0, BALANCE.ammoCap - finiteNonNeg(s.ammo?.[2])), warship ? 6 : 4);
+  const roundGain = Math.min(ammoRoom(0), warship ? 12 : priv ? 8 : 6);
+  const chainGain = Math.min(Math.max(0, ammoRoom(1) - (s.brig ? roundGain : 0)), warship ? 6 : 4);
+  const grapeGain = Math.min(Math.max(0, ammoRoom(2) - (s.brig ? roundGain + chainGain : 0)), warship ? 6 : 4);
   const shotGain = roundGain + chainGain + grapeGain;
   return { crewGain, hullGain, rigGain, roundGain, chainGain, grapeGain, shotGain };
 }
@@ -201,7 +201,8 @@ function tickSeaHazards() {
   const wx = typeof seaWeather === 'function' ? seaWeather() : { id: 'breeze' };
 
   // 1. Shipboard disease onset & progression
-  const surgMult = 1 - (typeof officerBonus === 'function' ? officerBonus('surgeon') : 0);
+  const surgeryMult = s.brig?.layout.surgery ? 0.75 : 1;
+  const surgMult = surgeryMult * (1 - (typeof officerBonus === 'function' ? officerBonus('surgeon') : 0));
   if (s.disease && s.disease.id) {
     const rawDays = typeof s.disease.days === 'number' && Number.isFinite(s.disease.days) ? s.disease.days : 0;
     const rawSev = typeof s.disease.severity === 'number' && Number.isFinite(s.disease.severity) ? s.disease.severity : 1;
@@ -263,7 +264,7 @@ function tickSeaHazards() {
       if (typeof adjustMorale === 'function') adjustMorale(3);
       record('Rescued a stranded Danish sailor from Kattegat wreckage (+1 crew, +3 morale).');
     } else {
-      s.ammo[0] = Math.min(BALANCE.ammoCap, (s.ammo[0] || 0) + 3);
+      s.ammo[0] = (s.ammo[0] || 0) + Math.min(3,ammoRoom(0));
       record('Salvaged floating naval stores from a squall wreck (+3 round shot).');
     }
   }

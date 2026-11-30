@@ -21,6 +21,7 @@ restartDialog.addEventListener('close',()=>{
   }
   restartDialog.returnValue='';
   s=fresh({
+    modular:true,
     captain:el('captainName').value,
     shipName:el('brigName').value,
     ambition:el('captainAmbition').value,
