@@ -146,7 +146,7 @@ if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull
 if(tab==='Help')content+=helmHelp();
 if(tab==='Chart')content=expeditionPlanner()+warMapJournal()+campaignConclusion();
 if(tab==='Crown'&&s.brig)content+=warMapJournal();
-if(tab==='Journal')content+=commissionJournal()+campaignChapters()+expeditionHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
+if(tab==='Journal')content+=commissionJournal()+campaignChapters()+expeditionHistory()+commandReportHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');

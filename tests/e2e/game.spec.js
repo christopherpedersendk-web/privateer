@@ -524,6 +524,15 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await action('smuggleAbort').click();
   await expect(page.locator('#commandReport')).toContainText('Returned to open water');
   await capture('16-blockade-report');
+  await action('dismissCommandReport').click();
+  await expect(page.locator('#commandReport')).toBeHidden();
+  await page.reload();
+  await page.locator('#ledgerToggle').click();
+  await selectArea('Journal');
+  const archived = page.locator('.command-report-history summary', {hasText:'Blockade report'});
+  await expect(archived).toHaveCount(1);
+  await archived.click();
+  await expect(archived.locator('..')).toContainText('Crates delivered');
 });
 
 test('commissioned encounter and combat result expose actual state', async ({ page }, testInfo) => {
@@ -543,6 +552,17 @@ test('commissioned encounter and combat result expose actual state', async ({ pa
   await expect(page.locator('#commandReport')).toContainText('Engagement report');
   await expect(page.locator('#commandReport')).toContainText('Prize crew');
   await page.screenshot({path:testInfo.outputPath('19-combat-result.png')});
+  await page.reload();
+  await page.locator('#ledgerToggle').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  const archived = page.locator('.command-report-history summary', {hasText:'Engagement report'});
+  await expect(archived).toHaveCount(1);
+  await archived.click();
+  await expect(archived.locator('..')).toContainText('Prize crew');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  await expect(page.locator('.command-report-history')).toHaveCount(0);
 });
 
 test('commissioned layouts keep chart and actions usable at required viewport sizes', async ({ page }, testInfo) => {

@@ -159,15 +159,29 @@ function commandSnapshot() {
 }
 
 function setCommandReport(title, summary, rows) {
-  if (s.brig) commandReport = {title, summary, rows};
+  if (!s.brig) return;
+  commandReport = {title, summary, rows, day:s.day};
+  s.commandReports = [commandReport,...s.commandReports].slice(0,50);
+}
+
+function commandReportDetails({summary,rows}) {
+  return '<p>' + commandText(summary) + '</p><dl class="command-readings">' +
+    rows.map(([label,value]) => '<div><dt>' + commandText(label) + '</dt><dd>' +
+      commandText(value) + '</dd></div>').join('') + '</dl>';
 }
 
 function commandReportPanel() {
   if (!s.brig || !commandReport) return '';
-  const {title, summary, rows} = commandReport;
-  return '<section class="passage-report"><h3>' + title + '</h3><p>' + commandText(summary) +
-    '</p><dl class="command-readings">' + rows.map(([label,value]) => '<div><dt>' + label + '</dt><dd>' +
-      commandText(value) + '</dd></div>').join('') + '</dl>' + act('dismissCommandReport','Dismiss report') + '</section>';
+  return '<section class="passage-report"><h3>' + commandText(commandReport.title) + '</h3>' +
+    commandReportDetails(commandReport) + act('dismissCommandReport','Dismiss report') + '</section>';
+}
+
+function commandReportHistory() {
+  if (!s.brig || !s.commandReports.length) return '';
+  return '<section class="command-report-history"><h2>Engagements and blockade runs</h2>' +
+    s.commandReports.map(report => '<details><summary>Day ' + report.day + ' · ' +
+      commandText(report.title) + ' · ' + commandText(report.summary) + '</summary>' +
+      commandReportDetails(report) + '</details>').join('') + '</section>';
 }
 
 function commandAction(action) {

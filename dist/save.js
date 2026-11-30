@@ -14,13 +14,25 @@ const GameSave = (() => {
     return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
-      prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
+      prizes:[],dispatches:[],events:[],transactions:[],commandReports:[],observations:{},marketBook:{},reports:{},serial:0,
       halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
       rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
   }
   function point(p) {return p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.angle);}
+  function hydrateCommandReports(reports) {
+    if(!Array.isArray(reports))return [];
+    return reports.slice(0,50).flatMap(report=>{
+      if(!['Engagement report','Blockade report'].includes(report?.title)||
+        typeof report.summary!=='string'||!Number.isSafeInteger(report.day)||report.day<1||
+        !Array.isArray(report.rows))return [];
+      const rows=report.rows.slice(0,12).filter(row=>Array.isArray(row)&&row.length===2&&
+        typeof row[0]==='string'&&(typeof row[1]==='string'||Number.isFinite(row[1])))
+        .map(([label,value])=>[label.slice(0,80),String(value).slice(0,160)]);
+      return [{title:report.title,summary:report.summary.slice(0,600),day:report.day,rows}];
+    });
+  }
   function validCircle(o) {return o && Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.r) && o.r>0;}
   function hydrateSmuggle(sm) {
     if(!sm || typeof sm!=='object' || !point(sm) || !validCircle(sm.cove) || !Array.isArray(sm.reefs) || !Array.isArray(sm.crates) || !Array.isArray(sm.patrols))return undefined;
@@ -57,6 +69,7 @@ const GameSave = (() => {
     value.p=Math.floor(number(raw.p,0,0,stock.length-1));
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
+    value.commandReports=hydrateCommandReports(raw.commandReports).filter(report=>report.day<=value.day);
     value.hull=number(raw.hull,100,1,135);value.rigging=number(raw.rigging,100,1,100);value.speed=number(raw.speed,1,0,1);
     value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]||raw.brig?.layout?.reinforcement===1?135:100);
     value.skills=list(raw.skills,[1,1,1],10).map(n=>Math.min(10,Math.max(1,n+(raw.progressionEdition?0:1))));
