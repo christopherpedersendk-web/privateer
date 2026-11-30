@@ -70,6 +70,9 @@ function campaignAction(a){
     return true;
   }
   if(a==='harbourBack'&&s.harbour){const h=s.harbour;delete s.harbour;s.voyage.route=[];s.voyage.stopped=true;s.voyage.clearPort=h.port;tip='Outside the harbour. Steer away or re-enter.';return true}
+  if(a==='blockadeShore'&&s.voyage?.nearPort!=null){
+    blockadeEntry(s.voyage.nearPort,'shore');return true;
+  }
   if(a==='enterAgain'&&s.voyage&&s.voyage.clearPort!=null&&gap(s.voyage,at(DENMARK.ports[s.voyage.clearPort]))<=15){enterHarbour(s.voyage.clearPort);return true}
   if(a==='speed'&&s.voyage){s.speed=s.speed===1?.5:1;return true}
   if(a==='halfRations'){s.halfRations=!s.halfRations;record(s.halfRations?'Half rations ordered: grain lasts longer, speed slightly reduced.':'Full rations restored.');return true}
@@ -207,8 +210,11 @@ function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);
 function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const blockadedPts=Object.entries(s.blockades||{}).filter(([,b])=>b&&b.kind==='blockade'&&b.untilDay>=s.day).map(([pid])=>at(DENMARK.ports[Number(pid)]));
+  const strategicPatrols=s.warMap?.ports.flatMap((port,id)=>
+    port.presence>=40&&port.control!=='liberated'?[at(DENMARK.ports[id])]:[])??[];
+  const patrolAreas=blockadedPts.concat(strategicPatrols);
   for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
-  const nearBlockade=blockadedPts.some(pt=>gap(c,pt)<75);
+  const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const chaseR=(nearBlockade?44:36)*vis;
   if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
   else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
@@ -257,8 +263,13 @@ function startSmuggleRun(mission=null){
   ];
   if(blockaded)patrols.push({x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.30});
   s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,mission,blockaded,reefs,crates:mission?[]:crates,patrols,target:null,cove:{x:450,y:72,r:40}};
+  if(mission)Object.assign(s.smuggle,blockadeShoals(mission.approach));
   paused=false;
-  tip='Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
+  tip=mission
+    ?mission.approach==='shore'
+      ?'Follow the western shallows. Turn east once clear of the reefs to reach the cove.'
+      :'Thread the channel between the reefs and reach the cove before dawn.'
+    :'Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
   if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' grain crates.');
   else record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();

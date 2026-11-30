@@ -32,3 +32,9 @@ The prize court adjudicates delivered prizes in Copenhagen. A captain can sell o
 Tribute and military victory are optional. A merchant can build liberation readiness with repeated grain deliveries. A final run with four or more grain crates reopens Helsingør for routine entry and allows a structural expansion there or in Copenhagen. Expansion costs cash, timber and time and preserves the installed layout. The later entitlement remains locked.
 
 Developer coverage combines simulation fixtures for successful delivery, adjudication, liberation and expansion with normal-control browser evidence for the Shipyard and a recoverable blockade retreat. The full normal-control capture-to-liberation path, balance measurements, physical-device testing and independent acceptance remain open. Broader intelligence routes, fleet dispositions, strategic service and patrol variation, and the final visual treatment remain incomplete.
+
+### Browser-verified merchant liberation
+
+The coastal approach starts in the western shallows with fewer patrol lanterns and more time than the channel. Both routes use the same cargo-backed manifest and fail or retreat to the same chart position. A successful coastal voyage exercised all four supply runs, the liberation landing, ordinary entry, structural expansion, an additional cargo allocation, reload and departure through browser controls. The test read the vessel and harbour marker positions to time pointer input and never seeded or mutated the running state. It took approximately 68 seconds on Windows Edge. The resulting screenshots are developer evidence.
+
+Strategic control also changes local repair, recruitment and provision rates, market pressure and patrol activity. Filing verified intelligence once can reduce British presence and strengthen resistance. The chart symbols share the legend in the campaign ledger.

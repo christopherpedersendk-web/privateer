@@ -331,7 +331,8 @@ function updateDockPrompt(v){
     slot.dataset.port=String(v.nearPort);
     const control=near?strategicPort(near.i)?.control:null;
     const label=control==='blockaded'?'Run blockade at ':control==='military'?'Closed: ':'Enter ';
-    slot.innerHTML=near?act('dock',label+ports[near.i],control==='military','btn-primary'):'';
+    slot.innerHTML=near?act('dock',label+ports[near.i],control==='military','btn-primary')+
+      (control==='blockaded'?act('blockadeShore','Take the coastal approach',false,'btn-secondary'):''):'';
   }
 }
 
@@ -931,6 +932,7 @@ function draw(){
     const dp=at(DENMARK.ports[v?v.dest:dest]);ctx.strokeStyle='rgba(255,227,156,'+(0.35+0.3*Math.sin(wavePhase*4))+')';ctx.lineWidth=1.5/camera.scale;ctx.beginPath();ctx.arc(dp.x,dp.y,(7+Math.sin(wavePhase*4)*2)/camera.scale,0,Math.PI*2);ctx.stroke();
     if(typeof drawWeatherCells==='function')drawWeatherCells();
     if(typeof drawBlockadeBadges==='function')drawBlockadeBadges();
+    drawStrategicPortMarkers();
     if(v)drawTraffic(v);
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});

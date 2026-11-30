@@ -502,3 +502,64 @@ test('sails to the Helsingør blockade and retreats without losing its grain man
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('1/32');
 });
+
+test('merchant liberates Helsingør and expands the same brig through normal controls', async ({ page }, testInfo) => {
+  test.setTimeout(120000);
+  const action = name => page.locator('[data-action="' + name + '"]');
+  const chart = page.locator('#sea');
+  const steer = async (x, y) => {
+    const bounds = await chart.boundingBox();
+    await chart.click({ position: { x: x * bounds.width / 900, y: y * bounds.height / 630 } });
+  };
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#brigName').fill('Øresund Star');
+  await page.locator('#restartDialog button[value=restart]').click();
+  for (let i = 0; i < 10; i++) await action('work').click();
+  for (let i = 0; i < 22; i++) {
+    await expect(action('buy0')).toBeEnabled();
+    await action('buy0').click();
+    if (i < 9) await action('work').click();
+  }
+  for (let i = 0; i < 4; i++) await action('buy1').click();
+  await page.locator('#dest').selectOption('1');
+  await action('sail').click();
+
+  for (const grain of [6, 6, 6, 4]) {
+    await expect(action('blockadeShore')).toBeVisible({ timeout: 20000 });
+    await action('blockadeShore').click();
+    await expect(page.locator('#orders')).toContainText('with ' + grain + ' grain crates');
+    await steer(100, 72);
+    // Read the same ship position drawn by the canvas to time pointer input.
+    await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
+    await steer(450, 72);
+    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    if(grain===4)await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
+    await action('harbourBack').click();
+  }
+
+  await page.getByRole('button', { name: 'Enter Helsingør' }).click();
+  const gate = await page.evaluate(() => s.harbour.layout.gate);
+  await steer(gate, 265);
+  await page.waitForFunction(() => s.harbour?.passed, null, { timeout: 15000 });
+  const berth = await page.evaluate(() => s.harbour.layout.berth);
+  await steer(berth, 110);
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'port', { timeout: 15000 });
+  await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await page.getByRole('button', { name: 'Ship', exact: true }).click();
+  await expect(action('brig-expand')).toBeEnabled();
+  await action('brig-expand').click();
+  await expect(page.locator('#panel')).toContainText('100/130 SSU allocated');
+  await testInfo.attach('Expanded brig at Helsingor',{body:await page.screenshot(),contentType:'image/png'});
+  await action('brig-more-cargo').click();
+  await action('brig-confirm').click();
+  await page.reload();
+  await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+  await page.getByRole('button', { name: 'Journal', exact: true }).first().click();
+  await expect(page.locator('#panel')).toContainText('Øresund Star');
+  await expect(page.locator('#panel')).toContainText('Helsingør is free');
+  await page.locator('#dest').selectOption('0');
+  await action('sail').click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+});

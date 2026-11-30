@@ -158,3 +158,17 @@ test('the prize court settles donations once only after dispatch arrival',()=>{
       s.cash===300&&s.crew===24&&strategicPort(1).support===30&&s.prizes[0].refitUntil===6
   `),true);
 });
+
+test('fresh intelligence and liberation change local strategy without duplicating effects',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const blockadeRepair=portMod(1).repairRate, blockadeGrain=portPriceMultiplier(1,0);
+    s.dispatches.push({id:'recon',verified:true,day:1,expires:4});
+    fileDispatches();
+    fileDispatches();
+    const recon=strategicPort(1).presence===57&&strategicPort(1).resistance===31&&s.standing===15;
+    strategicPort(1).control='liberated';
+    recon&&portMod(1).repairRate<blockadeRepair&&portPriceMultiplier(1,0)<blockadeGrain
+  `),true);
+});

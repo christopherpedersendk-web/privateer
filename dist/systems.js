@@ -200,10 +200,13 @@ function officerBonus(role) {
 // === System 5: Dynamic British Blockades & Wartime Shortages ===
 function portPriceMultiplier(portId, goodIdx) {
   const b = s.blockades && s.blockades[portId];
-  if (!b || (typeof b.untilDay === 'number' && b.untilDay < s.day)) return 1;
-  if (b.kind === 'blockade') return 1.35;
-  if (b.kind === 'shortage' && b.good === goodIdx) return 1.45;
-  return 1;
+  const strategic=strategicPort(portId);
+  const local=goodIdx===0&&strategic?.control==='blockaded' ? 1+(100-strategic.supplies)*.004
+    : strategic?.control==='contested'?1.1:1;
+  if (!b || (typeof b.untilDay === 'number' && b.untilDay < s.day)) return local;
+  if (b.kind === 'blockade') return Math.max(local,1.35);
+  if (b.kind === 'shortage' && b.good === goodIdx) return Math.max(local,1.45);
+  return local;
 }
 
 function tickBlockades() {

@@ -50,7 +50,7 @@ function warMapJournal(){
       ' · Day '+port.observed+(index===liberationPort?' · Supplies '+port.supplies+' · Resistance '+port.resistance+
         ' · British presence '+port.presence+' · Danish support '+port.support:'')+'</li>').join('')+'</ul></section>';
 }
-function blockadeEntry(port){
+function blockadeEntry(port,approach='channel'){
   const strategic=strategicPort(port);
   if(!strategic)return false;
   if(strategic.control==='military'){
@@ -60,7 +60,7 @@ function blockadeEntry(port){
   if(strategic.control!=='blockaded')return false;
   if(!s.voyage||s.fight||s.smuggle||s.harbour)return true;
   strategic.observed=s.day;
-  startSmuggleRun({port,grain:Math.min(6,s.cargo[0]),liberation:port===liberationPort&&liberationReady(strategic)&&s.cargo[0]>=4});
+  startSmuggleRun({port,approach,grain:Math.min(6,s.cargo[0]),liberation:port===liberationPort&&liberationReady(strategic)&&s.cargo[0]>=4});
   return true;
 }
 function finishBlockadeRun(mission,success,msg){
@@ -120,4 +120,47 @@ function fleetDisposition(action){
   const prize=s.prizes[+match[2]];
   if(s.warMap&&s.p===0&&prize?.status==='Adjudicated')settleDeliveredPrize(prize,match[1]);
   return true;
+}
+
+function blockadeShoals(approach){
+  const reefs=[[385,472,32],[532,390,34],[410,326,31],[486,290,28],[568,227,35],[350,209,33],[500,124,27]];
+  const shore=approach==='shore';
+  return {
+    x:shore?100:450,
+    time:shore?24:20,
+    reefs:reefs.map(([x,y,r])=>({x,y,r})),
+    patrols:shore
+      ?[{x:285,y:325,angle:0,speed:.7,range:155,arc:.32},{x:596,y:196,angle:1,speed:-.75,range:145,arc:.3}]
+      :[{x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
+        {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32},
+        {x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.3}]
+  };
+}
+
+function applyBlockadeIntelligence(){
+  const target=strategicPort(liberationPort);
+  if(target?.control!=='blockaded')return;
+  target.presence=Math.max(0,target.presence-8);
+  target.resistance=Math.min(100,target.resistance+6);
+  target.observed=s.day;
+}
+
+function drawStrategicPortMarkers(){
+  if(!s.warMap)return;
+  ctx.save();
+  ctx.font=(14/camera.scale)+'px system-ui';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  s.warMap.ports.forEach((port,id)=>{
+    const [x,y]=DENMARK.ports[id];
+    const radius=9/camera.scale;
+    const markY=y-14/camera.scale;
+    ctx.fillStyle='#192e36';
+    ctx.beginPath();
+    ctx.arc(x,markY,radius,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#fff0c7';
+    ctx.fillText(campaignPortIcons[port.control],x,markY);
+  });
+  ctx.restore();
 }

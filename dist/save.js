@@ -158,7 +158,7 @@ const GameSave = (() => {
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
       strategic?.control==='blockaded'&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
     const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
-    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,liberation:mission.port===liberationPort&&mission.liberation===true};
+    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:mission.port===liberationPort&&mission.liberation===true};
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
     if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);

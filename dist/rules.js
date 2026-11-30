@@ -4,10 +4,17 @@ const BALANCE = Object.freeze({servicePerGrant:50,minCrew:6,crewCap:60,ammoCap:8
   rakingBonus:1.35,weatherGageBonus:1.1,braceDuration:2.5,braceCooldown:7});
 const PORT_MODIFIERS = Object.freeze({
   Danish:{repairRate:.6,hireCost:16,rationCost:9},
-  Swedish:{repairRate:.78,hireCost:20,rationCost:11}
+  Swedish:{repairRate:.78,hireCost:20,rationCost:11},
+  Blockaded:{repairRate:.95,hireCost:24,rationCost:14},
+  Contested:{repairRate:.8,hireCost:22,rationCost:12},
+  Liberated:{repairRate:.55,hireCost:14,rationCost:8}
 });
 const portInfo=DENMARK.portNames.map((name,id)=>({id,name,faction:[3,8,9].includes(id)?'Swedish':'Danish',open:true,services:['Market','Crew','Armoury','Shipyard'],approach:DENMARK.ports[id]}));
-function portMod(portId=s.p){return PORT_MODIFIERS[portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;}
+function portMod(portId=s.p){
+  const control=strategicPort(portId)?.control;
+  const local={blockaded:'Blockaded',contested:'Contested',liberated:'Liberated'}[control];
+  return PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
+}
 const SKILL_CURVES = {
   gunnery:[.65,.72,.79,.87,.95,1.03,1.11,1.20,1.30,1.40],
   sailing:[.85,.89,.93,.97,1.01,1.05,1.09,1.13,1.17,1.21],
@@ -51,12 +58,13 @@ function eventOnce(id,type,value) {
   s.events.push({id,type,value,day:s.day});return true;
 }
 function royalService(id,points,reason) {
-  if(!eventOnce(id,'Royal service',points))return;
+  if(!eventOnce(id,'Royal service',points))return false;
   s.standing+=points;
   const earned=Math.floor(s.standing/BALANCE.servicePerGrant);
   const grants=Math.max(0,earned-s.claimedService);
   s.claimedService=earned;s.grants+=grants;
   record(reason+' · +'+points+' Crown service'+(grants?' · '+grants+' royal training grant(s)':'')+'.');
+  return true;
 }
 function logTransaction(type,values) {
   s.transactions.push({id:'transaction-'+s.serial++,type,day:s.day,...values});
@@ -311,7 +319,11 @@ function crownEvidence() {
 }
 function fileDispatches() {
   const letters=s.dispatches.filter(d=>!d.filed&&d.verified&&s.day<=d.expires);
-  for(const d of letters){d.filed=true;royalService('file-'+d.id,15,'Verified English intelligence filed');}
+  for(const d of letters){
+    d.filed=true;
+    const filed=royalService('file-'+d.id,15,'Verified English intelligence filed');
+    if(filed)applyBlockadeIntelligence();
+  }
   if(!letters.length)record('No fresh verified English intelligence to file.');
 }
 function progressionPanel(tab,away) {
