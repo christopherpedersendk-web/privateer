@@ -268,3 +268,70 @@ test('Helsingør council relief requires liberation and rewards one dockside del
       s.transactions.filter(t=>t.type==='HarbourRelief').length===1
   `),true);
 });
+
+test('expedition plans retain evidence across reload and reconcile one completed reward',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});expeditionBook().plan='supply';dest=1;
+    travel(true);
+    expeditionEvidence('supply',6,2);
+    expeditionEvidence('supply',4,1);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const tracked=s.expeditionBook.active.evidence===4;
+    finishExpedition(1);finishExpedition(1);
+    const report=s.expeditionBook.history[0];
+    tracked&&s.cash===332&&report.outcome==='completed'&&report.change.cash===32&&s.expeditionBook.history.length===1
+  `),true);
+});
+
+test('regional operation uses the local target and persists a second liberation',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});
+    const closed=!covertApproachAvailable(6);
+    strategicPort(1).control='liberated';
+    Object.assign(strategicPort(2),{supplies:52,resistance:56,support:52,presence:19});
+    const distinct=liberationReady(strategicPort(2),2)&&!liberationReady(strategicPort(2),1);
+    s.cargo[0]=4;s.cargo[1]=4;
+    s.voyage={...at(DENMARK.ports[2]),angle:0,route:[],dest:2};
+    enterHarbour(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const mission=s.smuggle?.mission?.liberation;
+    endSmuggleRun('Reached the rendezvous',true);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    closed&&distinct&&mission&&s.harbour.port===2&&strategicPort(2).control==='liberated'&&
+      !covertApproachAvailable(2)&&strategicPort(3).control==='neutral'&&s.cargo[0]===4&&s.cargo[1]===0
+  `),true);
+});
+
+test('patrol losses persist, scheduled reinforcement is bounded, and the fleet redistributes support',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});strategicPort(1).control='liberated';
+    s.prizes.push({id:'supply-test',kind:'British merchant',status:'Settled',disposition:'supply',refitUntil:2,crew:0});
+    recordRegionalPatrolLoss({home:6});
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const tracked=campaignPatrolUnavailable({home:6})&&strategicPort(6).presence===78;
+    advance(8);
+    tracked&&!campaignPatrolUnavailable({home:6})&&strategicPort(6).presence===83&&strategicPort(2).supplies===25
+  `),true);
+});
+
+test('reborn fleet unlocks a paid 160-SSU tier and the final dispatch records a persistent ending',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.brig.tier=1;s.cash=600;s.cargo[1]=8;
+    const locked=!expansionOffer();
+    for(const id of Object.keys(harbourProfiles)){
+      Object.assign(strategicPort(id),{control:'liberated',presence:0,support:66,supplies:70});
+    }
+    const ready=nationalRecovery().ready&&expansionOffer().space===160;
+    const oldLayout=JSON.stringify(s.brig.layout);
+    brigAction('brig-expand');brigAction('brig-expand');
+    acceptFinalColours();
+    completeNationalCampaign(1);completeNationalCampaign(2);completeNationalCampaign(2);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    locked&&ready&&s.brig.tier===2&&JSON.stringify(s.brig.layout)===oldLayout&&s.cash===280&&s.cargo[1]===0&&
+      s.events.filter(e=>e.id==='campaign-final-delivered').length===1
+  `),true);
+});

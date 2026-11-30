@@ -6,11 +6,29 @@ const campaignPortLabels={
 const campaignPortIcons={stronghold:'⚓',liberated:'⚓',contested:'◆',blockaded:'⛔',military:'⚑',neutral:'◇'};
 const liberationPort=1;
 const blockadeSupplyRate=18;
-const liberationRequirements={supplies:60,resistance:65,support:40,presence:25};
-function liberationReady(port){
-  return port.control==='blockaded'&&port.supplies>=liberationRequirements.supplies&&
-    port.resistance>=liberationRequirements.resistance&&port.support>=liberationRequirements.support&&
-    port.presence<=liberationRequirements.presence;
+const harbourProfiles=Object.freeze({
+  1:{role:'Øresund passage',supplies:60,resistance:65,support:40,presence:25,finalCargo:4},
+  2:{role:'Naval repair harbour',good:1,rate:32,supplies:50,resistance:55,support:52,presence:20,finalCargo:4},
+  4:{role:'Commercial harbour',supplies:80,resistance:50,support:34,presence:30,finalCargo:5},
+  5:{role:'Isolated supply station',supplies:65,resistance:45,support:32,presence:30,finalCargo:4},
+  6:{role:'British fleet base',good:2,rate:42,supplies:70,resistance:78,support:58,presence:15,finalCargo:6},
+  7:{role:'Resistance intelligence hub',good:2,rate:42,supplies:55,resistance:80,support:36,presence:25,finalCargo:4}
+});
+function recoveryCargo(id){return harbourProfiles[id]?.good??0;}
+function recoveryCargoRate(id){return harbourProfiles[id]?.rate??blockadeSupplyRate;}
+function liberationReady(port,id=liberationPort){
+  const requirement=harbourProfiles[id];
+  return !!requirement&&['blockaded','contested','military'].includes(port.control)&&
+    port.supplies>=requirement.supplies&&port.resistance>=requirement.resistance&&
+    port.support>=requirement.support&&port.presence<=requirement.presence;
+}
+function hasRegionalOperations(map=s.warMap){
+  return map?.ports[liberationPort]?.control==='liberated';
+}
+function covertApproachAvailable(id,map=s.warMap){
+  const port=map?.ports[id];
+  return port?.control==='blockaded'||(hasRegionalOperations(map)&&
+    ['contested','military'].includes(port?.control));
 }
 function newWarMap(){
   const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
@@ -33,11 +51,12 @@ function hydrateWarMap(raw){
     const saved=raw.ports[index];
     if(!saved||!['blockaded','contested','military'].includes(original.control))return original;
     const port={...original};
-    if(index===liberationPort&&saved.control==='liberated')port.control='liberated';
+    if(harbourProfiles[index]&&saved.control==='liberated')port.control='liberated';
     for(const key of ['presence','supplies','resistance','support']){
       if(Number.isSafeInteger(saved[key]))port[key]=Math.max(0,Math.min(100,saved[key]));
     }
     if(Number.isSafeInteger(saved.observed))port.observed=Math.max(1,saved.observed);
+    if(port.control==='liberated')port.presence=0;
     return port;
   })};
 }
@@ -48,20 +67,28 @@ function warMapJournal(){
   const objective=target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.';
   return '<section><h2>War map</h2><p>'+objective+'</p><p>Harbour intelligence is dated by its last report. ⛔ Blockaded ports require a covert approach. ⚑ Military strongholds are closed.</p><ul>'+
     s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
-      ' · Day '+port.observed+(index===liberationPort?' · Supplies '+port.supplies+' · Resistance '+port.resistance+
-        ' · British presence '+port.presence+' · Danish support '+port.support:'')+'</li>').join('')+'</ul></section>';
+      ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
+}
+function harbourReadiness(id,port){
+  const goal=harbourProfiles[id];
+  if(port.control==='liberated')return ' · Open to ordinary traffic';
+  return ' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
+    ' · British presence '+port.presence+' (maximum '+goal.presence+') · Danish support '+port.support+'/'+goal.support+
+    (liberationReady(port,id)?' · Final run requires '+goal.finalCargo+' crates.':'');
 }
 function blockadeEntry(port,approach='channel'){
   const strategic=strategicPort(port);
   if(!strategic)return false;
-  if(strategic.control==='military'){
+  if(strategic.control==='military'&&!covertApproachAvailable(port)){
     notify('This British military stronghold is closed to your commission.');
     return true;
   }
-  if(strategic.control!=='blockaded')return false;
+  if(!covertApproachAvailable(port))return false;
   if(!s.voyage||s.fight||s.smuggle||s.harbour)return true;
   strategic.observed=s.day;
-  startSmuggleRun({port,approach,grain:Math.min(6,s.cargo[0]),liberation:port===liberationPort&&liberationReady(strategic)&&s.cargo[0]>=4});
+  const cargo=s.cargo[recoveryCargo(port)];
+  startSmuggleRun({port,approach,grain:Math.min(6,cargo),
+    liberation:(port===liberationPort||hasRegionalOperations())&&liberationReady(strategic,port)&&cargo>=harbourProfiles[port].finalCargo});
   return true;
 }
 function finishBlockadeRun(mission,success,msg){
@@ -72,37 +99,44 @@ function finishBlockadeRun(mission,success,msg){
   s.voyage.clearPort=mission.port;
   port.observed=s.day;
   if(!success){record(msg+' Returned to open water.');return;}
-  const liberates=mission.liberation&&liberationReady(port)&&s.cargo[0]>=4;
-  const grain=Math.min(mission.grain,s.cargo[0]);
-  s.cargo[0]-=grain;
+  const good=recoveryCargo(mission.port);
+  const liberates=mission.liberation&&liberationReady(port,mission.port)&&
+    s.cargo[good]>=harbourProfiles[mission.port].finalCargo;
+  const grain=Math.min(mission.grain,s.cargo[good]);
+  s.cargo[good]-=grain;
   port.supplies=Math.min(100,port.supplies+grain*5);
   port.resistance=Math.min(100,port.resistance+grain*4);
   port.support=Math.min(100,port.support+grain*2);
   port.presence=Math.max(0,port.presence-grain*3);
-  const payment=grain*blockadeSupplyRate;
+  const payment=grain*recoveryCargoRate(mission.port);
   s.cash+=payment;
-  logTransaction('BlockadeSupply',{port:mission.port,quantity:grain,total:payment});
-  record(grain?'Delivered '+grain+' grain crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
+  expeditionEvidence('supply',grain,mission.port);
+  logTransaction('BlockadeSupply',{port:mission.port,good,quantity:grain,total:payment});
+  record(grain?'Delivered '+grain+' '+goods[good].toLowerCase()+' crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
   if(mission.port===liberationPort)deliverHelsingorDispatch(port);
   if(liberates){
     port.control='liberated';
     port.presence=0;
     delete s.blockades[mission.port];
-    eventOnce('first-harbour-liberated','Helsingør liberated',0);
-    record('Helsingør is free. Danish pilots have reopened its harbour and the Crown authorises a brig expansion.');
+    const first=mission.port===liberationPort;
+    eventOnce(first?'first-harbour-liberated':'harbour-liberated-'+mission.port,ports[mission.port]+' liberated',0);
+    record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
+      (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
   beginHarbourApproach(mission.port);
 }
 
 function expansionOffer(){
-  if(![0,liberationPort].includes(s.p))return null;
+  const first=s.brig.tier===0;
+  if(first?![0,liberationPort].includes(s.p):s.p!==0&&
+    !(s.p===campaignDestination&&strategicPort(s.p)?.control==='liberated'))return null;
   const gate=ShipLayoutRules.expansionEligibility(s.brig.tier,{
-    firstHarbourLiberated:strategicPort(liberationPort)?.control==='liberated',
-    rebornFleet:false
+    firstHarbourLiberated:hasRegionalOperations(),
+    rebornFleet:nationalRecovery().reborn
   });
   if(!gate.ok)return null;
-  const cash=180,timber=4,days=5;
-  return {cash,timber,days,affordable:s.cash>=cash&&s.cargo[1]>=timber};
+  const cash=first?180:320,timber=first?4:8,days=first?5:8;
+  return {cash,timber,days,tier:gate.nextTier,space:gate.nextSpace,affordable:s.cash>=cash&&s.cargo[1]>=timber};
 }
 
 const fleetAssignments={
@@ -129,7 +163,7 @@ function applyFleetAssignment(prize,assignment){
 }
 function admiraltyFleet(away){
   if(!s.warMap)return '';
-  return courierPanel(away)+'<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
+  return campaignConclusion()+finalCampaignOrder(away)+courierPanel(away)+'<h2>Danish Fleet and prize court</h2>'+s.prizes.map((prize,index)=>{
     const plan=Object.hasOwn(fleetAssignments,prize.disposition)?fleetAssignments[prize.disposition]:null;
     const state=plan?(s.day<prize.refitUntil?'Undergoing refit':plan.active):
       prize.disposition==='sell'?'Sold':prize.disposition==='recover'?'Stores recovered':prize.status;
@@ -154,11 +188,16 @@ function fleetDisposition(action){
 
 function campaignChapters(){
   if(!s.warMap)return '';
+  const recovery=nationalRecovery();
   const achievements=[
     ['The Last Commission',true,'Accept command of the brig in Copenhagen.'],
     ['Through the Blockade',s.transactions.some(t=>t.type==='BlockadeSupply'&&t.quantity>0),'Deliver grain across a British blockade.'],
     ['The First Prize',s.prizes.some(p=>p.status==='Adjudicated'||p.status==='Settled'),'Bring a prize before the court in Copenhagen.'],
-    ['The First Free Harbour',strategicPort(liberationPort)?.control==='liberated','Help reopen Helsingør.']
+    ['The First Free Harbour',hasRegionalOperations(),'Help reopen Helsingør.'],
+    ['The Privateer’s War',recovery.recovered.length>=2,'Liberate another Danish harbour.'],
+    ['The Reborn Fleet',recovery.reborn,'Recover three harbours and muster two active ships or 180 support.'],
+    ['Master of the Kattegat',recovery.ready,'Free the six Danish harbours and restore supplies and naval support.'],
+    ['A Nation Reclaimed',s.events.some(event=>event.id==='campaign-final-delivered'),'Carry the final Admiralty colours to Aarhus.']
   ];
   return '<section><h2>Campaign chapters</h2><ul>'+achievements.map(([name,complete,objective])=>
     '<li><strong>'+name+'</strong> · '+(complete?'Complete':'Open')+'. '+objective+'</li>').join('')+'</ul></section>';

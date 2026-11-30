@@ -91,6 +91,7 @@ function rememberHail(c) {
   s.reports[[location,good,s.day,c.id].join('/')]=report;
   tip=c.name+' reports '+goods[good]+' at '+report.ask+' rdl. in '+ports[location]+'. Dated report saved in Market.';
   if(c.kind!=='Neutral merchant')tip+=' Hostile contact.';
+  if(c.kind==='Neutral merchant')expeditionEvidence('intelligence');
   record(tip);
 }
 function crownAlerts() {
@@ -172,8 +173,37 @@ function payAdmiraltyDebt() {
   record('Repaid '+amount+' rdl. to the Admiralty.'+(s.debt?' Remaining debt: '+s.debt+' rdl.':' Debt cleared.'));
   return true;
 }
+function marketBid(port,index,stock){
+  const ask=marketAsk(port,index,stock);
+  return Math.max(1,Math.min(ask-2,Math.floor(ask*saleRate())));
+}
+function selectedTradeQuantity(index){
+  const amount=Number(el('tradeQty'+index).value);
+  return Number.isFinite(amount)?Math.max(1,Math.min(99,Math.floor(amount))):1;
+}
+function marketQuoteText(index,count=selectedTradeQuantity(index)){
+  const stock=s.stock[s.p][index];
+  let buy=0,sell=0,bought=0,sold=0;
+  while(bought<Math.min(count,stock,capacity()-hold())){
+    const cost=marketAsk(s.p,index,stock-bought);
+    if(buy+cost>s.cash)break;
+    buy+=cost;bought++;
+  }
+  while(sold<Math.min(count,s.cargo[index])){
+    sell+=marketBid(s.p,index,stock+sold);
+    sold++;
+  }
+  return 'Buy '+bought+' for '+buy+' · Sell '+sold+' for '+sell+' rdl.';
+}
+function marketQuantityPanel(index){
+  if(!s.warMap)return '';
+  return '<label for="tradeQty'+index+'">Qty '+goods[index]+'</label> <input id="tradeQty'+index+
+    '" type="number" min="1" max="99" inputmode="numeric" value="1">'+
+    act('buyQty'+index,'Buy quantity',false,'btn-buy')+act('sellQty'+index,'Sell quantity',false,'btn-sell')+
+    '<small id="tradeQuote'+index+'">'+marketQuoteText(index,1)+'</small>';
+}
 function handlePortTransaction(action) {
-  const match=/^(buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
+  const match=/^(buyQty|sellQty|buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
   if(!match&&!['repair','repairRig','repairGuns'].includes(action))return false;
   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
   if(action==='repair'||action==='repairRig'||action==='repairGuns') {
@@ -187,8 +217,9 @@ function handlePortTransaction(action) {
     logTransaction('Repair',{part:key,amount,total:fee});GameAudio.play('trade');record('Repaired '+amount+' '+key+' · '+fee+' rdl.');return true;
   }
   const kind=match[1],i=+match[2];
-  if(kind==='buy'||kind==='buy5') {
-    const targetCount=kind==='buy5'?5:1;
+  if((kind==='buyQty'||kind==='sellQty')&&!s.warMap)return true;
+  if(kind==='buy'||kind==='buy5'||kind==='buyQty') {
+    const targetCount=kind==='buyQty'?selectedTradeQuantity(i):kind==='buy5'?5:1;
     let bought=0,spent=0;
     for(let n=0;n<targetCount;n++){
       const total=price(i);
@@ -199,8 +230,8 @@ function handlePortTransaction(action) {
     if(!bought)return true;
     logTransaction('Purchase',{port:s.p,good:i,quantity:bought,unitPrice:Math.round(spent/bought),total:spent});
     GameAudio.play('trade');record('Loaded '+bought+' '+goods[i]+' · '+spent+' rdl.');return true;
-  } else if(kind==='sell'||kind==='sellAll') {
-    const targetCount=kind==='sellAll'?s.cargo[i]:1;
+  } else if(kind==='sell'||kind==='sellAll'||kind==='sellQty') {
+    const targetCount=kind==='sellQty'?selectedTradeQuantity(i):kind==='sellAll'?s.cargo[i]:1;
     let sold=0,earned=0;
     for(let n=0;n<targetCount;n++){
       if(!s.cargo[i])break;
@@ -306,6 +337,7 @@ function resolvePrize(action) {
     const days=Math.max(1,Math.ceil(distance/140));
     const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
     s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,armament:f.guns,stores:Array.isArray(f.enemyAmmo)?f.enemyAmmo.slice(0,3):[],remainingCrew:Math.round(f.c),cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
+    expeditionEvidence('interception');
     finish(f.name+' dispatched to Copenhagen · '+days+' day(s) · '+Math.round(risk*100)+'% loss risk.');
   } else if(action==='scuttle'){if(typeof scuttleSalvage==='function')scuttleSalvage(f);else finish(f.name+' scuttled. No captured-vessel settlement.');}
   else if(action==='release')finish(f.name+' released.');
@@ -351,6 +383,7 @@ function progressionPanel(tab,away) {
 function progressionAction(action) {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
   if(fleetDisposition(action))return true;
+  if(action==='acceptFinalColours'){acceptFinalColours();return true;}
   if(action==='helsingorRelief'){deliverHarbourRelief();return true;}
   if(action==='acceptHelsingorDispatch'){acceptHelsingorDispatch();return true;}
   if(action==='fileIntel'&&s.p===0){fileDispatches();return true;}

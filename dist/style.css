@@ -1570,3 +1570,6 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 #settingsDialog form { display: flex; justify-content: flex-end; }
 #settingsDialog label { display: block; margin-block: .5rem; }
 #headerSound { display: contents; }
+
+.trade-cell input[type="number"] { width: 3.5rem; }
+.trade-cell small[id^="tradeQuote"] { display: block; }
