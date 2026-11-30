@@ -8,7 +8,7 @@ Check out the branch linked in PR #14, run `npm run serve` from its root and ope
 
 ## Current verification status
 
-The project owner reports that the combined Release D playthrough and independent review are complete. Career evaluation is the current verification item. The playthrough record, reviewed commit, review verdict and career evaluation results have yet to be linked here. The acceptance table below records the developer evidence currently available in this repository.
+The project owner reports that the combined Release D playthrough and independent review are complete. The developer career comparison is complete and linked below. The playthrough record, reviewed commit and review verdict have yet to be linked here. The acceptance table below records the developer evidence currently available in this repository.
 
 ## Acceptance traceability
 
@@ -17,10 +17,10 @@ The project owner reports that the combined Release D playthrough and independen
 | C01 | NOT VERIFIED | Historical commission, editable names, ambitions and optional Journal guidance in dist/campaign-foundation.js, dist/restart.js, dist/campaign.js and dist/save.js. Commission identity, legacy hydration and restart tests passed. | First-visit flow, full achievement-driven chapter progression and unfamiliar-player timing. |
 | C02 | NOT VERIFIED | Five command destinations and schematic Shipyard in dist/game.js, dist/brig.js and dist/style.css. The commissioned-brig browser test passes on desktop and a touch-emulated viewport. | Final command deck and usability evaluation, dedicated audio/settings treatment and physical Safari. |
 | C03 | NOT VERIFIED | Versioned port control and dated conditions in dist/war-map.js, dist/campaign.js and dist/save.js. Simulated military closure, normal browser blockade approach and saved retreat pass. | Local repair, recruiting, provisions, market modifiers, strategic patrol pressure and chart markers are implemented. Broader service and mission variation remains open. |
-| C04 | NOT VERIFIED | Cargo-backed grain manifests, success/retreat settlement and load effects. Normal-input voyage and retreat pass. Manifest persistence and one-time successful delivery pass in simulation. | Browser-verified coastal deliveries and channel retreat. Verified intelligence alters the blockade. Courier missions and reward tuning remain open. |
+| C04 | NOT VERIFIED | Cargo-backed grain manifests, success/retreat settlement and load effects. Normal-input voyage and retreat pass. Manifest persistence and one-time successful delivery pass in simulation. | Browser-verified coastal deliveries and channel retreat. Verified intelligence alters the blockade. A Copenhagen courier dispatch and revised grain payout are implemented. |
 | C05 | NOT VERIFIED | Prize court adjudication and exclusive sale/donation in dist/rules.js and dist/war-map.js. Dispatch arrival and one-time donation pass in simulation. | A separate normal-input browser run captured, dispatched and donated Lark 1. Additional fleet dispositions remain open. |
 | C06 | NOT VERIFIED | Helsingør operation in dist/war-map.js. Merchant supply progression, liberation, normal entry and reload passed through browser controls. | Owner reports the combined playthrough complete. Link its evidence and record any remaining post-liberation mission findings. |
-| C12 | NOT VERIFIED | Live shared capacities, timed refits and optional timber-funded expansion in dist/brig.js and dist/war-map.js. Desktop/touch refit and reload passed. Paid expansion and reconfiguration passed through browser controls. Duplicate prevention passed in simulation. | Career balance and more complete performance preview. |
+| C12 | NOT VERIFIED | Live shared capacities, timed refits and optional timber-funded expansion in dist/brig.js and dist/war-map.js. Desktop/touch refit and reload passed. Paid expansion and reconfiguration passed through browser controls. Duplicate prevention passed in simulation. | Three-build expedition comparison is recorded below. Long-campaign balance and a more complete performance preview remain open. |
 
 ## Developer evidence
 
@@ -55,3 +55,18 @@ The Copenhagen prize court offers merchant conversion into supply ships and mili
 The developer evidence still has gaps for first-visit usability and physical iPhone/Safari. See the current verification status above for the combined voyage, review and career evaluation.
 
 The follow-up gameplay commit was fcf9b9b30eb9632bd00d93017da3630d31accfc4. All 80 Node tests, five baseline checks and 105 Playwright tests passed locally. This run included the complete merchant liberation regression. The updated [campaign chapters](screenshots/campaign-chapters.png) and [privateer refit preview](screenshots/privateer-refit-preview.png) were captured from the running game. GitHub CI is [run 34](https://github.com/christopherpedersendk-web/privateer/actions/runs/46502709595).
+
+
+## Career evaluation and courier objective
+
+The [career evaluation](career-evaluation.md) records three normal-control blockade voyages on gameplay commit 9366725d699226ce01e2b7fd3d2057f3e2ce607c. It prompted a higher supply payout and clearer provisions estimates. The Admiralty also issues a sealed dispatch for the Helsingør resistance. The dispatch can be carried without cargo, survives retreat and reload, pays once, and changes local resistance, presence and support.
+
+This gameplay commit passed 81 Node tests, five baseline checks and 108 Playwright tests locally on Windows with Edge, including mobile emulation and the complete merchant liberation regression. The full browser run took 74.4 seconds. [GitHub CI run 37](https://github.com/christopherpedersendk-web/privateer/actions/runs/46504250061) tracks the same gameplay commit. Physical iPhone/Safari and independent coverage of the follow-up gameplay commit are unverified.
+
+The separate courier walkthrough accepted the dispatch, abandoned a first attempt, reloaded offshore, delivered it on a second crossing for 24 rigsdaler, berthed, and read the delivery confirmation in the Admiralty. [Courier delivery screenshot](screenshots/courier-delivery.png).
+
+### Remaining release evidence
+
+- The owner-reported combined playthrough and independent review need their evidence links and exact reviewed SHA on the release record. Follow-up review coverage of the newer gameplay changes is unverified.
+- Physical iPhone/Safari and unfamiliar-player timing remain unverified. The current browser evidence covers Windows and emulated mobile viewports.
+- The [soundtrack credit file](../../dist/music/CREDITS.md) identifies three recordings. The runtime also selects fifteen Flow tracks from dist/music. Git history identifies the artwork imports at f6f7bda and 4908da8 and part of the Flow soundtrack import at f6f7bda. The in-repository credits do not establish origin and redistribution permission for the full Flow and raster artwork inventory. Record the source and applicable permissions before release approval.
