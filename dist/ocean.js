@@ -488,15 +488,18 @@ function updateCombatHud(){
   const closeState=f.closing?'active':'ready';
   const raking=isRakingAngle(f.player,f.enemy);
   const gage=hasWeatherGage(f.player,f.enemy);
+  const telegraphUrgent=(f.enemyTelegraph||0)>0&&braceState==='ready';
   const cKey=[
     pHullPct,pRigPct,s.crew,pMorale,eHullPct,eRigPct,eCrewPct,eMorale,
-    pGuns,eGuns,relPct,Math.ceil(f.reload*10),(f.braceTimer||0)>0,
+    pGuns,eGuns,relPct,Math.ceil(f.reload*10),(f.braceTimer||0)>0,telegraphUrgent,
     sol.valid,sol.accuracy||0,sol.reason||'',raking,gage,
     selected,...s.ammo,
     braceState,bracePct,boardState,boardPct,parleyState,parleyPct,closeState
   ].join('|');
   if(cKey===lastCombatKey)return;
   lastCombatKey=cKey;
+  const braceSlot=el('slotBrace');
+  if(braceSlot&&braceSlot.classList)braceSlot.classList.toggle('brace-urgent',telegraphUrgent);
   setCombatBar('pHull',pHullPct,pHullPct+'%');
   setCombatBar('pRig',pRigPct,pRigPct+'%');
   setCombatBar('pCrew',pCrewPct,String(s.crew));
