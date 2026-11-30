@@ -6,6 +6,10 @@ Development preview at commit 51cf651afd1fe7696d5a009149968df1fbefc040. The prev
 
 Check out the branch linked in PR #14, run `npm run serve` from its root and open http://127.0.0.1:4173. Choose **New game** to enable the modular campaign. The game has no build step. A separate local origin keeps this preview's saves apart from the hosted game.
 
+## Current verification status
+
+The project owner reports that the combined Release D playthrough and independent review are complete. Career evaluation is the current verification item. The playthrough record, reviewed commit, review verdict and career evaluation results have yet to be linked here. The acceptance table below records the developer evidence currently available in this repository.
+
 ## Acceptance traceability
 
 | Criterion | Status | Implementation and evidence | Remaining work |
@@ -15,7 +19,7 @@ Check out the branch linked in PR #14, run `npm run serve` from its root and ope
 | C03 | NOT VERIFIED | Versioned port control and dated conditions in dist/war-map.js, dist/campaign.js and dist/save.js. Simulated military closure, normal browser blockade approach and saved retreat pass. | Local repair, recruiting, provisions, market modifiers, strategic patrol pressure and chart markers are implemented. Broader service and mission variation remains open. |
 | C04 | NOT VERIFIED | Cargo-backed grain manifests, success/retreat settlement and load effects. Normal-input voyage and retreat pass. Manifest persistence and one-time successful delivery pass in simulation. | Browser-verified coastal deliveries and channel retreat. Verified intelligence alters the blockade. Courier missions and reward tuning remain open. |
 | C05 | NOT VERIFIED | Prize court adjudication and exclusive sale/donation in dist/rules.js and dist/war-map.js. Dispatch arrival and one-time donation pass in simulation. | A separate normal-input browser run captured, dispatched and donated Lark 1. Additional fleet dispositions remain open. |
-| C06 | NOT VERIFIED | Helsingør operation in dist/war-map.js. Merchant supply progression, liberation, normal entry and reload passed through browser controls. | Combined capture-to-liberation scenario and broader post-liberation missions remain open. |
+| C06 | NOT VERIFIED | Helsingør operation in dist/war-map.js. Merchant supply progression, liberation, normal entry and reload passed through browser controls. | Owner reports the combined playthrough complete. Link its evidence and record any remaining post-liberation mission findings. |
 | C12 | NOT VERIFIED | Live shared capacities, timed refits and optional timber-funded expansion in dist/brig.js and dist/war-map.js. Desktop/touch refit and reload passed. Paid expansion and reconfiguration passed through browser controls. Duplicate prevention passed in simulation. | Career balance and more complete performance preview. |
 
 ## Developer evidence
@@ -23,13 +27,13 @@ Check out the branch linked in PR #14, run `npm run serve` from its root and ope
 - Baseline c689af6 passed 68 Node tests and five baseline probes. The current checkpoint passed 77 Node tests and five probes.
 - All 105 Playwright tests passed on Edge for Windows in 72.4 seconds. Desktop and mobile emulation ran on an alternate local port because port 4173 was occupied. GitHub CI is [run 32](https://github.com/christopherpedersendk-web/privateer/actions/runs/46499005011).
 - Browser tests used normal controls to name the captain and brig, reload the Journal, move one SSU from berths to cargo after discharging two sailors, pay 10 rdl. for a one-day refit, reload, sail to Helsingør and retreat with the grain manifest intact. The browser test runner reported 1.7 seconds for the refit test and 4.6 seconds for the blockade test. These are scripted timings.
-- A separate normal-input browser voyage delivered 22 grain crates over four coastal crossings, liberated Helsingør, berthed through ordinary entry, expanded the named brig, moved space into cargo, saved and reloaded, and put to sea again. It took approximately 68 seconds in the recorded local run. Pointer timing read on-screen coordinates from the scene model. Inputs went through the normal controls and the test did not seed or alter game state directly. The combined 22-step scenario and three-career balance evaluation remain open.
+- A separate normal-input browser voyage delivered 22 grain crates over four coastal crossings, liberated Helsingør, berthed through ordinary entry, expanded the named brig, moved space into cargo, saved and reloaded, and put to sea again. It took approximately 68 seconds in the recorded local run. Pointer timing read on-screen coordinates from the scene model. Inputs went through the normal controls and the test did not seed or alter game state directly. This browser run was separate from the combined playthrough that the owner subsequently reported complete.
 - The prize walkthrough intercepted and boarded Lark 1, dispatched six prize sailors, returned to Copenhagen, waited for adjudication, then donated the vessel and saw it enter refit. It ran separately from the merchant liberation voyage.
 - Screenshots show the implemented interface running in Edge. No physical iPhone/Safari testing was performed.
 
 ## Independent review
 
-The preview remains in development. It has no independent acceptance result. The next verification priority is a single normal-input voyage combining combat and donation with the merchant liberation flow, followed by balance, sustained performance and asset/licensing checks. Record and resolve findings against the established independent release gate before presenting a release candidate.
+The project owner reports that independent review is complete. Add the verdict, exact reviewed commit and any findings to the release record before relying on the review for sign-off.
 
 
 ## Screenshots
@@ -48,6 +52,6 @@ The Shipyard offers merchant, blockade runner and privateer proposals. They reus
 
 The Copenhagen prize court offers merchant conversion into supply ships and military assignment to regional defence, in addition to the existing sale and naval donation. Each disposition settles once. The registry distinguishes refitting, active supply and regional defence vessels. Type restrictions, save and reload, crew return, and different strategic effects are covered by Node tests. The earlier normal-input capture and donation screenshots remain evidence of that earlier gameplay checkpoint.
 
-The full combined assignment voyage, first-visit usability, three-career balance, physical iPhone/Safari and independent review remain open.
+The developer evidence still has gaps for first-visit usability and physical iPhone/Safari. See the current verification status above for the combined voyage, review and career evaluation.
 
 The follow-up gameplay commit was fcf9b9b30eb9632bd00d93017da3630d31accfc4. All 80 Node tests, five baseline checks and 105 Playwright tests passed locally. This run included the complete merchant liberation regression. The updated [campaign chapters](screenshots/campaign-chapters.png) and [privateer refit preview](screenshots/privateer-refit-preview.png) were captured from the running game. GitHub CI is [run 34](https://github.com/christopherpedersendk-web/privateer/actions/runs/46502709595).
