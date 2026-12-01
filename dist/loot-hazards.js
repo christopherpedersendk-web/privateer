@@ -57,6 +57,7 @@ function statLabel(stat) {
 function instrumentBonus(stat) {
   const target = normalizeTreasureStat(stat);
   if (!target) return 0;
+  if(EquipmentRules.active(s))return EquipmentRules.bonus(s,target);
   const list = Array.isArray(s.treasures) ? s.treasures : [];
   let sum = 0;
   for (const t of list) {
@@ -163,8 +164,8 @@ function onEnemySurrender(f) {
           studied: false,
           equipped: false
         };
-        s.treasures.push(item);
-        record('Found ' + item.name + ' aboard ' + f.name + ' (stored in Cabin).');
+        if(EquipmentRules.admit(s,item))record('Found ' + item.name + ' aboard ' + f.name + ' (stored in Cabin).');
+        else record('Cabin locker full: '+item.name+' left aboard the prize.');
       }
     } else if (roll < treasureCut + 0.20 && s.guests.length < 3) {
       const guestId = 'guest-' + f.id;
@@ -312,7 +313,8 @@ function lootHazardsPanel(tabName, away) {
     html += prisoners.length
       ? renderPrisonerList(away)
       : '<h3>Captured Enemy Captains</h3><p class="meta">No captive captains aboard. Defeat British warships or privateers to take prisoners.</p>';
-    html += '<h3>Rare Books &amp; Nautical Instruments</h3>';
+    if(EquipmentRules.active(s))html+=equipmentPanel(away);
+    else {html += '<h3>Rare Books &amp; Nautical Instruments</h3>';
     if (!treasures.length) {
       html += '<p class="meta">No rare books or nautical instruments stored in the cabin.</p>';
     } else {
@@ -331,6 +333,7 @@ function lootHazardsPanel(tabName, away) {
           + '<strong>' + escHtml(t.name) + '</strong><p class="media-desc">' + desc + '</p>'
           + '<div class="media-actions">' + primaryBtn + sellBtn + '</div></div></div>';
       }).join('') + '</div>';
+    }
     }
     html += '<h3>Noble Guests</h3>';
     if (!guests.length) {
@@ -387,6 +390,7 @@ function lootHazardsPanel(tabName, away) {
 function lootHazardsAction(a) {
   if (!a || typeof a !== 'string') return false;
 
+  if(equipmentAction(a))return true;
   // Equipping/stowing instruments is allowed even at sea
   if (a.startsWith('equip-')) {
     const id = a.slice(6);

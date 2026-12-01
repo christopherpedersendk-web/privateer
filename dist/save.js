@@ -15,7 +15,7 @@ const GameSave = (() => {
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],commandReports:[],observations:{},marketBook:{},reports:{},serial:0,
-      officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
+      equipmentVersion:options?.modular?1:0,readHistory:[],officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
       rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
@@ -176,6 +176,7 @@ const GameSave = (() => {
     if(OpeningRules.reserved(value.openingOperations)&&OpeningRules.cargoCount(value)>raw.brig?.layout?.cargo)OpeningRules.loseGold(value);
     value.brig=hydrateBrig(raw.brig,value);
     if(!value.brig)value.openingOperations=null;
+    EquipmentRules.hydrate(value,raw);
     OpeningRules.validateAssignments(value);
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);

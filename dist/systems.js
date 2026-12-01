@@ -582,6 +582,7 @@ function systemsAction(a) {
     if (!Array.isArray(s.officers)) return false;
     const idx = s.officers.findIndex(o => o && o.role === role);
     if (idx < 0) return false;
+    if(!EquipmentRules.dismiss(s,s.officers[idx])){notify('Make a free cabin locker slot before dismissing this officer.');return true;}
     const [removed] = s.officers.splice(idx, 1);
     OfficerRules.remember(s,removed);
     if(s.warMap)logTransaction('OfficerService',{officerAction:'dismiss',name:removed.name,role,total:0});
