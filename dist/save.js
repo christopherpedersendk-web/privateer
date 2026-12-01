@@ -15,7 +15,7 @@ const GameSave = (() => {
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],commandReports:[],observations:{},marketBook:{},reports:{},serial:0,
-      equipmentVersion:options?.modular?1:0,readHistory:[],officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
+      equipmentVersion:options?.modular?1:0,readHistory:[],officerRelationships:{},officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
       rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
@@ -123,6 +123,7 @@ const GameSave = (() => {
     const allowCandidates=raw.openingOperations?.version===1&&raw.brig?.version===1;
     const validRoles=['surgeon','gunner','navigator','quartermaster',...(allowCandidates?['carpenter']:[])];
     value.officerService=OfficerRules.hydrateService(raw.officerService);
+    value.officerRelationships=OfficerRules.relationships(raw.officerRelationships);
     const seenRoles=new Set(),seenOfficerIds=new Set();
     value.officers=[];
     for(const x of (Array.isArray(raw.officers)?raw.officers:[])){
@@ -187,6 +188,7 @@ const GameSave = (() => {
     value.trackedHarbour=value.warMap&&Number.isInteger(raw.trackedHarbour)&&Object.hasOwn(harbourProfiles,raw.trackedHarbour)?raw.trackedHarbour:null;
     value.maritimeBook=value.openingOperations?MaritimeRules.hydrate(raw.maritimeBook,value.day):null;
     value.escortTarget=typeof raw.escortTarget==='string'&&value.voyage&&EscortRules.eligible(EscortRules.assignment(value,raw.escortTarget))?raw.escortTarget:null;
+    value.campaignLegacy=value.warMap&&value.events.some(e=>e.id==='campaign-final-delivered')?hydrateCampaignLegacy(raw.campaignLegacy,value.day):null;
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
     if(value.expeditionBook&&!value.voyage)value.expeditionBook.active=null;
     if(!value.voyage||value.fight)value.fieldRiggingOrder=0;

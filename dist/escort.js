@@ -7,10 +7,10 @@ function createEscortRules(){
  function eligible(a){return total(a)>0&&validRoll(a?.roll)&&['navy','charter'].includes(a.kind);}
  function hydrate(a){
   if(!eligible(a))return {};
-  return {roll:a.roll,escortDistance:Number.isFinite(a.escortDistance)?Math.max(0,Math.min(total(a),a.escortDistance)):0};
+  return {roll:a.roll,defended:a.defended===true,escortDistance:Number.isFinite(a.escortDistance)?Math.max(0,Math.min(total(a),a.escortDistance)):0};
  }
  function coverage(a){return eligible(a)?Math.max(0,Math.min(1,(a.escortDistance||0)/total(a))):0;}
- function qualified(a){return eligible(a)&&coverage(a)>=threshold;}
+ function qualified(a){return eligible(a)&&(coverage(a)>=threshold||a.defended===true);}
  function succeeds(a){
   if(!eligible(a))return a?.success===true;
   const risk=a.kind==='navy'?.1:.15;
@@ -32,7 +32,8 @@ function createEscortRules(){
   const e=s.livingWorld?.operations?.find(x=>x.id===Number(m[1])&&x.status==='delegated');
   return e?.assignment??null;
  }
- return Object.freeze({threshold,eligible,hydrate,coverage,qualified,succeeds,credit,assignment});
+ function defend(a){if(!eligible(a)||a.defended)return false;a.defended=true;return true;}
+ return Object.freeze({threshold,eligible,hydrate,coverage,qualified,succeeds,credit,assignment,defend});
 }
 const EscortRules=createEscortRules();
 if(typeof module!=='undefined'&&module.exports)module.exports=EscortRules;
@@ -62,6 +63,8 @@ function advanceEscortCredit(before,after,distance){
  const remaining=(a.arrival-s.day)*85-s.clock;
  if(EscortRules.credit(assignment,distance,escortNear(a,before),escortNear(a,after,distance),remaining))record(a.transport+' escorted for half its passage. Transport failure risk halved.');
 }
+function escortBattleKey(contact){if(!s.escortTarget||!s.voyage||contact.kind==='Neutral merchant'||contact.kind==='British merchant')return null;const a=AlliedRouteRules.active(s).find(x=>x.key===s.escortTarget);return a&&escortNear(a,s.voyage)&&escortNear(a,contact)?a.key:null;}
+function settleEscortDefence(fight){const key=fight.escortDefence;if(!key||key!==s.escortTarget)return;const a=EscortRules.assignment(s,key);if(EscortRules.defend(a)){record('Hostile patrol driven off near escorted transport. Existing failure risk halved; no extra payout.');}}
 function updateEscortActions(){
  const box=el('escortActions');if(!box)return;
  let html='';

@@ -24,12 +24,13 @@ function hydrateRegionalStrategy(raw,day){
   const losses=Object.keys(harbourProfiles).map(Number).map(id=>[id,Math.min(3,control(raw?.losses?.[id]))]);
   const convoyLosses=Object.keys(harbourProfiles).map(id=>[id,Math.min(2,control(raw?.convoyLosses?.[id]))]);
   const rivals=Object.keys(harbourProfiles).map(id=>[id,control(raw?.rivals?.[id])]);
+  const rivalRecords=Object.fromEntries(Object.keys(regionalCommanders).map(id=>{const r=raw?.rivalRecords?.[id];return [id,{wins:Math.min(1000,control(r?.wins)),losses:Math.min(1000,control(r?.losses)),escapes:Math.min(1000,control(r?.escapes)),lastDay:Math.min(day,control(r?.lastDay))}];}));
   const threat=raw?.threat;
   const validThreat=threat&&Object.hasOwn(harbourProfiles,threat.port)&&Number.isSafeInteger(threat.due)&&threat.due>0;
   const fleetRoute=raw?.fleetRoute;
   const validRoute=fleetRoute&&Object.hasOwn(harbourProfiles,fleetRoute.port)&&
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
-  return {convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
+  return {convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
     nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
 }
@@ -47,9 +48,12 @@ function campaignPatrolUnavailable(contact){
   if(contact.kind==='British merchant')return strategy.convoyLosses[contact.home]>=2;
   return port.control==='liberated'||(strategy.losses[contact.home]??0)>=1;
 }
+function rivalPressure(id){const r=s.warMap?.strategy?.rivalRecords?.[id];return r?Math.min(2,Math.max(0,r.wins-r.losses)):0;}
+function recordRivalOutcome(fight,lost){if(!s.openingOperations||!s.warMap||fight.kind==='British merchant'||!Object.hasOwn(regionalCommanders,fight.home)||!eventOnce('rival-fight-'+fight.id+'-'+(fight.rivalEncounter??0),'Commander engagement',0))return;const r=regionalStrategy().rivalRecords[fight.home];if(lost)r.losses=Math.min(1000,r.losses+1);else if(fight.surrender||!fight.h)r.wins=Math.min(1000,r.wins+1);else r.escapes=Math.min(1000,r.escapes+1);r.lastDay=s.day;record(regionalCommanders[fight.home]+(lost?' repelled your brig.':fight.surrender||!fight.h?' lost a patrol to your brig.':' remains at large.'));}
 function recordRegionalEncounter(contact){
   if(!s.warMap||contact.kind==='British merchant'||!Object.hasOwn(regionalCommanders,contact.home))return;
   regionalStrategy().rivals[contact.home]++;
+  if(s.openingOperations)record(regionalCommanders[contact.home]+' commands this regional patrol. Rival pressure '+rivalPressure(contact.home)+'/2.');
 }
 function recordRegionalPatrolLoss(fight){
   if(!s.warMap||fight.home===null||fight.home===undefined||!Object.hasOwn(harbourProfiles,fight.home))return;
@@ -114,7 +118,8 @@ function advanceNationalCampaign(){
   if(!war.threat&&s.day>=war.nextThreat){
     const recovered=nationalRecovery().recovered;
     if(recovered.length>=2&&recovered.length<Object.keys(harbourProfiles).length){
-      war.threat={port:recovered.at(-1),due:s.day+4};
+      const target=s.openingOperations?[...recovered].sort((a,b)=>rivalPressure(b)-rivalPressure(a)||strategicPort(a).support-strategicPort(b).support||b-a)[0]:recovered.at(-1);
+      war.threat={port:target,due:s.day+4};
       record('Lookouts report a British raid forming against '+ports[war.threat.port]+'.');
     }
   }
@@ -127,7 +132,7 @@ function campaignConclusion(){
   const strategy=regionalStrategy();
   const threat=strategy.threat;
   const rivals=Object.keys(regionalCommanders).filter(id=>strategy.rivals[id]>0).map(id=>
-    regionalCommanders[id]+' at '+ports[id]+' · '+strategy.rivals[id]+' encounters');
+    regionalCommanders[id]+' at '+ports[id]+' · '+strategy.rivals[id]+' encounters'+(s.openingOperations?' · '+strategy.rivalRecords[id].wins+' victories, '+strategy.rivalRecords[id].losses+' defeats, '+strategy.rivalRecords[id].escapes+' disengagements · pressure '+rivalPressure(id)+'/2':''));
   const depleted=Object.keys(strategy.convoyLosses).filter(id=>strategy.convoyLosses[id]>0)
     .map(id=>ports[id]+' '+(2-strategy.convoyLosses[id])+'/2 merchant convoy reserve');
   return '<section><h2>National recovery</h2><p>'+result.recovered.length+' of '+Object.keys(harbourProfiles).length+
@@ -143,7 +148,7 @@ function campaignConclusion(){
     (finished?'<p>Nation Reclaimed. The fleet convened at Aarhus, and your commission remains open for free sailing.</p>':
       issued?'<p>Carry the final Admiralty colours to the liberated naval yard at Aarhus.</p>':
       result.ready?'<p>The Crown is ready to recognise the recovered fleet. Accept the final colours in Copenhagen.</p>':
-        '<p>Liberate the Danish harbours, restore stores to 300 and muster two active ships or 260 local support.</p>')+'</section>'+alliedAssignmentsPanel();
+        '<p>Liberate the Danish harbours, restore stores to 300 and muster two active ships or 260 local support.</p>')+'</section>'+legacyPanel()+alliedAssignmentsPanel();
 }
 function finalCampaignOrder(away){
   if(!nationalRecovery().ready||s.events.some(event=>event.id==='campaign-final-issued'))return '';
@@ -154,9 +159,19 @@ function acceptFinalColours(){
     record('Carry the Admiralty colours to the recovered fleet in Aarhus.');
   }
 }
+function buildCampaignLegacy(state=s){
+ const tx=state.transactions??[],history=state.livingWorld?.history??[],count=type=>tx.filter(t=>t.type===type).length;
+ const commerce=count('Purchase')+count('Sale'),relief=tx.filter(t=>['BlockadeSupply','HarbourDonation','HarbourRelief'].includes(t.type)).reduce((n,t)=>n+(Number.isFinite(t.quantity)?t.quantity:0),0);
+ const prizes=(state.prizes??[]).filter(p=>p.status==='Settled').length,donated=regionalFleet(state).length,delegated=history.filter(e=>e.method==='delegated'&&['completed','late'].includes(e.status)).length,rescues=tx.filter(t=>t.type==='MaritimeEncounter'&&['rescued','assisted'].includes(t.outcome)).length;
+ const style=prizes>=4&&prizes*4>=relief?'Privateer of the Crown':relief>=24?'Lifeline of the Kattegat':commerce>=10?'Merchant of the Reclaimed Sea':'Captain of the Recovered Fleet';
+ return {day:state.day,style,commerce,relief,prizes,donated,delegated,rescues,recovered:nationalRecovery(state).recovered.length,officers:(state.officers??[]).map(o=>({name:o.name,xp:o.xp??0,loyalty:OfficerRules.loyalty(state,o)}))};
+}
+function hydrateCampaignLegacy(raw,day){if(!raw||!['Privateer of the Crown','Lifeline of the Kattegat','Merchant of the Reclaimed Sea','Captain of the Recovered Fleet'].includes(raw.style)||!Number.isSafeInteger(raw.day)||raw.day<1||raw.day>day)return null;const out={day:raw.day,style:raw.style};for(const key of ['commerce','relief','prizes','donated','delegated','rescues','recovered'])out[key]=Number.isSafeInteger(raw[key])?Math.max(0,Math.min(10000000,raw[key])):0;out.officers=(Array.isArray(raw.officers)?raw.officers:[]).slice(0,3).filter(o=>typeof o?.name==='string').map(o=>({name:o.name.slice(0,80),xp:Math.max(0,Math.min(100,Number(o.xp)||0)),loyalty:Math.max(0,Math.min(100,Number(o.loyalty)||0))}));return out;}
+function legacyPanel(){const r=s.campaignLegacy;if(!r)return '';return '<section><h2>'+sysEsc(r.style)+'</h2><p>Commission of '+sysEsc(s.commission?.captain??'Captain')+' · '+sysEsc(s.commission?.shipName??'Brig')+' · final colours Day '+r.day+'</p><p>'+r.recovered+' harbours · '+r.relief+' supplies delivered · '+r.commerce+' trade transactions · '+r.prizes+' settled prizes · '+r.donated+' active fleet vessels · '+r.delegated+' recent delegated successes · '+r.rescues+' rescue/assistance encounters.</p><ul>'+r.officers.map(o=>'<li>'+sysEsc(o.name)+' · '+o.xp+' XP · loyalty '+o.loyalty+'</li>').join('')+'</ul><p>Your commission remains open.</p></section>';}
 function completeNationalCampaign(port){
   if(!s.warMap||port!==campaignDestination||!s.events.some(event=>event.id==='campaign-final-issued')||
     !nationalRecovery().ready||!eventOnce('campaign-final-delivered','Nation Reclaimed',0))return;
+  if(s.openingOperations)s.campaignLegacy=buildCampaignLegacy();
   record('Nation Reclaimed. The recovered Danish fleet saluted your brig at Aarhus.');
 }
 

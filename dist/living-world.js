@@ -24,17 +24,17 @@ function createLivingWorldRules(){
  const bounded=(n,min,max)=>Math.max(min,Math.min(max,Number.isSafeInteger(n)?n:0));
  function incident(raw){
   if(!raw||!Number.isInteger(raw.good)||raw.good<0||raw.good>3||!day(raw.untilDay))return null;
-  return {good:raw.good,untilDay:raw.untilDay};
+  return {good:raw.good,untilDay:raw.untilDay,kind:raw.kind==='blockade'?'blockade':'shortage'};
  }
- const incidentKey=i=>i?i.good+':'+i.untilDay:'';
+ const incidentKey=i=>i?(i.kind==='blockade'?'b:':'')+i.good+':'+i.untilDay:'';
  function spec(e){
   if(!ports.includes(e?.port)||!Number.isInteger(e.step)||!profiles[e.port][e.step])return undefined;
   const i=incident(e.incident);
-  return i?{name:'Emergency shortage relief',stakeholder:'Local relief network',kind:'cargo',good:i.good,qty:3,reward:95,effects:{supplies:12,support:4}}:profiles[e.port][e.step];
+  return i?(i.kind==='blockade'?{name:'Blockade intelligence relief',stakeholder:'Coastal pilots',kind:'intel',reward:75,effects:{presence:-8,support:6}}:{name:'Emergency shortage relief',stakeholder:'Local relief network',kind:'cargo',good:i.good,qty:3,reward:95,effects:{supplies:12,support:4}}):profiles[e.port][e.step];
  }
  function pendingIncident(s,p){
   const local=s.livingWorld.local[p],b=s.blockades?.[p];
-  if(s.harbourCampaignVersion!==2||local.done<2||b?.kind!=='shortage'||b.untilDay<s.day)return null;
+  if(s.harbourCampaignVersion!==2||local.done<2||!['shortage','blockade'].includes(b?.kind)||b.untilDay<s.day)return null;
   const i=incident(b);return i&&incidentKey(i)!==local.lastIncident?i:null;
  }
  function makeOperation(s,p){
@@ -47,7 +47,7 @@ function createLivingWorldRules(){
  function hydrate(raw){
   const b=fresh();if(raw?.version!==1)return b;
   b.enabled=raw.enabled===true;b.serial=bounded(raw.serial,0,100000000);
-  for(const p of ports){const l=raw.local?.[p];b.local[p]={done:bounded(l?.done,0,100000),favour:bounded(l?.favour,-40,40),next:day(l?.next)?l.next:1,contacts:[0,1].map(i=>bounded(l?.contacts?.[i],-40,40)),lastIncident:typeof l?.lastIncident==='string'&&/^[0-3]:[1-9][0-9]{0,5}$/.test(l.lastIncident)?l.lastIncident:''};}
+  for(const p of ports){const l=raw.local?.[p];b.local[p]={done:bounded(l?.done,0,100000),favour:bounded(l?.favour,-40,40),next:day(l?.next)?l.next:1,contacts:[0,1].map(i=>bounded(l?.contacts?.[i],-40,40)),lastIncident:typeof l?.lastIncident==='string'&&/^(?:b:)?[0-3]:[1-9][0-9]{0,5}$/.test(l.lastIncident)?l.lastIncident:''};}
   const seen=new Set(),places=new Set(),vessels=new Set();
   function read(e,active){
    const i=incident(e?.incident);
@@ -122,7 +122,7 @@ function createLivingWorldRules(){
   if(e.incident){
    l.lastIncident=incidentKey(e.incident);
    const active=s.blockades?.[e.port];
-   if(['completed','late'].includes(status)&&active?.kind==='shortage'&&incidentKey(incident(active))===l.lastIncident&&end<=e.incident.untilDay)delete s.blockades[e.port];
+   if(['completed','late'].includes(status)&&active?.kind===e.incident.kind&&incidentKey(incident(active))===l.lastIncident&&end<=e.incident.untilDay)delete s.blockades[e.port];
   }
   l.next=Math.min(99990,s.day+3);b.operations=b.operations.filter(x=>x.id!==e.id);
   const h={id:e.id,port:e.port,step:e.step,start:e.start,due:e.due,status,intel:e.intel,end,method,...(e.incident?{incident:e.incident}:{}),...(e.follows?{follows:e.follows}:{})};b.history.unshift(h);b.history=b.history.slice(0,24);return h;
@@ -181,7 +181,7 @@ const regionalEscort=typeof module!=='undefined'&&module.exports?require('./esco
 const LivingWorldRules=createLivingWorldRules();
 if(typeof module!=='undefined'&&module.exports)module.exports=LivingWorldRules;
 function recordRegionalOperation(result){
- if(result.created){record('New regional report: '+ports[result.port]+' · '+LivingWorldRules.spec(result).name+' · due day '+result.due+(result.incident?' · linked to the active wartime shortage.':result.follows?' · follow-up to operation #'+result.follows+'.':'.'));return;}
+ if(result.created){record('New regional report: '+ports[result.port]+' · '+LivingWorldRules.spec(result).name+' · due day '+result.due+(result.incident?' · linked to the active wartime disruption.':result.follows?' · follow-up to operation #'+result.follows+'.':'.'));return;}
  eventOnce('regional-operation-'+result.id,'Regional operation '+result.status,0);
  logTransaction('RegionalOperation',{port:result.port,operation:result.id,outcome:result.status,method:result.method,total:(result.reward??0)-(result.cost??0)});
  const contact=LivingWorldRules.contact(result);
@@ -221,7 +221,7 @@ function livingWorldPanel(away){
     const plan=LivingWorldRules.delegationPreview(s,e.id,kind),fee=kind==='navy'?(f>=20?15:30):150;
     return act('living-'+kind+'-'+e.id,(kind==='navy'?(t.kind==='intel'?'Request naval reconnaissance':'Request navy'):'Charter transport')+' · '+(fee+(t.kind==='fund'?t.amount:0))+' rdl.',away||!plan,'btn-secondary');
    }).join(''):'';
-  return '<article class="event-strip"><div><strong>'+ports[e.port]+' — '+t.name+'</strong><p>'+(person?sysEsc(person.name)+' · '+sysEsc(person.role)+' · trust '+trust+' · '+sysEsc(person.motivation):t.stakeholder)+' · harbour favour '+LivingWorldRules.favour(s,e.port)+' · '+progress+' · due day '+e.due+'</p><p>'+req+' · '+(reward?'Personal payment '+reward+' rdl.':'No personal payout')+'. '+(t.kind==='intel'?'Scout personally or commission a ready donated privateer/warship. Naval reconnaissance takes 3 days; no personal payout.':'Delegation takes 3 days; committed resources at risk, no personal payout.')+(e.incident?' Linked to the active shortage; timely relief ends its market disruption.':e.follows?' Follow-up to operation #'+e.follows+'.':'')+'</p>'+controls+'</div></article>';
+  return '<article class="event-strip"><div><strong>'+ports[e.port]+' — '+t.name+'</strong><p>'+(person?sysEsc(person.name)+' · '+sysEsc(person.role)+' · trust '+trust+' · '+sysEsc(person.motivation):t.stakeholder)+' · harbour favour '+LivingWorldRules.favour(s,e.port)+' · '+progress+' · due day '+e.due+'</p><p>'+req+' · '+(reward?'Personal payment '+reward+' rdl.':'No personal payout')+'. '+(t.kind==='intel'?'Scout personally or commission a ready donated privateer/warship. Naval reconnaissance takes 3 days; no personal payout.':'Delegation takes 3 days; committed resources at risk, no personal payout.')+(e.incident?' Linked to the active disruption; timely relief clears the matching event.':e.follows?' Follow-up to operation #'+e.follows+'.':'')+'</p>'+controls+'</div></article>';
  });
  const benefits={1:'20% cheaper repairs',2:'15% cheaper repairs',4:'10% lower coffee market prices',5:'1 rdl. off provision packs',6:'2 rdl. off recruitment',7:'15 rdl. extra for personal intelligence contracts'};
  const local=Object.keys(LivingWorldRules.profiles).map(p=>{const n=Number(p),templates=LivingWorldRules.profiles[p],done=b.local[p].done,gate=HarbourCampaignRules.status(s,n);return '<li><strong>'+ports[n]+'</strong> · '+Math.min(done,templates.length)+'/'+templates.length+' local objectives · favour '+LivingWorldRules.favour(s,n)+' · '+templates.map((t,i)=>(done>i?'✓ ':'○ ')+t.name+' ('+sysEsc(LivingWorldRules.contact({port:n,step:i}).name)+' · trust '+LivingWorldRules.contactTrust(s,{port:n,step:i})+')').join(' → ')+(gate?' · Liberation prerequisite '+(gate.ready?'met':'outstanding')+': '+gate.description:'')+' · '+(LivingWorldRules.localComplete(s,n)?'Unlocked: ':'Complete both and liberate: ')+benefits[n]+(HarbourCampaignRules.enabled(s)?act('living-request-'+n,'Request local report',away||!LivingWorldRules.canRequest(s,n),'btn-secondary'):'')+'</li>';}).join('');

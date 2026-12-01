@@ -399,9 +399,11 @@ function tickSeaSystems() {
   if (totalUpkeep > 0) {
     if (s.cash >= totalUpkeep) {
       s.cash -= totalUpkeep;
+      OfficerRules.adjust(s,1);
     } else {
       s.cash = 0;
       adjustMorale(-4);
+      OfficerRules.adjust(s,-8);
       record('Unable to pay officer wages (' + totalUpkeep + ' rdl.)! Crew morale drops.');
     }
   }
@@ -439,9 +441,12 @@ function systemsPanel(tabName, away) {
         const candidates=active?[OfficerRules.profile(active)??{...OFFICER_ROLES[role],tier:'Legacy officer',trait:'Established service',weakness:'None recorded'}]:OfficerRules.roster.filter(c=>c.role===role);
         for(const candidate of candidates){
           const person=active??candidate;
+          const relationship=active?OfficerRules.relation(s,active):null;
+          const story=OfficerRules.stories[person.candidateId??candidate.id];
+          const promise=relationship?'<p>Loyalty '+relationship.trust+'/100 · '+(relationship.fulfilled?'Personal promise fulfilled':relationship.pledged?'Personal promise: '+Math.min(3,Math.max(0,(active.xp??0)-relationship.baseline))+'/3 relevant XP':'Personal ambition: '+sysEsc(story??'Serve the brig'))+'</p>'+(!relationship.pledged&&!relationship.fulfilled?act('officerPromise-'+active.candidateId,'Support personal ambition',away||relationship.trust<40||(active.xp??0)>97):''):story?'<p>'+sysEsc(story)+'</p>':'';
           const current=active?officerBonus(role):candidate.bonus;
           const info=active?' · '+(active.xp||0)+' XP · '+Math.round(current*1000)/10+'% effective bonus'+(officerActiveWeakness(active)?' · Weakness active':''):' · '+Math.round(current*1000)/10+'% base bonus';
-          html+='<div class="media-card'+(active?' hired':'')+'"><div class="media-info"><strong>'+sysEsc(person.name)+' · '+sysEsc(title)+'</strong><p>'+sysEsc(candidate.tier)+info+' · '+person.upkeep+' rdl./sea day · 1 cabin</p><p>'+sysEsc(candidate.desc)+' · Perk: '+sysEsc(candidate.trait)+' · Drawback: '+sysEsc(candidate.weakness)+'</p><div class="media-actions">'+(active?act('dismissOfficer-'+role,'Dismiss',away,'btn-danger'):act('hireCandidate-'+candidate.id,'Hire · '+candidate.hireCost+' rdl.',away||!majorPort||hired.length>=officerCapacity()||s.cash<candidate.hireCost,'btn-buy'))+'</div></div></div>';
+          html+='<div class="media-card'+(active?' hired':'')+'"><div class="media-info"><strong>'+sysEsc(person.name)+' · '+sysEsc(title)+'</strong><p>'+sysEsc(candidate.tier)+info+' · '+person.upkeep+' rdl./sea day · 1 cabin</p><p>'+sysEsc(candidate.desc)+' · Perk: '+sysEsc(candidate.trait)+' · Drawback: '+sysEsc(candidate.weakness)+'</p>'+promise+'<div class="media-actions">'+(active?act('dismissOfficer-'+role,'Dismiss',away,'btn-danger'):act('hireCandidate-'+candidate.id,'Hire · '+candidate.hireCost+' rdl.',away||!majorPort||hired.length>=officerCapacity()||s.cash<candidate.hireCost,'btn-buy'))+'</div></div></div>';
         }
       }
       html+='</div>';return html;
@@ -536,7 +541,7 @@ function systemsAction(a) {
     if (s.cash < cost || (s.morale ?? 75) >= 100) return false;
     s.cash -= cost;
     advance(1);
-    adjustMorale(15);
+    adjustMorale(15);OfficerRules.adjust(s,5);
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');
     record('Granted shore leave in ' + ports[s.p] + ' (-' + cost + ' rdl., +15 morale).');
     return true;
@@ -547,12 +552,13 @@ function systemsAction(a) {
     const cost = sharePlunderCost();
     if (s.cash < cost || (s.morale ?? 75) >= 100) return false;
     s.cash -= cost;
-    adjustMorale(12);
+    adjustMorale(12);OfficerRules.adjust(s,4);
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');
     record('Shared a purse of ' + cost + ' rdl. with the crew (+12 morale).');
     return true;
   }
 
+  if(a.startsWith('officerPromise-')){const officer=s.officers.find(o=>o.candidateId===a.slice('officerPromise-'.length));if(officer&&OfficerRules.pledge(s,officer))record('Promised to support '+officer.name+' in their personal ambition.');return true;}
   if(a.startsWith('hireCandidate-')||(s.openingOperations&&a.startsWith('hireOfficer-'))){
     const id=a.startsWith('hireCandidate-')?a.slice('hireCandidate-'.length):OfficerRules.candidate(a.slice('hireOfficer-'.length))?.id;
     const o=OfficerRules.hire(s,id,officerCapacity(),isMajorOfficerPort(s.p));

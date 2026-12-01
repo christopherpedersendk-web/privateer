@@ -7,7 +7,7 @@ function createEquipmentRules(){
  const active=s=>!!s.brig;
  const items=s=>s.treasures??[];
  const owner=(s,id)=>s.officers?.find(o=>o.id===id);
- const compatible=(s,t,id)=>t?.type==='instrument'&&(id==='captain'||owner(s,id)?.role===roles[stat(t.stat)]);
+ const compatible=(s,t,id)=>t?.type==='instrument'&&Object.hasOwn(roles,stat(t.stat))&&(id==='captain'||!!owner(s,id)&&owner(s,id).role===roles[stat(t.stat)]);
  const assigned=(s,id)=>items(s).filter(t=>t.owner===id&&compatible(s,t,id));
  const capacity=id=>id==='captain'?captainSlots:1;
  const locker=s=>items(s).filter(t=>!t.owner&&!t.overflow).length;
@@ -19,7 +19,7 @@ function createEquipmentRules(){
    seen.add(h.id);history[h.id]={id:h.id,name:String(h.name??'Book').slice(0,120),reader:String(h.reader??'captain').slice(0,120),day:Number.isSafeInteger(h.day)?Math.max(1,Math.min(s.day,h.day)):s.day};
   }
   const sources=new Map((Array.isArray(raw?.treasures)?raw.treasures:[]).filter(t=>t&&typeof t.id==='string').map(t=>[t.id,t]));
-  const taken={};let count=0;const kept=[];
+  const taken=Object.create(null);let count=0;const kept=[];
   for(const t of items(s)){
    if(t.type==='book'&&t.studied&&!seen.has(t.id)){seen.add(t.id);history[t.id]={id:t.id,name:t.name,reader:'captain',day:s.day};}
    if(seen.has(t.id)||kept.some(k=>k.id===t.id))continue;
