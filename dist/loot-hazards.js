@@ -108,22 +108,46 @@ function scuttleSalvagePreview(f) {
 }
 
 function scuttleSalvage(f) {
-  const sal = scuttleSalvagePreview(f);
+  const sal = scuttleSalvagePreview(f),before=commandSnapshot(),beforeAmmo=s.ammo.slice();
   s.crew = Math.min(crewCapacity(), s.crew + sal.crewGain);
   s.hull = Math.min(maxHull(), Math.round(s.hull + sal.hullGain));
   s.rigging = Math.min(100, Math.round(s.rigging + sal.rigGain));
   s.ammo[0] = Math.min(BALANCE.ammoCap, (s.ammo[0] || 0) + sal.roundGain);
   s.ammo[1] = Math.min(BALANCE.ammoCap, (s.ammo[1] || 0) + sal.chainGain);
   s.ammo[2] = Math.min(BALANCE.ammoCap, (s.ammo[2] || 0) + sal.grapeGain);
-  const parts = [];
-  if (sal.hullGain > 0) parts.push('+' + sal.hullGain + ' hull');
-  if (sal.rigGain > 0) parts.push('+' + sal.rigGain + '% rigging');
-  if (sal.crewGain > 0) parts.push('+' + sal.crewGain + ' sailors');
-  if (sal.shotGain > 0) parts.push('+' + sal.shotGain + ' shot');
-  const summary = parts.length ? 'Salvaged ' + parts.join(', ') + '.' : 'Wreck stripped; ship already at full trim.';
+  const after=commandSnapshot(),rows=[
+    ['Hull salvaged',Math.max(0,Math.round(after.hull-before.hull)),' hull points'],
+    ['Rigging restored',Math.max(0,Math.round(after.rigging-before.rigging)),'% rigging'],
+    ['Sailors recruited',Math.max(0,after.crew-before.crew),' sailors'],
+    ...s.ammo.slice(0,3).map((n,i)=>[shots[i],Math.max(0,n-beforeAmmo[i]),' rounds'])
+  ].filter(([,n])=>n>0);
+  f.salvageRows=rows.map(([label,n,unit])=>[label,'+'+n+unit]);
+  if(!rows.length)f.salvageRows=[['Salvage result','No additional stores or repairs could be taken aboard']];
+  const summary = rows.length ? 'Salvaged '+rows.map(([label,n,unit])=>'+'+n+unit+(unit===' rounds'?' '+label.toLowerCase():'')).join(', ')+'.' : 'Wreck stripped; no additional supplies or repairs gained.';
   finish(f.name + ' scuttled. ' + summary);
 }
 
+function victoryRewardRows(f){
+  if(!f)return [];
+  const rows=[],captain=s.prisoners.find(p=>p.id==='cap-'+f.id),item=s.treasures.find(t=>t.id==='tr-'+f.id),guest=s.guests.find(g=>g.id==='guest-'+f.id);
+  if(captain)rows.push(['Captain captured',captain.name+' · aboard your brig · ransom '+captain.ransom+' rdl. or '+captain.service+' Crown service']);
+  if(item)rows.push([item.type==='book'?'Book recovered':'Equipment recovered',item.name+' · '+(item.type==='book'?'Read in port for a skill or compatible officer XP':'Equip for +'+Math.round(item.bonus*100)+'% '+statLabel(item.stat))+' · value '+item.value+' rdl.']);
+  const pending=EquipmentRules.pending(s,f);
+  if(pending)rows.push(['Cabin find — choice required',pending.name+' · not yet taken; locker full']);
+  if(f.lootDecision)rows.push(['Loot decision',f.lootDecision]);
+  if(guest)rows.push(['Passenger rescued',guest.name+' · deliver to '+ports[guest.dest]+' by day '+guest.deadline+' · '+guest.ransom+' rdl. on delivery']);
+  const dispatch=s.dispatches.find(d=>d.id==='intel-'+f.id);
+  if(dispatch)rows.push(['Naval intelligence','Recovered · file by day '+dispatch.expires]);
+  for(const bounty of f.victoryBounties??[])rows.push(['Bounty paid',bounty.name+' · +'+bounty.reward+' rdl. already received']);
+  if(Number.isFinite(f.victoryMorale)&&f.victoryMorale>0)rows.push(['Crew morale','+'+f.victoryMorale+' points']);
+  return rows;
+}
+function victoryRewardsPanel(f){
+  const rows=victoryRewardRows(f);
+  return '<section class="victory-gains" aria-label="Victory gains"><h3>Victory — rewards secured</h3>'+
+    (rows.length?'<dl class="command-readings">'+rows.map(([label,value])=>'<div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div>').join('')+'</dl>':'<p>The enemy has surrendered. No additional cabin loot or bounty was recovered.</p>')+
+    (rows.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Your gains are aboard. Manage prisoners, books and equipment in Ship → Equipment and books.</p>':'')+'</section>';
+}
 function onEnemySurrender(f) {
   if (!f) return;
   s.prisoners ??= [];

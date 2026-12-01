@@ -1147,3 +1147,12 @@ test('F4 voyage preparation shows exact quote and executes once from the harbour
  expect(await page.evaluate(()=>({cash:s.cash,hull:s.hull,rigging:s.rigging,guns:s.damagedGuns}))).toEqual({cash:before.cash-before.quote.total,hull:100,rigging:100,guns:0});
  await expect(prep.locator('[data-action=f4-prepare]')).toBeDisabled();
 });
+
+test('victory reveals actual captured captain and book immediately, and prize dispatch preserves the receipt',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
+ // Seed only the encounter and real loot ledger; use normal prize dispatch and acknowledgement controls.
+ await page.evaluate(()=>{s.fight={...newBattle(),id:77,name:'Test prize',kind:'British warship',level:4,surrender:true,h:50};s.prisoners.push({id:'cap-77',name:'Captain Finch',shipName:'Test prize',kind:'British warship',level:4,ransom:220,service:33,capturedDay:s.day});EquipmentRules.admit(s,{id:'tr-77',type:'book',name:'Soundings Atlas',stat:'sailing',bonus:.05,value:75});render();});
+ const gains=page.locator('[aria-label="Victory gains"]');await expect(gains).toContainText('Captain Finch');await expect(gains).toContainText('Soundings Atlas');await expect(gains).toContainText('220 rdl.');
+ await page.locator('[data-action=take]').click();const report=page.locator('#commandReport');await expect(report).toContainText('Prize dispatched');await expect(report).toContainText('Captain Finch');await expect(report).toContainText('Soundings Atlas');await expect(report).toContainText('payment not yet received');
+ await page.reload();await expect(report).toContainText('Soundings Atlas');await report.locator('[data-action=dismissCommandReport]').click();await expect(report).toBeHidden();
+});

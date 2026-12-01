@@ -185,6 +185,7 @@ function recordRegionalOperation(result){
  eventOnce('regional-operation-'+result.id,'Regional operation '+result.status,0);
  logTransaction('RegionalOperation',{port:result.port,operation:result.id,outcome:result.status,method:result.method,total:(result.reward??0)-(result.cost??0)});
  const contact=LivingWorldRules.contact(result);
+ if(['completed','late','lost','missed'].includes(result.status))setCommandReport('Regional mission '+result.status,ports[result.port]+' · '+LivingWorldRules.spec(result).name,[['Outcome',result.status],['Method',result.method??'Not completed'],['Cash received',(result.reward??0)+' rdl.'],...(contact?[['Stakeholder',contact.name]]:[])]);
  record(ports[result.port]+' · '+LivingWorldRules.spec(result).name+' · '+result.status+'.'+(result.reward?' Earned '+result.reward+' rdl.':'')+(contact&&['completed','late'].includes(result.status)?' '+contact.name+': '+contact.thanks:''));
 }
 function advanceLivingWorld(){for(const result of LivingWorldRules.advance(s))recordRegionalOperation(result);}

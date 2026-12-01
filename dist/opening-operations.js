@@ -185,6 +185,7 @@ function settleOpeningOperation(id,port){
   eventOnce('opening-'+id,'Opening operation '+result.status,result.reward);
   logTransaction('OpeningOperation',{port,operation:id,quantity:result.grain+result.timber,total:result.reward});
   record((id==='storm'?'Helsingør relief delivered':'Aarhus resistance gold handed over')+' · '+result.reward+' rdl. · '+(result.late?'late':'on time')+'.');
+  setCommandReport('Mission completed',(id==='storm'?'Helsingør storm relief delivered':'Aarhus resistance gold handed over')+' · '+result.reward+' rdl.',[['Cash received',result.reward+' rdl.'],['Delivery',result.late?'Late':'On time'],['Cargo delivered',id==='storm'?'4 grain + 2 timber':'Sealed gold consignment']]);
   advanceLivingWorld();
   return result;
 }

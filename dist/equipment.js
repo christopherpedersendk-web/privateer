@@ -93,7 +93,7 @@ function pendingLootPanel(){
 }
 function equipmentAction(a){
  if(!EquipmentRules.active(s))return false;
- if(a==='gear-leave-loot'||a==='gear-keep-loot'||a.startsWith('gear-replace-')){let id;try{id=a==='gear-leave-loot'?null:a==='gear-keep-loot'?'':decodeURIComponent(a.slice('gear-replace-'.length));}catch{return true;}const result=EquipmentRules.resolveLoot(s,id);if(result)record((result.kept?'Kept '+result.kept+'. ':'')+(result.left?'Left '+result.left+' aboard.':''));return true;}
+ if(a==='gear-leave-loot'||a==='gear-keep-loot'||a.startsWith('gear-replace-')){let id;try{id=a==='gear-leave-loot'?null:a==='gear-keep-loot'?'':decodeURIComponent(a.slice('gear-replace-'.length));}catch{return true;}const result=EquipmentRules.resolveLoot(s,id);if(result){s.fight.lootDecision=(result.kept?'Kept '+result.kept+'. ':'')+(result.left?'Left '+result.left+' aboard.':'');record(s.fight.lootDecision);}return true;}
  let m=/^gear-(assign|study)-([^|]+)\|(.+)$/.exec(a),stow=/^gear-stow-(.+)$/.exec(a);
  if(!m&&!stow&&!a.startsWith('equip-')&&!a.startsWith('study-'))return false;
  let id,reader='captain';try{if(m){reader=decodeURIComponent(m[2]);id=decodeURIComponent(m[3]);}else if(stow)id=decodeURIComponent(stow[1]);else id=a.slice(6);}catch{return true;}

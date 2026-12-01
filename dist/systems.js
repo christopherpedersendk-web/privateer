@@ -364,6 +364,7 @@ function onSystemsVictory(f) {
     if (match) {
       b.claimed = true;
       s.cash += b.reward;
+      (f.victoryBounties??=[]).push({name:b.captainName,reward:b.reward});
       adjustMorale(6);
       record('Bounty claimed for ' + b.captainName + ' (+' + b.reward + ' rdl., +6 morale)!');
     }

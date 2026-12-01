@@ -74,7 +74,8 @@ function royalService(id,points,reason) {
   const earned=Math.floor(s.standing/BALANCE.servicePerGrant);
   const grants=Math.max(0,earned-s.claimedService);
   s.claimedService=earned;s.grants+=grants;
-  record(reason+' · +'+points+' Crown service'+(grants?' · '+grants+' royal training grant(s)':'')+'.');
+  const summary=reason+' · +'+points+' Crown service'+(grants?' · '+grants+' royal training grant(s)':'')+'.';
+  record(summary);if(grants)setCommandReport('Royal reward granted',summary,[['Crown service','+'+points],['Training grants','+'+grants+' · spend in Campaign']]);
   return true;
 }
 function logTransaction(type,values) {
@@ -301,10 +302,11 @@ function trackPrizes() {
     if(p.status==='In transit'&&s.day>=p.due) {
       p.status=p.lost?'Lost at sea':p.faction==='Neutral'?'Rejected':'Awaiting collection';
       record(p.name+' · '+p.status+'.');
+      setCommandReport('Prize arrival',p.name+' · '+p.status+'.',[['Vessel',p.name],['Outcome',p.status],['Next step',p.status==='Awaiting collection'?'Return to Copenhagen and settle at the prize court.':p.status==='Rejected'?'Prize rejected; crew returned where possible.':'Prize lost at sea; no payout.']]);
     }
     if(p.status==='Rejected'&&!p.returned) {s.crew=Math.min(crewCapacity(),s.crew+p.crew);p.returned=true;}
     if(p.status!=='Awaiting collection'||s.p!==0||s.voyage||s.fight)continue;
-    if(s.warMap){p.status='Adjudicated';record(p.name+' cleared by the prize court. Choose a disposition in Crown.');continue;}
+    if(s.warMap){p.status='Adjudicated';record(p.name+' cleared by the prize court. Choose a disposition in Campaign.');setCommandReport('Prize ready for settlement',p.name+' cleared by the prize court.',[['Next step','Campaign → Danish navy and prize court: sell, donate or assign'],['Estimated value',p.value+' rdl. · not yet paid']]);continue;}
     settleDeliveredPrize(p,'sell');
   }
 }
@@ -325,7 +327,8 @@ function settleDeliveredPrize(p,disposition){
     s.cash+=netPayout;
     logTransaction('Prize',{prize:p.id,total:netPayout,debtRepaid});
     if(disposition==='sell'&&(p.kind==='British warship'||p.level>=7))royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
-    GameAudio.play('prize');record(p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.');
+    GameAudio.play('prize');const summary=p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.';
+    record(summary);setCommandReport('Prize settled',summary,[['Disposition',disposition],['Cash received',netPayout+' rdl.'],['Debt repaid',debtRepaid+' rdl.'],['Crew returned',p.rejoinedCrew],['Discharged ashore',p.dischargedCrew??0]]);
 }
 function demandSurrender() {
   const f=s.fight;if(!f||f.surrender||paused)return false;
@@ -367,7 +370,9 @@ function surrender() {
     record('English naval intelligence recovered from '+f.name+'. File within twelve days.');
   }
   if(typeof onEnemySurrender==='function')onEnemySurrender(f);
+  const moraleBefore=s.morale;
   if(typeof onSystemsVictory==='function')onSystemsVictory(f);
+  f.victoryMorale=Math.max(0,Math.round(s.morale-moraleBefore));
   tip='The enemy has struck its colours.';render();
 }
 function resolvePrize(action) {
@@ -732,7 +737,16 @@ function voyageStep(dt) {
   const repairOrder=FieldRiggingRules.order(s.fieldRiggingOrder);
   const repairBefore=s.rigging;
   FieldRiggingRules.step(s,dt,officerBonus('navigator')+officerBonus('carpenter'));
-  if(s.openingOperations&&repairOrder&&s.rigging>repairBefore&&!s.fieldRiggingOrder)awardOfficerXp(1,'carpenter');
+  if(repairOrder&&s.rigging>repairBefore&&!s.fieldRiggingOrder){
+    if(s.openingOperations)awardOfficerXp(1,'carpenter');
+    const before=Number.isFinite(s.repairStartedAt)?s.repairStartedAt:repairBefore;
+    delete s.repairStartedAt;
+    const summary='Emergency rigging repairs complete · '+Math.round(s.rigging)+'%.';
+    record(summary);setCommandReport('Emergency repairs complete',summary,[['Rigging restored',Math.floor(before)+'% → '+Math.round(s.rigging)+'%'],['Sailing condition','Full restoration still requires a harbour']]);
+  }else if(!repairOrder&&repairBefore<35&&s.rigging>=35){
+    const summary='Emergency recovery complete · rigging restored to 35%.';
+    record(summary);setCommandReport('Emergency recovery complete',summary,[['Rigging','35% · crew repairs can restore more']]);
+  }
   updateDockPrompt(v);
   updateShadowCourse(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);

@@ -161,6 +161,8 @@ function setCommandReport(title, summary, rows) {
   if (!s.brig) return;
   commandReport = {title, summary, rows, day:s.day};
   s.commandReports = [commandReport,...s.commandReports].slice(0,50);
+  s.unreadCommandReports=Math.min(10,(s.unreadCommandReports??0)+1);
+  updateCommandReportDisplay();
 }
 
 function commandReportDetails({summary,rows}) {
@@ -170,14 +172,15 @@ function commandReportDetails({summary,rows}) {
 }
 
 function commandReportPanel() {
-  if (!s.brig || !commandReport) return '';
-  return '<section class="passage-report"><h3>' + commandText(commandReport.title) + '</h3>' +
-    commandReportDetails(commandReport) + act('dismissCommandReport','Dismiss report') + '</section>';
+  if (!s.brig || !s.unreadCommandReports || !s.commandReports.length) return '';
+  const latest=s.commandReports[0],earlier=s.commandReports.slice(1,s.unreadCommandReports);
+  return '<section class="passage-report"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
+    commandReportDetails(latest)+(earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
 }
 
 function commandReportHistory() {
   if (!s.brig || !s.commandReports.length) return '';
-  return '<section class="command-report-history"><h2>Engagements and blockade runs</h2>' +
+  return '<section class="command-report-history"><h2>Voyage outcomes and rewards</h2>' +
     s.commandReports.map(report => '<details><summary>Day ' + report.day + ' · ' +
       commandText(report.title) + ' · ' + commandText(report.summary) + '</summary>' +
       commandReportDetails(report) + '</details>').join('') + '</section>';
@@ -195,6 +198,7 @@ function commandAction(action) {
   }
   if (action === 'dismissCommandReport') {
     commandReport = null;
+    s.unreadCommandReports=0;
     return true;
   }
   return false;
@@ -206,14 +210,19 @@ function renderCommandContext() {
   document.body.dataset.ordersCollapsed = String(ordersCollapsed);
   updateCommandWarning();
   updateF4Tracker();
-  el('commandReport').innerHTML = commandReportPanel();
-  el('commandReport').hidden = !s.brig || !commandReport || !!(s.fight || s.smuggle || s.harbour);
+  updateCommandReportDisplay();
   const layer = el('chartLayer');
   layer.hidden = !s.brig;
   if (!layer.innerHTML) layer.innerHTML = chartLayerOptions();
   layer.value = chartLayer;
 }
 
+function updateCommandReportDisplay(){
+  const node=el('commandReport');if(!node)return;
+  const html=commandReportPanel();
+  if(node.dataset.message!==html){node.dataset.message=html;node.innerHTML=html;}
+  node.hidden=!html||!!(s.fight||s.smuggle||s.harbour);
+}
 function updateCommandWarning() {
   const warning = commandWarning();
   const node = el('commandWarning');

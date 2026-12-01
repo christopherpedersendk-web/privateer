@@ -14,7 +14,7 @@ const GameSave = (() => {
     return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,openingOperations:options?.modular?OpeningRules.fresh():null,livingWorld:options?.modular?LivingWorldRules.fresh():null,maritimeBook:options?.modular?MaritimeRules.fresh():null,harbourCampaignVersion:options?.modular?2:0,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
-      prizes:[],dispatches:[],events:[],transactions:[],commandReports:[],observations:{},marketBook:{},reports:{},serial:0,
+      prizes:[],dispatches:[],events:[],transactions:[],commandReports:[],unreadCommandReports:0,observations:{},marketBook:{},reports:{},serial:0,
       equipmentVersion:options?.modular?1:0,readHistory:[],officerRelationships:{},officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
       rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
@@ -24,10 +24,10 @@ const GameSave = (() => {
   function hydrateCommandReports(reports) {
     if(!Array.isArray(reports))return [];
     return reports.slice(0,50).flatMap(report=>{
-      if(!['Engagement report','Blockade report'].includes(report?.title)||
+      if(!['Engagement report','Blockade report','Salvage recovered','Rescue successful','Emergency repairs started','Emergency repairs complete','Emergency recovery complete','Prize arrival','Prize ready for settlement','Prize settled','Royal reward granted','Commission completed','Mission completed','Regional mission completed','Regional mission late','Regional mission lost','Regional mission missed'].includes(report?.title)||
         typeof report.summary!=='string'||!Number.isSafeInteger(report.day)||report.day<1||
         !Array.isArray(report.rows))return [];
-      const rows=report.rows.slice(0,12).filter(row=>Array.isArray(row)&&row.length===2&&
+      const rows=report.rows.slice(0,24).filter(row=>Array.isArray(row)&&row.length===2&&
         typeof row[0]==='string'&&(typeof row[1]==='string'||Number.isFinite(row[1])))
         .map(([label,value])=>[label.slice(0,80),String(value).slice(0,160)]);
       return [{title:report.title,summary:report.summary.slice(0,600),day:report.day,rows}];
@@ -70,6 +70,7 @@ const GameSave = (() => {
     for(const key of ['cash','debt','day','crew','grain','standing','rank','grants','serial','clock','claimedService','damagedGuns'])value[key]=Math.floor(number(raw[key],value[key]));
     value.day=Math.max(1,value.day);value.rank=Math.min(3,value.rank);value.crew=Math.min(72,Math.max(6,value.crew));value.clock%=85;
     value.commandReports=hydrateCommandReports(raw.commandReports).filter(report=>report.day<=value.day);
+    value.unreadCommandReports=Number.isSafeInteger(raw.unreadCommandReports)?Math.max(0,Math.min(10,value.commandReports.length,raw.unreadCommandReports)):0;
     value.fieldRiggingOrder=FieldRiggingRules.order(raw.fieldRiggingOrder);
     value.hull=number(raw.hull,100,1,135);value.rigging=number(raw.rigging,100,1,100);value.speed=number(raw.speed,1,0,1);
     value.fits=[0,1,2].map(i=>!!raw.fits?.[i]);value.hull=Math.min(value.hull,value.fits[1]||raw.brig?.layout?.reinforcement===1?135:100);
@@ -194,6 +195,8 @@ const GameSave = (() => {
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
     if(value.expeditionBook&&!value.voyage)value.expeditionBook.active=null;
     if(!value.voyage||value.fight)value.fieldRiggingOrder=0;
+    value.repairStartedAt=value.fieldRiggingOrder&&Number.isFinite(raw.repairStartedAt)?Math.max(0,Math.min(value.rigging,raw.repairStartedAt)):null;
+    if(value.fight){value.fight.victoryBounties=(Array.isArray(raw.fight?.victoryBounties)?raw.fight.victoryBounties:[]).slice(0,12).filter(b=>typeof b?.name==='string'&&Number.isFinite(b.reward)&&b.reward>=0).map(b=>({name:b.name.slice(0,120),reward:Math.min(100000,b.reward)}));value.fight.lootDecision=typeof raw.fight?.lootDecision==='string'?raw.fight.lootDecision.slice(0,300):null;value.fight.victoryMorale=number(raw.fight?.victoryMorale,0,0,100);}
     const mission=raw.smuggle?.mission;
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
       covertApproachAvailable(mission.port,value.warMap,value.openingOperations,value.livingWorld,value.harbourCampaignVersion)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;

@@ -58,7 +58,13 @@ function campaignAction(a){
   if(openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
-    if(FieldRiggingRules.start(s,material))record(material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.');
+    const before=s.rigging;
+    if(FieldRiggingRules.start(s,material)){
+      s.repairStartedAt=before;
+      const summary=material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.';
+      record(summary);
+      setCommandReport('Emergency repairs started',summary,[['Rigging',Math.floor(before)+'% → target '+s.fieldRiggingOrder+'%'],['Canvas used',material?'1 crate':'None'],['Status','Repairs continue while sailing; not yet complete']]);
+    }
     return true;
   }
   if(s.brig&&brigAction(a))return true;

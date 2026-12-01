@@ -103,9 +103,14 @@ function maritimeAction(a){
  const t=MaritimeRules.definition(e);
  eventOnce('maritime-'+e.id,'Maritime encounter '+v.status,0);
  logTransaction('MaritimeEncounter',{incident:e.id,port:t.port,outcome:v.status,crew:v.crew,food:v.food,canvas:v.canvas,cargo:v.cargo,total:0});
- record(v.status==='rescued'?v.crew+' rescued sailors volunteered to join the brig. Used one provision sack.':
+ const summary=v.status==='rescued'?v.crew+' rescued sailors volunteered to join the brig. Used one provision sack.':
   v.status==='assisted'?'Repaired and provisioned the disabled boat. Its crew can reach shelter. Used one canvas crate and two provision sacks.':
-  'Recovered '+v.quantity+' abandoned cargo crates. Unrecovered cargo was left behind.');
+  'Recovered '+v.quantity+' abandoned cargo crates. Unrecovered cargo was left behind.';
+ record(summary);
+ setCommandReport(v.status==='salvaged'?'Salvage recovered':'Rescue successful',summary,[
+  ['Encounter',t.name],...(v.crew?[['Sailors joined','+'+v.crew]]:[]),...(v.food?[['Provisions used',v.food+' sacks']]:[]),
+  ...(v.canvas?[['Canvas used',v.canvas+' crate']]:[]),...v.cargo.flatMap((n,i)=>n?[['Cargo recovered',n+' '+goods[i].toLowerCase()+' crates']]:[])
+ ]);
  return true;
 }
 function maritimeReportsPanel(){
