@@ -155,7 +155,7 @@ function orders(){
   const rb=el('routeBar');
   if(rb&&(docked||s.fight||s.harbour||s.smuggle))rb.innerHTML='';
   let v=s.voyage,f=s.fight,helm=el('helm');
-  el('chartTitle').textContent=planning?'Kattegat · Passage planning':docked?'In harbour':f?'Battle waters':'Kattegat';
+  el('chartTitle').textContent=planning?'Kattegat · Plan your voyage':docked?'In harbour':f?'Battle waters':'Kattegat';
   helm.innerHTML='';
   let o=el('orders');
   if(docked){
@@ -266,13 +266,12 @@ function orders(){
       +'<div class="combat-actions">'
         +'<div id="slotBrace" class="tactical-slot" data-state="ready">'+act('brace','Brace [B]',false,'btn-amber')+'<span class="cd-bar"><i id="cdBrace"></i></span></div>'
         +'<div id="slotBoard" class="tactical-slot" data-state="locked">'+act('board','Board [E]',false,'btn-danger')+'<span class="cd-bar"><i id="cdBoard"></i></span></div>'
-        +'<div id="slotParley" class="tactical-slot" data-state="locked">'+act('parley','Parley',false,'btn-info')+'<span class="cd-bar"><i id="cdParley"></i></span></div>'
-        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')
-        +(s.warMap?act('battleBroadside','Hold broadside angle',false,'btn-secondary')+
-          act('battleRigging','Target rigging',false,'btn-secondary')+
-          act('battleDisengage','Disengage',false,'btn-secondary'):'')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
+        +'<div id="slotParley" class="tactical-slot" data-state="locked">'+act('parley','Demand surrender',false,'btn-info')+'<span class="cd-bar"><i id="cdParley"></i></span></div>'
+        +'<div id="slotClose" class="tactical-slot" data-state="ready">'+act('close','Close alongside',false,'btn-secondary')+'<span class="cd-bar"><i id="cdClose"></i></span></div>'
+        +(s.warMap?act('battleDisengage','Disengage',false,'btn-secondary')+
+          '<details class="combat-options"><summary>More tactics</summary>'+act('battleBroadside','Hold broadside angle',false,'btn-secondary')+act('battleRigging','Target rigging',false,'btn-secondary')+'</details>':'')
       +'</div>'
-      +'<p id="battleStats" class="combat-tactical"></p>'
+      +'<p id="battleDecision" class="meta" aria-live="off"></p><p id="battleStats" class="combat-tactical"></p>'
       +'<p class="meta combat-keys keys-hint">Space Fire · 1–4/C Ammo · B Brace · E Board · W/S/↑↓ Sails · P Pause</p>'
       +'<p id="seaNote" class="meta"></p>';
     helm.innerHTML=helmControls(true);
@@ -504,13 +503,14 @@ function updateSailingHud(){
   updateMaritimeActions();
   updateEscortActions();
   const scout=el('orders').querySelector('[data-action="living-scout"]');
-  if(scout)scout.disabled=!regionalScoutTarget();
+  if(scout){scout.disabled=!regionalScoutTarget();if(s.brig)scout.hidden=scout.disabled;}
   const repair=el('riggingRepairStatus');
-  if(repair)repair.textContent=FieldRiggingRules.status(s);
+  if(repair){repair.textContent=FieldRiggingRules.status(s);if(s.brig)repair.hidden=s.rigging>=100&&!s.fieldRiggingOrder;}
   for(const [action,material] of [['fieldRiggingCrew',false],['fieldRiggingCanvas',true]]){
     const button=el('orders').querySelector('[data-action="'+action+'"]');
-    if(button)button.disabled=!FieldRiggingRules.canOrder(s,material);
+    if(button){button.disabled=!FieldRiggingRules.canOrder(s,material);if(s.brig)button.hidden=button.disabled;}
   }
+  const rationButton=el('orders').querySelector('[data-action="halfRations"]');if(rationButton&&s.brig)rationButton.hidden=!s.halfRations&&tel.provisionsDays>Math.max(3,Math.ceil(tel.estDays)+1);
   const routeBar=el('routeBar');
   const lowProv=tel.provisionsDays<=2||tel.provisionsDays<Math.ceil(tel.estDays);
   const wxTag=tel.inFog?'<span class="route-pill route-fog">Fog</span>'
@@ -670,6 +670,7 @@ function updateCombatHud(){
   setSlot('slotBoard','cdBoard',boardState,boardPct);
   setSlot('slotParley','cdParley',parleyState,parleyPct);
   setSlot('slotClose','cdClose',closeState,closeState==='active'?100:0);
+  if(s.brig){for(const [id,state,action] of [['slotBoard',boardState,'board'],['slotParley',parleyState,'parley']]){const slot=el(id);if(slot){slot.hidden=state==='locked';const button=slot.querySelector('[data-action="'+action+'"]');if(button)button.disabled=state!=='ready';}}const hint=el('battleDecision');if(hint)hint.textContent=telegraphUrgent?'Enemy preparing a broadside — brace now.':canBoard?'Boarding opportunity: close and matched speed.':canParley?'Enemy weakened — demand surrender.': 'Weaken the enemy or close alongside to board. Disengage if necessary.';}
 }
 
 function angleToward(p,a,max){p.angle+=Math.max(-max,Math.min(max,wrap(a-p.angle)))}

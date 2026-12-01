@@ -5,8 +5,8 @@ function f4NavButton(t,label){return '<button data-tab="'+t+'"'+(tab===t?' aria-
 function f4WorkspaceLinks(){
  if(!s.brig)return '';
  const links=tab==='Market'||tab==='Tavern'?[['Market','Trade & preparation'],['Tavern','Tavern and rumours']]:
- ['Shipyard','Crew','Armoury','Cabin'].includes(tab)?[['Shipyard','Refit and repairs'],['Crew','Crew and officers'],['Armoury','Ammunition'],['Cabin','Equipment and books']]:
- ['Crown','Journal','Logbook'].includes(tab)?[['Crown','Missions and navy'],['Journal','Career reports'],['Logbook','Captain’s log']]:[];
+ ['Shipyard','Crew','Armoury','Cabin'].includes(tab)?[['Shipyard','Ship configuration'],['Crew','Crew, officers & equipment'],['Armoury','Ammunition'],['Cabin','Cabin & prisoners']]:
+ ['Crown','Journal','Logbook'].includes(tab)?[['Crown','Missions and navy'],['Journal','Results and career'],['Logbook','Captain’s log']]:[];
  return links.length?'<div class="f4-task-links" aria-label="Related tasks">'+links.filter(([t])=>t!==tab).map(([t,label])=>f4NavButton(t,label)).join('')+'</div>':'';
 }
 function f4Goal(){

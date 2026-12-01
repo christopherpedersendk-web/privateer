@@ -487,7 +487,9 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await expect.poll(() => page.evaluate(() => JSON.stringify(s.brig))).toBe(original);
   await capture('08-refit-rejected');
   await action('brig-reset').click();
+  if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
   await action('brig-less-berths').click();
+  if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
   await action('brig-more-cargo').click();
   await action('brig-release').click();
   await action('brig-release').click();
@@ -553,7 +555,8 @@ test('commissioned encounter and combat result expose actual state', async ({ pa
   await expect(page.locator('#commandReport')).toContainText('Prize crew');
   await page.screenshot({path:testInfo.outputPath('19-combat-result.png')});
   await page.reload();
-  await page.locator('#ledgerToggle').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  if(!await page.locator('.command-nav').isVisible())await page.locator('#ledgerToggle').click();
   await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   const archived = page.locator('.command-report-history summary', {hasText:'Engagement report'});
   await expect(archived).toHaveCount(1);
@@ -651,7 +654,9 @@ test('configures the commissioned brig with normal desktop and touch controls', 
       await press(page.locator('#restartDialog button[value=restart]'));
       await press(page.getByRole('button', { name: 'Ship', exact: true }));
       await expect(page.locator('#panel')).toContainText('100/100 SSU allocated');
+      if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
       await press(action('brig-less-berths'));
+      if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
       await press(action('brig-more-cargo'));
       await expect(action('brig-confirm')).toBeDisabled();
       await press(action('brig-release'));
@@ -755,6 +760,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await action('brig-expand').click();
   await expect(page.locator('#panel')).toContainText('100/130 SSU allocated');
   await testInfo.attach('Expanded brig at Helsingor',{body:await page.screenshot(),contentType:'image/png'});
+  if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
   await action('brig-more-cargo').click();
   await action('brig-confirm').click();
   await page.reload();
@@ -1084,6 +1090,7 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
  await page.getByRole('button',{name:'Ship',exact:true}).click();
  const panel=page.locator('#panel'),action=name=>panel.locator('[data-action="'+name+'"]');
+ if(!await page.locator('#f4-advanced-refit').evaluate(d=>d.open))await page.locator('#f4-advanced-refit summary').click();
  await action('brig-more-guns').click();
  await expect(panel).toContainText('Automatically freed 4 SSU');
  expect(await page.evaluate(()=>currentRefit().proposed.cargo)).toBe(28);
@@ -1114,6 +1121,7 @@ test('F3.1 harbour goals guide a fresh captain to a real supply route and show r
 
 test('F3.2 cabin equips a real instrument and consumes a book once through the UI',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  // Seed only acquired loot; use the actual UI for assigning, reading and saving.
  await page.evaluate(()=>{EquipmentRules.admit(s,{id:'book-test',type:'book',name:'Soundings Atlas',stat:'sailing',value:75,bonus:.05});EquipmentRules.admit(s,{id:'tool-test',type:'instrument',name:'Brass Sextant',stat:'sailing',value:110,bonus:.08});render();});
  await page.getByRole('button',{name:'Ship',exact:true}).click();await page.locator('#panel [data-tab=Cabin]').click();
@@ -1141,6 +1149,7 @@ test('F4 opening objective leads to exact manifest and voyage without submenu na
 });
 test('F4 voyage preparation shows exact quote and executes once from the harbour',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;render();});
  const before=await page.evaluate(()=>({cash:s.cash,quote:f4PreparationQuote()}));const prep=page.locator('[aria-label="Voyage preparation"]');
  await expect(prep).toContainText('All repairs');await prep.locator('[data-action=f4-prepare]').click();
@@ -1150,9 +1159,23 @@ test('F4 voyage preparation shows exact quote and executes once from the harbour
 
 test('victory reveals actual captured captain and book immediately, and prize dispatch preserves the receipt',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  // Seed only the encounter and real loot ledger; use normal prize dispatch and acknowledgement controls.
  await page.evaluate(()=>{s.fight={...newBattle(),id:77,name:'Test prize',kind:'British warship',level:4,surrender:true,h:50};s.prisoners.push({id:'cap-77',name:'Captain Finch',shipName:'Test prize',kind:'British warship',level:4,ransom:220,service:33,capturedDay:s.day});EquipmentRules.admit(s,{id:'tr-77',type:'book',name:'Soundings Atlas',stat:'sailing',bonus:.05,value:75});render();});
  const gains=page.locator('[aria-label="Victory gains"]');await expect(gains).toContainText('Captain Finch');await expect(gains).toContainText('Soundings Atlas');await expect(gains).toContainText('220 rdl.');
  await page.locator('[data-action=take]').click();const report=page.locator('#commandReport');await expect(report).toContainText('Prize dispatched');await expect(report).toContainText('Captain Finch');await expect(report).toContainText('Soundings Atlas');await expect(report).toContainText('payment not yet received');
  await page.reload();await expect(report).toContainText('Soundings Atlas');await report.locator('[data-action=dismissCommandReport]').click();await expect(report).toBeHidden();
+});
+
+test('F4 ship presets are visible and advanced refit is optional, crew and equipment share a workspace',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();const panel=page.locator('#panel');
+ await expect(panel.locator('[aria-label="Ship role and capabilities"]')).toBeVisible();await expect(panel.locator('[data-action=brig-preset-privateer]')).toBeVisible();await expect(panel.locator('[data-action=brig-more-guns]')).toBeHidden();
+ await panel.locator('#f4-advanced-refit summary').click();await expect(panel.locator('[data-action=brig-more-guns]')).toBeVisible();
+ await panel.locator('[data-tab=Crew]').click();await expect(panel.locator('[aria-label="Personal equipment"]')).toBeVisible();await expect(panel.locator('#f4-officer-hiring summary')).toBeVisible();
+});
+test('F4 report next action opens existing workspace without altering funds, route or receipt',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.evaluate(()=>{setCommandReport('Engagement report','Victory',[['Book recovered','Atlas']]);render();});const before=await page.evaluate(()=>({cash:s.cash,dest,unread:s.unreadCommandReports}));
+ await page.locator('#commandReport [data-action=report-open-Cabin]').click();await expect(page.locator('[aria-label="Personal equipment"]')).toBeVisible();expect(await page.evaluate(()=>({cash:s.cash,dest,unread:s.unreadCommandReports}))).toEqual(before);
 });

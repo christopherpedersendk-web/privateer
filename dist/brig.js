@@ -89,22 +89,26 @@ function brigPanel(away){
   const expansionNote=s.brig.tier===2?'Maximum hull tier reached.':
     eligibility.ok?'Expansion authorised. Commission reconstruction at an eligible harbour.':
     'Next hull: '+ShipLayoutRules.tiers[s.brig.tier+1]+' SSU. Requires '+(s.brig.tier===0?'the first harbour liberation.':'the Reborn Fleet achievement.');
-  return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
-    '<p>'+mountedGuns()+' mounted guns · '+effectiveGuns()+' per broadside · '+s.crew+'/'+current.capacity.crew+' sailors · '+supplyDays()+' days of provisions.</p>'+
-    schematic+'<p class="refit-space" aria-live="polite">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
-    '<p>'+Object.entries({merchant:'Preview merchant',blockadeRunner:'Preview blockade runner',privateer:'Preview privateer'})
-      .map(([preset,label])=>act('brig-preset-'+preset,label,false)).join('')+'</p>'+
-    '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed (SSU)</th><th>Adjust / lock</th></tr></thead><tbody>'+
+  const capability=(label,value,max)=>'<div><span>'+label+'</span><meter min="0" max="'+Math.max(max,value,1)+'" value="'+value+'">'+value+'</meter><strong>'+value+'</strong></div>';
+  const roleOptions=Object.entries({merchant:'Merchant',blockadeRunner:'Blockade runner',privateer:'Privateer'});
+  const selectedRole=roleOptions.find(([key])=>Object.keys(refitModules).every(k=>s.brig.layout[k]===ShipLayoutRules.preset(key)[k]))?.[1]??'Custom';
+  const advanced=schematic+'<p class="refit-space" aria-live="polite">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
+    '<div class="refit-table-wrap"><table><thead><tr><th>Module</th><th>Installed</th><th>Proposed (SSU)</th><th>Adjust / lock</th></tr></thead><tbody>'+
     Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+' ('+(proposed[key]*ShipLayoutRules.costs[key])+')</td><td>'+
       refitButton('less',key,'−','Remove '+label,refitLocks.has(key)||!proposed[key])+refitButton('more',key,'+','Add '+label,refitLocks.has(key)||proposed[key]>=current.total)+act('brig-lock-'+key,refitLocks.has(key)?'Unlock':'Lock')+'</td></tr>').join('')+
-    '</tbody></table><p class="refit-status" role="status">'+commandText(preview)+(away?' Refitting requires a harbour.':s.cash<fee?' Insufficient funds for this refit.':'')+'</p>'+
-    comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
-    act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
-    '<h3>Structural expansion</h3><p>'+expansionNote+'</p>'+
-    (expansion?'<p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
-    '<h3>Make room for a refit</h3>'+
-    act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+
-    shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');
+    '</tbody></table></div><h3>Make room for a refit</h3>'+
+    act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');
+  return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
+    '<p>'+mountedGuns()+' mounted guns · '+effectiveGuns()+' per broadside · '+s.crew+'/'+current.capacity.crew+' sailors · '+supplyDays()+' days of provisions.</p>'+
+    '<section class="ship-role" aria-label="Ship role and capabilities"><h3>Current role: '+selectedRole+'</h3><div class="ship-capabilities">'+
+    capability('Cargo crates',current.capacity.cargo,current.total)+capability('Mounted guns',s.brig.layout.guns,24)+capability('Crew capacity',current.capacity.crew,60)+capability('Sailing performance',Math.round(100*sailingFitFactor(s.brig.layout.guns,s.brig.layout.sailingFit)),115)+'</div>'+
+    '<p>Choose a role to preview a new configuration. Nothing changes until confirmed.</p><div class="role-options">'+roleOptions.map(([key,label])=>act('brig-preset-'+key,'Preview '+label.toLowerCase(),false,'btn-secondary')).join('')+'</div></section>'+
+    '<p class="refit-status" role="status">'+commandText(preview)+(away?' Refitting requires a harbour.':s.cash<fee?' Insufficient funds for this refit.':'')+'</p>'+
+    (fee?comparison+'<p>'+fee+' rdl. · '+days+' days.</p>':'')+
+    act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee,'btn-primary')+
+    f4Details('Custom configuration and ship space',advanced,'f4-advanced-refit')+
+    '<h3>Hull expansion</h3><p>'+expansionNote+'</p>'+
+    (expansion?'<p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'');
 }
 function brigAction(action){
   if(!action.startsWith('brig-'))return action==='guns'||/^fit[0-2]$/.test(action)||action.startsWith('masterRefit-');

@@ -437,6 +437,7 @@ function systemsPanel(tabName, away) {
     }
     html += '<div class="media-grid">';
     if(s.openingOperations){
+      const applicants=[];
       for(const [role,title] of Object.entries(OfficerRules.roleNames)){
         const active=hired.find(o=>o.role===role);
         const candidates=active?[OfficerRules.profile(active)??{...OFFICER_ROLES[role],tier:'Legacy officer',trait:'Established service',weakness:'None recorded'}]:OfficerRules.roster.filter(c=>c.role===role);
@@ -447,10 +448,13 @@ function systemsPanel(tabName, away) {
           const promise=relationship?'<p>Loyalty '+relationship.trust+'/100 · '+(relationship.fulfilled?'Personal promise fulfilled':relationship.pledged?'Personal promise: '+Math.min(3,Math.max(0,(active.xp??0)-relationship.baseline))+'/3 relevant XP':'Personal ambition: '+sysEsc(story??'Serve the brig'))+'</p>'+(!relationship.pledged&&!relationship.fulfilled?act('officerPromise-'+active.candidateId,'Support personal ambition',away||relationship.trust<40||(active.xp??0)>97):''):story?'<p>'+sysEsc(story)+'</p>':'';
           const current=active?officerBonus(role):candidate.bonus;
           const info=active?' · '+(active.xp||0)+' XP · '+Math.round(current*1000)/10+'% effective bonus'+(officerActiveWeakness(active)?' · Weakness active':''):' · '+Math.round(current*1000)/10+'% base bonus';
-          html+='<div class="media-card'+(active?' hired':'')+'"><div class="media-info"><strong>'+sysEsc(person.name)+' · '+sysEsc(title)+'</strong><p>'+sysEsc(candidate.tier)+info+' · '+person.upkeep+' rdl./sea day · 1 cabin</p><p>'+sysEsc(candidate.desc)+' · Perk: '+sysEsc(candidate.trait)+' · Drawback: '+sysEsc(candidate.weakness)+'</p>'+promise+'<div class="media-actions">'+(active?act('dismissOfficer-'+role,'Dismiss',away,'btn-danger'):act('hireCandidate-'+candidate.id,'Hire · '+candidate.hireCost+' rdl.',away||!majorPort||hired.length>=officerCapacity()||s.cash<candidate.hireCost,'btn-buy'))+'</div></div></div>';
+          const equipped=active?EquipmentRules.assigned(s,active.id):[];
+          const slot=active?'<p>Equipment: '+(equipped.map(t=>sysEsc(t.name)).join(', ')||'Empty slot')+' · '+equipped.length+'/1</p>':'';
+          const card='<div class="media-card'+(active?' hired':'')+'"><div class="media-info"><strong>'+sysEsc(person.name)+' · '+sysEsc(title)+'</strong><p>'+sysEsc(candidate.tier)+info+' · '+person.upkeep+' rdl./sea day · 1 cabin</p><p>'+sysEsc(candidate.desc)+' · Perk: '+sysEsc(candidate.trait)+' · Drawback: '+sysEsc(candidate.weakness)+'</p>'+slot+promise+'<div class="media-actions">'+(active?act('dismissOfficer-'+role,'Dismiss',away,'btn-danger'):act('hireCandidate-'+candidate.id,'Hire · '+candidate.hireCost+' rdl.',away||!majorPort||hired.length>=officerCapacity()||s.cash<candidate.hireCost,'btn-buy'))+'</div></div></div>';
+          if(active)html+=card;else applicants.push(card);
         }
       }
-      html+='</div>';return html;
+      html+='</div>';return html+f4Details('Hire officers ('+applicants.length+' candidates)','<div class="media-grid">'+applicants.join('')+'</div>','f4-officer-hiring');
     }
     for (const spec of Object.values(OFFICER_ROLES)) {
       const active = hired.find(o => o.role === spec.role);

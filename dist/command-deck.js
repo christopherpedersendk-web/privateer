@@ -171,11 +171,20 @@ function commandReportDetails({summary,rows}) {
       commandText(value) + '</dd></div>').join('') + '</dl>';
 }
 
+function commandReportNext(report){
+ const labels=report.rows.map(r=>r[0]);
+ if(labels.includes('Captain captured')||labels.includes('Book recovered')||labels.includes('Equipment recovered')||labels.includes('Passenger rescued'))return ['Cabin','Inspect rewards and prisoners'];
+ if(report.title.startsWith('Prize ')||labels.includes('Prize dispatched')||report.title==='Royal reward granted')return ['Crown','View prizes and royal rewards'];
+ if(report.title.startsWith('Emergency')||report.title==='Salvage recovered'||report.title==='Rescue successful')return ['Chart','Review course and next objective'];
+ if(report.title==='Engagement report'&&s.rigging<60&&!s.voyage)return ['Shipyard','Review ship condition'];
+ if(report.title.includes('mission')||report.title==='Mission completed'||report.title==='Blockade report'||report.title==='Commission completed')return ['Chart','Review next harbour goal'];
+ return ['Chart','Review next objective'];
+}
 function commandReportPanel() {
   if (!s.brig || !s.unreadCommandReports || !s.commandReports.length) return '';
-  const latest=s.commandReports[0],earlier=s.commandReports.slice(1,s.unreadCommandReports);
+  const latest=s.commandReports[0],earlier=s.commandReports.slice(1,s.unreadCommandReports),next=commandReportNext(latest);
   return '<section class="passage-report"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
-    commandReportDetails(latest)+(earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
+    commandReportDetails(latest)+'<div class="report-next"><span>Next step</span>'+act('report-open-'+next[0],next[1],false,'btn-primary')+'</div>'+(earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
 }
 
 function commandReportHistory() {
@@ -187,6 +196,12 @@ function commandReportHistory() {
 }
 
 function commandAction(action) {
+  const report=/^report-open-(Chart|Shipyard|Crew|Cabin|Crown|Journal)$/.exec(action);
+  if(report){
+    tab=report[1];
+    if(s.voyage||s.fight||s.smuggle||s.harbour){document.body.classList.add('ledger-open');el('ledgerToggle').setAttribute('aria-expanded','true');el('ledgerToggle').textContent='Close ledger';}
+    return true;
+  }
   const destination = /^command-open-(Chart|Shipyard|Crew|Armoury|Market)$/.exec(action);
   if (destination) {
     tab = destination[1];
