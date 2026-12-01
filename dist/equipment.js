@@ -2,7 +2,7 @@
 function createEquipmentRules(){
  const lockerLimit=6, captainSlots=2;
  const cap={sailing:.15,gunnery:.15,lookout:.4,trade:.04};
- const stat=x=>({navigation:'sailing',trading:'trade'}[x]??x);
+ const stat=x=>x==='navigation'?'sailing':x==='trading'?'trade':x;
  const roles={sailing:'navigator',lookout:'navigator',gunnery:'gunner',trade:'quartermaster'};
  const active=s=>!!s.brig;
  const items=s=>s.treasures??[];
@@ -72,7 +72,7 @@ function equipmentPanel(away){
 }
 function equipmentAction(a){
  if(!EquipmentRules.active(s))return false;
- let m=/^gear-(assign|study)-([^|]+)\\|(.+)$/.exec(a),stow=/^gear-stow-(.+)$/.exec(a);
+ let m=/^gear-(assign|study)-([^|]+)\|(.+)$/.exec(a),stow=/^gear-stow-(.+)$/.exec(a);
  if(!m&&!stow&&!a.startsWith('equip-')&&!a.startsWith('study-'))return false;
  let id,reader='captain';try{if(m){reader=decodeURIComponent(m[2]);id=decodeURIComponent(m[3]);}else if(stow)id=decodeURIComponent(stow[1]);else id=a.slice(6);}catch{return true;}
  const t=s.treasures.find(x=>x.id===id);if(!t)return true;

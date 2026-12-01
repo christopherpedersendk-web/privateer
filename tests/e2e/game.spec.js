@@ -1110,3 +1110,18 @@ test('F3.1 harbour goals guide a fresh captain to a real supply route and show r
  await goals.locator('[data-action="goal-market"]').click();
  await expect(page.locator('#panel [data-action="buy1"]')).toBeVisible();
 });
+
+test('F3.2 cabin equips a real instrument and consumes a book once through the UI',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ // Seed only acquired loot; use the actual UI for assigning, reading and saving.
+ await page.evaluate(()=>{EquipmentRules.admit(s,{id:'book-test',type:'book',name:'Soundings Atlas',stat:'sailing',value:75,bonus:.05});EquipmentRules.admit(s,{id:'tool-test',type:'instrument',name:'Brass Sextant',stat:'sailing',value:110,bonus:.08});render();});
+ await page.getByRole('button',{name:'Ship',exact:true}).click();await page.getByRole('button',{name:'Cabin',exact:true}).click();
+ const panel=page.locator('[aria-label="Personal equipment"]');
+ await panel.locator('[data-action="gear-assign-captain|tool-test"]').click();
+ expect(await page.evaluate(()=>instrumentBonus('sailing'))).toBe(.08);
+ await panel.locator('[data-action="gear-study-captain|book-test"]').click();
+ await expect(panel.locator('[data-action="gear-study-captain|book-test"]')).toHaveCount(0);
+ expect(await page.evaluate(()=>s.skills[1])).toBe(2);
+ await page.reload();await page.getByRole('button',{name:'Ship',exact:true}).click();await page.getByRole('button',{name:'Cabin',exact:true}).click();
+ expect(await page.evaluate(()=>({read:s.readHistory.length,book:s.treasures.some(t=>t.id==='book-test'),bonus:instrumentBonus('sailing')}))).toEqual({read:1,book:false,bonus:.08});
+});

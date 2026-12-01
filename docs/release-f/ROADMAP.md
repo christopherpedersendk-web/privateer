@@ -120,3 +120,6 @@ Ten named officer ambitions now have persistent loyalty, optional three-relevant
 
 ## Deferred P2 / post-release candidates
 M22 optional expansion: additional hull classes and larger map, new routes and ports, multi-ship tactical encounters/convoy formations. Optional alternate historical starts and extended difficulty modes (M20.5), richer character art and dialogue/quest chains, additional commodities or shipboard modules only after balance. No backend, multiplayer, fleet-management rewrite or direct fleet command without a separate approved scope. M30 independent acceptance and unresolved C21–C24 integrity/usability are P0, not P2; remaining P1 verification or gaps are not reclassified as P2.
+
+### F3.2 dispatch regression correction
+Initial P1 Node runs 46639301882 and 46639655818 failed two equipment tests (latest 192/194 passed). The new action regex had an extra escape before the separator, making its alternate branch match unrelated actions. Corrected the parser, added explicit owner-action and ordinary sale coverage and a browser scenario with seeded loot and real assignment, study and reload controls. Full latest CI remains required.
