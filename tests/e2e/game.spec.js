@@ -918,3 +918,17 @@ test('F2 Admiralty reports actual charter assignment after reload',async({page})
  const assignments=page.locator('section[aria-label="Allied transport assignments"]').first();
  await expect(assignments).toContainText('Chartered merchant');await expect(assignments).toContainText('Aarhus');await expect(assignments).toContainText('expected day 5');
 });
+
+test('F2 distress boat is encountered and assisted using normal sailing controls',async({page})=>{
+ test.setTimeout(80000);
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ const action=name=>page.locator('[data-action="'+name+'"]');
+ await action('buy2').click();await action('opening-storm').click();await action('sail').click();
+ await expect(action('maritime-assist-1')).toBeVisible({timeout:20000});
+ await page.locator('#sailGauge button[data-action="trim1"]').click();
+ await expect(action('maritime-assist-1')).toBeEnabled({timeout:20000});
+ await action('maritime-assist-1').click();
+ await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+ const v=await page.evaluate(()=>({history:s.maritimeBook.history,crew:s.crew,transactions:s.transactions.filter(t=>t.type==='MaritimeEncounter')}));
+ expect(v.history[0].status).toBe('assisted');expect(v.crew).toBe(24);expect(v.transactions).toHaveLength(1);
+});

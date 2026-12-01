@@ -259,7 +259,7 @@ function tickSeaHazards() {
     }
   }
   // L7: Occasional Kattegat flotsam / stranded sailors salvage
-  if (s.voyage && !s.fight && random() < 0.05) {
+  if (!s.maritimeBook && s.voyage && !s.fight && random() < 0.05) {
     if (s.crew < crewCapacity() && random() < 0.5) {
       s.crew = Math.min(crewCapacity(), s.crew + 1);
       if (typeof adjustMorale === 'function') adjustMorale(3);

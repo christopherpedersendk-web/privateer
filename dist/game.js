@@ -144,8 +144,8 @@ if(tab==='Market'&&!f)content+=openingOperationsPanel(false)+livingWorldPanel(fa
 if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>'+desc[i]+'. '+act('ammo'+i,'Buy '+ammoPacks[i]+' · '+cost[i]+' rdl.',f||s.cash<cost[i]||ammoRoom(i)<ammoPacks[i],'btn-buy')+'</p>').join('');
 if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
-if(tab==='Chart')content=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+expeditionPlanner()+warMapJournal()+campaignConclusion();
-if(tab==='Journal')content+=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+commissionJournal()+campaignChapters()+expeditionHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
+if(tab==='Chart')content=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+expeditionPlanner()+warMapJournal()+campaignConclusion();
+if(tab==='Journal')content+=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+commissionJournal()+campaignChapters()+expeditionHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
@@ -167,6 +167,7 @@ function advance(n){
   });
   advanceOpeningOperations();
   advanceLivingWorld();
+  advanceMaritimeReports();
   advanceNationalCampaign();
 }
 document.addEventListener('input',event=>{

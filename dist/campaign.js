@@ -57,7 +57,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
-  if(openingAction(a)||livingWorldAction(a))return true;
+  if(openingAction(a)||livingWorldAction(a)||maritimeAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
     if(FieldRiggingRules.start(s,material))record(material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.');
