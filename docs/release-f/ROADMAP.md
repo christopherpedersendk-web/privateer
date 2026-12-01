@@ -53,3 +53,6 @@ Previous candidate af816f8 failed one browser scenario (120 passed, 1 failed, ht
 
 ### F3 regression remediation
 First version-2 hosted run returned 178/180 Node tests; the alternate Aarhus-first and full fresh campaign simulations passed, but two earlier assumptions failed. The widened report board now requires a targeted Helsingør report for a seeded scouting regression; the test uses the real request method rather than assuming an automatically selected port. Added a guard against repeating an empty early Aarhus rendezvous after the gold/contract was settled; actual timber runs remain possible. Re-run the full Node and browser suite on this commit; do not treat earlier evidence as final acceptance.
+
+### F3 scouting regression follow-up
+740a9dd passed 179/180 Node tests. The scouting fixture was holding the detached request result (a reporting copy), not the canonical active operation. Read the canonical operation after requesting, then assert the actual mutation. Production scouting and reward logic unchanged. Full CI revalidation pending.
