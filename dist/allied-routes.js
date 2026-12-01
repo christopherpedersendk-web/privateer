@@ -12,7 +12,7 @@ function createAlliedRouteRules(){
   }
   append(state.openingOperations?.storm,1,'Storm relief','opening-storm');
   append(state.openingOperations?.gold,2,'Resistance gold','opening-gold');
-  for(const e of state.livingWorld?.operations||[])append(e,e.port,'Regional operation','regional-'+e.id);
+  for(const e of state.livingWorld?.operations||[])append(e,e.port,e.incident?'Emergency relief':'Regional operation','regional-'+e.id);
   return entries;
  }
  function position(points,fraction){

@@ -98,7 +98,13 @@ function advanceNationalCampaign(){
   if(war.threat&&s.day>=war.threat.due){
     const target=strategicPort(war.threat.port);
     const defended=target.support>=65||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
-    if(!defended)target.supplies=Math.max(0,target.supplies-12);
+    if(!defended){
+      target.supplies=Math.max(0,target.supplies-12);
+      if(s.harbourCampaignVersion===2&&!s.blockades[war.threat.port]&&Object.keys(s.blockades).length<2){
+        s.blockades[war.threat.port]={kind:'shortage',good:recoveryCargo(war.threat.port),untilDay:s.day+7};
+        record('The raid created an emergency shortage at '+ports[war.threat.port]+'. Local relief reports can resolve it.');
+      }
+    }
     target.observed=s.day;
     record(defended?'Danish forces repelled the raid on '+ports[war.threat.port]+'.':
       'A British raid damaged supply stores at '+ports[war.threat.port]+'. Danish pilots kept the harbour open.');

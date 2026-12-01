@@ -63,3 +63,31 @@ test('individual stakeholder trust follows the actual contract, survives save, a
  first&&settled.reward===122&&independent&&LivingWorldRules.personalReward(s,{port:1,step:0})===122&&LivingWorldRules.personalReward(s,{port:1,step:1})===45
  `));
 });
+
+test('linked shortage reports are prioritised, persist and settle the actual disruption once without granting local objective credit',()=>{
+ const s={day:8,p:0,cash:300,standing:0,cargo:[8,8,8,8],harbourCampaignVersion:2,openingOperations:{storm:{status:'completed'},gold:{status:'missed'}},livingWorld:r.fresh(),warMap:{ports:Array.from({length:10},()=>({control:'blockaded',presence:65,supplies:20,resistance:25,support:10}))},blockades:{4:{kind:'shortage',good:3,untilDay:14}},prizes:[]};
+ s.livingWorld.local[4].done=2;r.advance(s);const e=s.livingWorld.operations.find(x=>x.port===4);
+ assert.ok(e.incident);assert.equal(r.spec(e).good,3);assert.equal(e.due,14);assert.ok(r.accept(s,e.id));
+ s.livingWorld=r.hydrate(JSON.parse(JSON.stringify(s.livingWorld)));
+ const result=r.deliver(s,4);assert.equal(result.qty,3);assert.equal(s.cargo[3],5);assert.equal(s.livingWorld.local[4].done,2);assert.equal(s.blockades[4],undefined);assert.equal(s.warMap.ports[4].supplies,32);assert.equal(r.deliver(s,4),null);
+ s.day=11;const next=r.request(s,4);assert.ok(next&&!next.incident&&next.follows===result.id);
+});
+test('failed or late crisis relief does not clear a different shortage, and the same incident is not repeatedly offered',()=>{
+ const s={day:8,p:0,cash:400,standing:0,cargo:[8,8,8,8],harbourCampaignVersion:2,openingOperations:{storm:{status:'completed'}},livingWorld:r.fresh(),warMap:{ports:Array.from({length:10},()=>({control:'blockaded',presence:65,supplies:20,resistance:25,support:10}))},blockades:{4:{kind:'shortage',good:3,untilDay:10}},prizes:[]};
+ s.livingWorld.local[4].done=2;r.advance(s);const e=s.livingWorld.operations.find(x=>x.port===4);r.accept(s,e.id);assert.ok(r.dispatch(s,e.id,'charter',.9));
+ s.blockades[4]={kind:'shortage',good:2,untilDay:20};s.day=11;r.advance(s);assert.equal(s.blockades[4].good,2);assert.equal(s.livingWorld.local[4].done,2);assert.equal(s.livingWorld.history.find(x=>x.id===e.id).status,'late');
+});
+test('military reconnaissance uses a ready prize vessel, reserves it and resolves intel without payment',()=>{
+ const s={day:2,p:0,cash:300,standing:35,cargo:[0,0,0,0],harbourCampaignVersion:2,openingOperations:{storm:{status:'completed'}},livingWorld:r.fresh(),warMap:{ports:Array.from({length:10},()=>({control:'blockaded',presence:65,supplies:20,resistance:25,support:10}))},prizes:[{id:'merchant',kind:'British merchant',disposition:'supply',status:'Settled',refitUntil:1},{id:'warship',kind:'British warship',disposition:'defence',status:'Settled',refitUntil:3}]};
+ s.livingWorld.local[6].next=1;r.advance(s);const offered=s.livingWorld.operations.find(x=>x.port===6)||r.request(s,6);r.accept(s,offered.id);
+ assert.equal(r.delegationPreview(s,offered.id,'charter'),null);assert.equal(r.delegationPreview(s,offered.id,'navy'),null);
+ s.day=3;const a=r.dispatch(s,offered.id,'navy',.9);assert.equal(a.vesselId,'warship');assert.equal(s.cash,270);assert.ok(r.busy(s.livingWorld,'warship'));
+ s.livingWorld=r.hydrate(JSON.parse(JSON.stringify(s.livingWorld)));r.validateAssignments(s);assert.ok(r.busy(s.livingWorld,'warship'));
+ s.day=6;const h=r.advance(s).find(x=>x.id===offered.id);assert.equal(h.status,'completed');assert.equal(h.intel,true);assert.equal(s.warMap.ports[6].presence,51);assert.equal(s.cash,270);assert.equal(r.busy(s.livingWorld,'warship'),false);
+});
+test('a damaging raid produces a linked local shortage and a ready relief report',()=>{
+ const g=createGame();assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';strategicPort(1).control='liberated';strategicPort(1).support=40;s.livingWorld.local[1].done=2;
+ const war=regionalStrategy();war.threat={port:1,due:s.day};advanceNationalCampaign();const shortage=s.blockades[1];
+ advanceLivingWorld();const relief=s.livingWorld.operations.find(e=>e.port===1&&e.incident);
+ !!shortage&&!!relief&&relief.incident.good===recoveryCargo(1)&&relief.due===shortage.untilDay`));
+});
