@@ -130,8 +130,8 @@ function newApproach(){
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
   if(blockadeEntry(port))return;
-  if(port===2&&s.openingOperations&&!hasRegionalOperations()&&strategicPort(port)?.control!=='liberated'){
-    notify('Aarhus is isolated. An authorised resistance consignment is required for the early covert landing.');return;
+  if(s.openingOperations&&!hasRegionalOperations()&&((port===2&&strategicPort(port)?.control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(strategicPort(port)?.control)))){
+    notify('An authorised local commission is required for this early covert landing.');return;
   }
   beginHarbourApproach(port);
 }

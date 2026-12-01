@@ -31,13 +31,11 @@ function liberationReady(port,id=liberationPort){
     port.supplies>=requirement.supplies&&port.resistance>=requirement.resistance&&
     port.support>=requirement.support&&port.presence<=requirement.presence&&HarbourCampaignRules.ready(s,id);
 }
-function hasRegionalOperations(map=s.warMap){
-  return map?.ports[liberationPort]?.control==='liberated';
+function hasRegionalOperations(map=s.warMap,version=s.harbourCampaignVersion){
+  return HarbourCampaignRules.firstFree(map,version)!==null;
 }
-function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld){
-  const port=map?.ports[id];
-  return port?.control==='blockaded'||(id===2&&port?.control==='contested'&&(OpeningRules.goldPass(opening)||LivingWorldRules.permit(living,2)))||(hasRegionalOperations(map)&&
-    ['contested','military'].includes(port?.control));
+function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld,version=s.harbourCampaignVersion){
+  return map?.ports[id]?.control==='blockaded'||HarbourCampaignRules.access(map,version,opening,living,id);
 }
 function newWarMap(){
   const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
@@ -73,8 +71,9 @@ function strategicPort(id){return s.warMap?.ports[id];}
 function warMapJournal(){
   if(!s.warMap)return '';
   const target=strategicPort(liberationPort);
-  const objective=target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.'+(HarbourCampaignRules.enabled(s)?' Complete one of its local objective routes before the final liberation run.':'');
-  return '<section><h2>War map</h2><p>'+objective+'</p><p>Harbour intelligence is dated by its last report. ⛔ Blockaded ports require a covert approach. ⚑ Military strongholds are closed.</p><ul>'+
+  const free=HarbourCampaignRules.firstFree(s.warMap,s.harbourCampaignVersion);
+  const objective=s.harbourCampaignVersion===2&&target.control!=='liberated'?(free!==null?ports[free]+' is free. The first hull expansion and regional operations are authorised.':'Choose your first harbour to liberate. Complete its local objectives, readiness ratings and final covert operation. Obtain local authorisation for contested or military harbours.') : target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.'+(HarbourCampaignRules.enabled(s)?' Complete one of its local objective routes before the final liberation run.':'');
+  return '<section><h2>War map</h2><p>'+objective+'</p><p>Harbour intelligence is dated by its last report. ⛔ Blockaded ports require a covert approach. ⚑ Military strongholds require an authorised covert operation.</p><ul>'+
     s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
       ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
 }
@@ -99,9 +98,9 @@ function blockadeEntry(port,approach='channel'){
   if(!s.voyage||s.fight||s.smuggle||s.harbour)return true;
   strategic.observed=s.day;
   const earlyGold=port===2&&!hasRegionalOperations()&&(OpeningRules.goldPass(s.openingOperations)||LivingWorldRules.permit(s.livingWorld,2));
-  const cargo=earlyGold?0:s.cargo[recoveryCargo(port)];
+  const cargo=earlyGold&&s.harbourCampaignVersion!==2?0:s.cargo[recoveryCargo(port)];
   startSmuggleRun({port,approach,grain:Math.min(6,cargo),
-    liberation:(port===liberationPort||hasRegionalOperations())&&liberationReady(strategic,port)&&cargo>=harbourProfiles[port].finalCargo});
+    liberation:(s.harbourCampaignVersion===2||port===liberationPort||hasRegionalOperations())&&liberationReady(strategic,port)&&cargo>=harbourProfiles[port].finalCargo});
   return true;
 }
 function finishBlockadeRun(mission,success,msg){
@@ -114,7 +113,7 @@ function finishBlockadeRun(mission,success,msg){
   if(!success){record(msg+' Returned to open water.');return;}
   // Early gold rendezvous is a covert landing only, never ordinary harbour access.
   // A deadline may expire during the one-day crossing. Early Aarhus never grants normal docking.
-  const earlyGold=mission.port===2&&!hasRegionalOperations()&&!!s.openingOperations&&port.control!=='liberated';
+  const earlyGold=mission.port===2&&!hasRegionalOperations()&&!!s.openingOperations&&port.control!=='liberated'&&(s.harbourCampaignVersion!==2||mission.grain===0);
   if(earlyGold){
     settleOpeningOperation('gold',2);
     settleRegionalOperation(2);
@@ -139,10 +138,10 @@ function finishBlockadeRun(mission,success,msg){
   record(grain?'Delivered '+grain+' '+goods[good].toLowerCase()+' crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
   if(mission.port===liberationPort)deliverHelsingorDispatch(port);
   if(liberates){
+    const first=s.harbourCampaignVersion===2?!hasRegionalOperations():mission.port===liberationPort;
     port.control='liberated';
     port.presence=0;
     delete s.blockades[mission.port];
-    const first=mission.port===liberationPort;
     eventOnce(first?'first-harbour-liberated':'harbour-liberated-'+mission.port,ports[mission.port]+' liberated',0);
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
@@ -152,7 +151,7 @@ function finishBlockadeRun(mission,success,msg){
 
 function expansionOffer(){
   const first=s.brig.tier===0;
-  if(first?![0,liberationPort].includes(s.p):s.p!==0&&
+  if(first?!(s.p===0||(s.harbourCampaignVersion===2?strategicPort(s.p)?.control==='liberated':s.p===liberationPort)):s.p!==0&&
     !(s.p===campaignDestination&&strategicPort(s.p)?.control==='liberated'))return null;
   const gate=ShipLayoutRules.expansionEligibility(s.brig.tier,{
     firstHarbourLiberated:hasRegionalOperations(),
@@ -217,7 +216,7 @@ function campaignChapters(){
     ['The Last Commission',true,'Accept command of the brig in Copenhagen.'],
     ['Through the Blockade',s.transactions.some(t=>t.type==='BlockadeSupply'&&t.quantity>0),'Deliver grain across a British blockade.'],
     ['The First Prize',s.prizes.some(p=>p.status==='Adjudicated'||p.status==='Settled'),'Bring a prize before the court in Copenhagen.'],
-    ['The First Free Harbour',hasRegionalOperations(),'Help reopen Helsingør.'],
+    ['The First Free Harbour',hasRegionalOperations(),s.harbourCampaignVersion===2?'Help reopen any Danish harbour.':'Help reopen Helsingør.'],
     ['The Privateer’s War',recovery.recovered.length>=2,'Liberate another Danish harbour.'],
     ['The Reborn Fleet',recovery.reborn,'Recover three harbours and muster two active ships or 180 support.'],
     ['Master of the Kattegat',recovery.ready,'Free the six Danish harbours and restore supplies and naval support.'],

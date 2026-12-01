@@ -70,7 +70,7 @@ function createLivingWorldRules(){
  function accept(s,id){if(!canAccept(s,id))return false;find(s,id).status='accepted';return true;}
  function canRequest(s,p){
   const b=s.livingWorld;
-  return !!b?.enabled&&ports.includes(p)&&docked(s)&&s.day<=99990&&b.serial<100000000&&b.local[p].next<=s.day&&!b.operations.some(e=>e.port===p)&&(p===1||p===2||s.warMap?.ports[1]?.control==='liberated')&&(b.operations.length<2||b.operations.some(e=>e.status==='offered'));
+  return !!b?.enabled&&ports.includes(p)&&docked(s)&&s.day<=99990&&b.serial<100000000&&b.local[p].next<=s.day&&!b.operations.some(e=>e.port===p)&&(s.harbourCampaignVersion===2||p===1||p===2||s.warMap?.ports[1]?.control==='liberated')&&(b.operations.length<2||b.operations.some(e=>e.status==='offered'));
  }
  function request(s,p){
   if(!canRequest(s,p))return null;
@@ -137,7 +137,7 @@ function createLivingWorldRules(){
    if(e.status==='delegated'&&s.day>=e.assignment.arrival){const a=e.assignment,status=regionalEscort.succeeds(a)?(a.arrival>e.due?'late':'completed'):'lost';results.push(settle(s,e,status,'delegated',a.arrival));}
    else if(e.status!=='delegated'&&s.day>e.due)results.push(settle(s,e,'expired','personal',s.day));
   }
-  const available=s.warMap.ports[1].control==='liberated'?ports:[1,2];
+  const available=s.harbourCampaignVersion===2||s.warMap.ports[1].control==='liberated'?ports:[1,2];
   const candidates=available.filter(p=>b.local[p].next<=s.day&&!b.operations.some(e=>e.port===p)).sort((a,c)=>b.local[a].done-b.local[c].done||Number(openingSuccess(s,c))-Number(openingSuccess(s,a))||b.local[a].next-b.local[c].next||a-c);
   for(const p of candidates){
    if(b.operations.length>=2||s.day>99990||b.serial>=100000000)break;

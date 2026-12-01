@@ -10,7 +10,15 @@ function createHarbourCampaignRules(){
   6:'Undermine the stronghold: complete the reinforcement reconnaissance and equip the landing force, or combine reconnaissance with an operational Danish military vessel and 65 local naval support.',
   7:'Build the intelligence network: complete coastal observation and finance the courier network.'
  };
- const enabled=s=>s.harbourCampaignVersion===1&&!!s.warMap&&!!s.livingWorld;
+ const enabled=s=>[1,2].includes(s.harbourCampaignVersion)&&!!s.warMap&&!!s.livingWorld;
+ function firstFree(map,version){return version===2?ports.find(p=>map?.ports?.[p]?.control==='liberated')??null:map?.ports?.[1]?.control==='liberated'?1:null;}
+ function access(map,version,opening,living,p){
+  if(!ports.includes(p)||!['contested','military'].includes(map?.ports?.[p]?.control))return false;
+  if(firstFree(map,version)!==null)return true;
+  if(version!==2)return p===2&&(opening?.gold?.status==='accepted'||living?.operations?.some(e=>e.port===2&&e.status==='accepted'));
+  // Before the first liberation, use a real commission/contact rather than unrestricted access.
+  return (p===2&&['accepted','completed','late'].includes(opening?.gold?.status))||!!living?.operations?.some(e=>e.port===p&&e.status==='accepted')||(living?.local?.[p]?.done??0)>0;
+ }
  const success=e=>['completed','late'].includes(e?.status);
  const count=(s,p)=>s.livingWorld?.local?.[p]?.done??0;
  const event=(s,id)=>(s.events||[]).some(e=>e.id===id);
@@ -31,7 +39,7 @@ function createHarbourCampaignRules(){
   }
  }
  function status(s,p){return enabled(s)&&ports.includes(p)?{ready:ready(s,p),description:descriptions[p]}:null;}
- return Object.freeze({enabled,ready,status,descriptions});
+ return Object.freeze({enabled,firstFree,access,ready,status,descriptions});
 }
 const HarbourCampaignRules=createHarbourCampaignRules();
 if(typeof module!=='undefined'&&module.exports)module.exports=HarbourCampaignRules;

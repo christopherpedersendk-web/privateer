@@ -160,7 +160,7 @@ function orders(){
       '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
       +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
-      +(s.smuggle.mission?.port===2&&OpeningRules.goldPass(s.openingOperations)?'<p>Sealed resistance gold aboard · covert handover only before Helsingør is free.</p>':'')
+      +(s.smuggle.mission?.port===2&&OpeningRules.goldPass(s.openingOperations)?'<p>Sealed resistance gold aboard · covert handover while the harbour is isolated.</p>':'')
       +(s.smuggle.mission&&LivingWorldRules.permit(s.livingWorld,s.smuggle.mission.port)?'<p>Accepted regional contract will be checked at the landing before ordinary cargo delivery.</p>':'')
       +(s.smuggle.mission?.port===1&&s.openingOperations?.storm.status==='accepted'?'<p>Storm relief requires four grain and two timber crates; the relief manifest is settled before ordinary supplies.</p>':'')
       +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
@@ -380,7 +380,7 @@ function updateDockPrompt(v){
     slot.dataset.port=String(v.nearPort);
     const control=near?strategicPort(near.i)?.control:null;
     const covert=near&&covertApproachAvailable(near.i);
-    const earlyClosed=near?.i===2&&s.openingOperations&&!hasRegionalOperations()&&control!=='liberated'&&!covert;
+    const earlyClosed=!!near&&s.openingOperations&&!hasRegionalOperations()&&!covert&&((near.i===2&&control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(control)));
     const label=covert?'Run blockade at ':control==='military'||earlyClosed?'Closed: ':'Enter ';
     slot.innerHTML=near?act('dock',label+ports[near.i],(control==='military'&&!covert)||earlyClosed,'btn-primary')+
       (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary'):''):'';

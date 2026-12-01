@@ -41,7 +41,7 @@ function createMaritimeRules(){
   for(const e of [...b.active])if(s.day>e.due)results.push(finish(b,e,'expired',s.day));
   if(b.active.length>=2||s.day<b.next||b.serial>=100000000||s.day>99990)return results;
   // Until the initial regional gate is open, reports remain in the southern routes.
-  const accessible=s.warMap?.ports?.[1]?.control==='liberated'?sites.length:2;
+  const accessible=s.warMap?.ports?.[1]?.control==='liberated'||(s.harbourCampaignVersion===2&&s.warMap?.ports?.some(p=>p.control==='liberated'))?sites.length:2;
   for(let offset=0;offset<accessible;offset++){
    const site=(b.cursor+offset)%accessible;
    if(b.active.some(e=>e.site===site))continue;
