@@ -819,6 +819,7 @@ for (const career of [
     if (career.id !== 'merchant') {
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
       if (career.id === 'blockadeRunner') {
+        await page.locator('#f4-advanced-refit summary').click();
         for (let i = 0; i < 4; i++) await action('brig-release').click();
       }
       await action('brig-preset-' + career.id).click();
@@ -1177,5 +1178,14 @@ test('F4 ship presets are visible and advanced refit is optional, crew and equip
 test('F4 report next action opens existing workspace without altering funds, route or receipt',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.evaluate(()=>{setCommandReport('Engagement report','Victory',[['Book recovered','Atlas']]);render();});const before=await page.evaluate(()=>({cash:s.cash,dest,unread:s.unreadCommandReports}));
- await page.locator('#commandReport [data-action=report-open-Cabin]').click();await expect(page.locator('[aria-label="Personal equipment"]')).toBeVisible();expect(await page.evaluate(()=>({cash:s.cash,dest,unread:s.unreadCommandReports}))).toEqual(before);
+ await page.locator('#commandReport [data-action=report-open-Crew]').click();await expect(page.locator('[aria-label="Personal equipment"]')).toBeVisible();expect(await page.evaluate(()=>({cash:s.cash,dest,unread:s.unreadCommandReports}))).toEqual(before);
+});
+
+test('F4 contextual sailing and combat actions appear when relevant without removing preventive rationing',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.locator('[data-action=free]').click();await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');const orders=page.locator('#orders');
+ await expect(orders.locator('[data-action=fieldRiggingCrew]')).toBeHidden();await orders.locator('#rationSummary').click();await expect(orders.locator('[data-action=halfRations]')).toBeVisible();
+ await page.evaluate(()=>{s.rigging=25;updateSailingHud();});await expect(orders.locator('[data-action=fieldRiggingCrew]')).toBeVisible();
+ await page.evaluate(()=>{const contact=s.traffic.find(c=>c.kind==='British merchant');engage(contact);});await expect(orders.locator('[data-action=parley]')).toBeHidden();
+ await page.evaluate(()=>{s.fight.h=30;updateCombatHud();});await expect(orders.locator('[data-action=parley]')).toBeEnabled();await expect(orders.locator('[data-action=battleDisengage]')).toBeVisible();
 });

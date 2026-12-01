@@ -89,7 +89,7 @@ function brigPanel(away){
   const expansionNote=s.brig.tier===2?'Maximum hull tier reached.':
     eligibility.ok?'Expansion authorised. Commission reconstruction at an eligible harbour.':
     'Next hull: '+ShipLayoutRules.tiers[s.brig.tier+1]+' SSU. Requires '+(s.brig.tier===0?'the first harbour liberation.':'the Reborn Fleet achievement.');
-  const capability=(label,value,max)=>'<div><span>'+label+'</span><meter min="0" max="'+Math.max(max,value,1)+'" value="'+value+'">'+value+'</meter><strong>'+value+'</strong></div>';
+  const capability=(label,value,max)=>'<div><span>'+label+'</span><meter aria-label="'+label+'" min="0" max="'+Math.max(max,value,1)+'" value="'+value+'">'+value+'</meter><strong>'+value+'</strong></div>';
   const roleOptions=Object.entries({merchant:'Merchant',blockadeRunner:'Blockade runner',privateer:'Privateer'});
   const selectedRole=roleOptions.find(([key])=>Object.keys(refitModules).every(k=>s.brig.layout[k]===ShipLayoutRules.preset(key)[k]))?.[1]??'Custom';
   const advanced=schematic+'<p class="refit-space" aria-live="polite">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
@@ -98,7 +98,7 @@ function brigPanel(away){
       refitButton('less',key,'−','Remove '+label,refitLocks.has(key)||!proposed[key])+refitButton('more',key,'+','Add '+label,refitLocks.has(key)||proposed[key]>=current.total)+act('brig-lock-'+key,refitLocks.has(key)?'Unlock':'Lock')+'</td></tr>').join('')+
     '</tbody></table></div><h3>Make room for a refit</h3>'+
     act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');
-  return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
+  return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free ship space.</p>'+
     '<p>'+mountedGuns()+' mounted guns · '+effectiveGuns()+' per broadside · '+s.crew+'/'+current.capacity.crew+' sailors · '+supplyDays()+' days of provisions.</p>'+
     '<section class="ship-role" aria-label="Ship role and capabilities"><h3>Current role: '+selectedRole+'</h3><div class="ship-capabilities">'+
     capability('Cargo crates',current.capacity.cargo,current.total)+capability('Mounted guns',s.brig.layout.guns,24)+capability('Crew capacity',current.capacity.crew,60)+capability('Sailing performance',Math.round(100*sailingFitFactor(s.brig.layout.guns,s.brig.layout.sailingFit)),115)+'</div>'+

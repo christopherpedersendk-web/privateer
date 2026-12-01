@@ -146,7 +146,7 @@ function victoryRewardsPanel(f){
   const rows=victoryRewardRows(f);
   return '<section class="victory-gains" aria-label="Victory gains"><h3>Victory — rewards secured</h3>'+
     (rows.length?'<dl class="command-readings">'+rows.map(([label,value])=>'<div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div>').join('')+'</dl>':'<p>The enemy has surrendered. No additional cabin loot or bounty was recovered.</p>')+
-    (rows.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Your gains are aboard. Manage prisoners, books and equipment in Ship → Equipment and books.</p>':'')+'</section>';
+    (rows.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Your gains are aboard. Manage equipment and books in Ship → Crew, officers &amp; equipment, or prisoners in Ship → Cabin &amp; prisoners.</p>':'')+'</section>';
 }
 function onEnemySurrender(f) {
   if (!f) return;

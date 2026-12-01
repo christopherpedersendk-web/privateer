@@ -173,7 +173,8 @@ function commandReportDetails({summary,rows}) {
 
 function commandReportNext(report){
  const labels=report.rows.map(r=>r[0]);
- if(labels.includes('Captain captured')||labels.includes('Book recovered')||labels.includes('Equipment recovered')||labels.includes('Passenger rescued'))return ['Cabin','Inspect rewards and prisoners'];
+ if(labels.includes('Captain captured')||labels.includes('Passenger rescued'))return ['Cabin','Inspect rewards and prisoners'];
+ if(labels.includes('Book recovered')||labels.includes('Equipment recovered'))return ['Crew','Manage recovered equipment and books'];
  if(report.title.startsWith('Prize ')||labels.includes('Prize dispatched')||report.title==='Royal reward granted')return ['Crown','View prizes and royal rewards'];
  if(report.title.startsWith('Emergency')||report.title==='Salvage recovered'||report.title==='Rescue successful')return ['Chart','Review course and next objective'];
  if(report.title==='Engagement report'&&s.rigging<60&&!s.voyage)return ['Shipyard','Review ship condition'];

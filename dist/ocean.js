@@ -288,7 +288,7 @@ function orders(){
     +'<div class="sail-actions">'
       +act('course','Plot course',false,'btn-secondary')
       +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
-      +act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber')
+      +(s.brig?'<details id="rationOptions" class="sailing-options"><summary id="rationSummary">Stores and rationing</summary>'+act('halfRations',s.halfRations?'Restore full rations [R]':'Use half rations [R]',false,'btn-amber')+'</details>':act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber'))
       +act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
@@ -510,7 +510,8 @@ function updateSailingHud(){
     const button=el('orders').querySelector('[data-action="'+action+'"]');
     if(button){button.disabled=!FieldRiggingRules.canOrder(s,material);if(s.brig)button.hidden=button.disabled;}
   }
-  const rationButton=el('orders').querySelector('[data-action="halfRations"]');if(rationButton&&s.brig)rationButton.hidden=!s.halfRations&&tel.provisionsDays>Math.max(3,Math.ceil(tel.estDays)+1);
+  if(s.brig){const option=el('rationOptions'),summary=el('rationSummary'),urgent=s.halfRations||tel.provisionsDays<=Math.max(3,Math.ceil(tel.estDays)+1);
+    if(option&&summary){summary.textContent=s.halfRations?'Half rations active':urgent?'Stores running low — rationing':'Stores and rationing';if(option.dataset.urgent!==String(urgent)){option.dataset.urgent=String(urgent);if(urgent)option.open=true;}}}
   const routeBar=el('routeBar');
   const lowProv=tel.provisionsDays<=2||tel.provisionsDays<Math.ceil(tel.estDays);
   const wxTag=tel.inFog?'<span class="route-pill route-fog">Fog</span>'
