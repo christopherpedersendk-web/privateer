@@ -23,6 +23,28 @@ suite(ShipLayoutRules,CampaignFoundation,(value,message)=>assert.ok(value,messag
 
 const {createGame}=require('./harness.cjs');
 
+test('command report hydration accepts older saves and safely restores an archive',()=>{
+  const game=createGame();
+  assert.equal(game.run(`(()=>{
+    const old=fresh({modular:true});
+    delete old.commandReports;
+    return GameSave.hydrate(old,initial).commandReports.length;
+  })()`),0);
+  const result=game.run(`(()=>{
+    const save=fresh({modular:true});
+    save.commandReports=[
+      {title:'Engagement report',summary:'Captured <Lark>',day:1,rows:[['Prize crew',6],['<script>',{}]]},
+      {title:'Blockade report',summary:'Future entry',day:2,rows:[]},
+      {title:'<script>',summary:'Invalid title',day:1,rows:[]}
+    ];
+    s=GameSave.hydrate(save,initial);
+    return commandReportHistory();
+  })()`);
+  assert.match(result,/Captured &lt;Lark&gt;/);
+  assert.match(result,/Prize crew<\/dt><dd>6/);
+  assert.doesNotMatch(result,/Future entry|Invalid title|<script>/);
+});
+
 test('commission identity and guidance survive save hydration without replacing gameplay state',()=>{
   const game=createGame();
   assert.equal(game.run('s.p'),0);

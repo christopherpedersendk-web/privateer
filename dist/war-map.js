@@ -83,7 +83,7 @@ function harbourGoalsPanel(away){
   const id=harbourGoalTarget(),p=strategicPort(id),goal=harbourProfiles[id],good=recoveryCargo(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id),free=p.control==='liberated';
   const measures=[['Supplies',p.supplies,goal.supplies,false],['Resistance',p.resistance,goal.resistance,false],['Danish support',p.support,goal.support,false],['British presence',p.presence,goal.presence,true]];
   const rows=measures.map(([label,value,target,lower])=>'<li><strong>'+label+'</strong> '+value+' / '+(lower?'maximum ':'')+target+' · '+((lower?value<=target:value>=target)?'Ready':lower?'Reduce by '+(value-target):'Need '+(target-value))+'</li>').join('');
-  const quantity=Math.min(6,s.cargo[good]),canDonate=!away&&s.p===id&&free&&quantity>0&&p.supplies<100;
+  const quantity=Math.min(6,s.cargo[good],Math.max(0,Math.ceil((100-p.supplies)/4))),canDonate=!away&&s.p===id&&free&&quantity>0&&p.supplies<100;
   const recommendation=free?'Harbour liberated. Local contracts and voluntary relief remain available.':ready?'Final liberation: carry at least '+goal.finalCargo+' '+goods[good].toLowerCase()+' crates and complete the blockade landing.':!covertApproachAvailable(id)?'Obtain a local commission or other authorised access first.': 'Carry '+goods[good].toLowerCase()+' to the covert landing; paid supply deliveries improve readiness.';
   return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),away)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><ul>'+rows+'</ul>'+
    (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
@@ -144,13 +144,18 @@ function finishBlockadeRun(mission,success,msg){
   s.voyage.stopped=true;
   s.voyage.clearPort=mission.port;
   port.observed=s.day;
-  if(!success){record(msg+' Returned to open water.');return;}
+  if(!success){
+    setCommandReport('Blockade report',msg+' Returned to open water.',[['Harbour',ports[mission.port]],['Crates delivered',0]]);
+    record(msg+' Returned to open water.');return;
+  }
+  const before={...port};
   // Early gold rendezvous is a covert landing only, never ordinary harbour access.
   // A deadline may expire during the one-day crossing. Early Aarhus never grants normal docking.
   const earlyGold=mission.port===2&&!hasRegionalOperations()&&!!s.openingOperations&&port.control!=='liberated'&&(s.harbourCampaignVersion!==2||mission.grain===0);
   if(earlyGold){
-    settleOpeningOperation('gold',2);
-    settleRegionalOperation(2);
+    const gold=settleOpeningOperation('gold',2);
+    const regional=settleRegionalOperation(2);
+    setCommandReport('Blockade report','Resistance rendezvous at Aarhus; returned to open water.',[['Gold delivered',gold?'Yes':'No'],['Regional contract',regional?.status??'Not settled'],['Resistance',before.resistance+' → '+port.resistance],['Danish support',before.support+' → '+port.support],['British presence',before.presence+' → '+port.presence]]);
     record('Resistance rendezvous complete. Return to open water; Aarhus remains isolated.');return;
   }
   const relief=mission.port===1?settleOpeningOperation('storm',1):null;
@@ -180,6 +185,12 @@ function finishBlockadeRun(mission,success,msg){
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
+  setCommandReport('Blockade report',ports[mission.port]+(liberates?' is free.':' landing completed.'),[
+    ['Ordinary supply delivery',grain+' '+goods[good].toLowerCase()+' crates'],['Supply payment',payment+' rdl.'],
+    ...(relief?[['Storm relief','4 grain + 2 timber; '+relief.reward+' rdl.']]:[]),...(regional?[['Local contract',regional.status+' · '+regional.reward+' rdl.']]:[]),
+    ['Local supplies',before.supplies+' → '+port.supplies],['Resistance',before.resistance+' → '+port.resistance],
+    ['British presence',before.presence+' → '+port.presence],['Danish support',before.support+' → '+port.support]
+  ]);
   beginHarbourApproach(mission.port);
 }
 

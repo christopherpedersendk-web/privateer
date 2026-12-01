@@ -42,6 +42,23 @@ function currentRefit(){
 function refitButton(direction,key,symbol,label,disabled){
   return '<button data-action="brig-'+direction+'-'+key+'" aria-label="'+label+'" '+(disabled?'disabled':'')+'>'+symbol+'</button>';
 }
+
+function brigSchematic(layout, inspection, label){
+  const categories={
+    structure:['structure'],cabin:['captainCabin'],guns:['guns'],crew:['berths'],officers:['officerCabins'],
+    provisions:['provisions'],magazine:['magazine'],cargo:['cargo'],fittings:['sailingFit','reinforcement','surgery']
+  };
+  const labels={structure:'Structure',cabin:'Captain’s cabin',guns:'Gun deck',crew:'Crew berths',officers:'Officer cabins',
+    provisions:'Provisions',magazine:'Magazine',cargo:'Cargo hold',fittings:'Specialist fittings',free:'Free space'};
+  const compartments=Object.entries(categories).map(([id,keys])=>[id,keys.reduce((total,key)=>total+layout[key]*ShipLayoutRules.costs[key],0)]);
+  compartments.push(['free',inspection.free]);
+  return '<figure class="brig-plan"><figcaption>'+label+'</figcaption><div class="brig-ends" aria-hidden="true"><span>Stern</span><span>Bow</span></div>'+
+    '<div class="brig-schematic" aria-hidden="true">'+compartments.filter(([,space])=>space>0)
+      .map(([id,space])=>'<span class="compartment-'+id+'" style="flex-grow:'+space+'"></span>').join('')+'</div>'+
+    '<ul class="brig-legend">'+compartments.filter(([,space])=>space>0).map(([id,space])=>
+      '<li><span class="compartment-'+id+'" aria-hidden="true"></span>'+labels[id]+' '+space+'</li>').join('')+'</ul></figure>';
+}
+
 function brigPanel(away){
   const {proposed,fee,days,...report}=currentRefit();
   const current=ShipLayoutRules.inspect(s.brig.tier,s.brig.layout);
@@ -62,26 +79,28 @@ function brigPanel(away){
       '<dt>'+label+'</dt><dd>'+before[index]+' → '+after[index]+'</dd>').join('')+
     '</dl>':'';
   const expansion=expansionOffer();
-  const deck=[
-    ['Structure',24,'structure'],['Guns',s.brig.layout.guns*2,'gun-deck'],
-    ['Accommodation',s.brig.layout.berths+s.brig.layout.officerCabins*4,'accommodation'],
-    ['Stores',s.brig.layout.provisions+s.brig.layout.magazine+s.brig.layout.cargo,'hold'],
-    ['Fittings',s.brig.layout.sailingFit*10+s.brig.layout.reinforcement*8+s.brig.layout.surgery*6,'fittings'],
-    ['Free',current.free,'free']
-  ];
-  const schematic='<div class="brig-schematic" aria-hidden="true">'+deck.filter(([,space])=>space>0)
-    .map(([label,space,kind])=>'<span class="brig-'+kind+'" style="flex-grow:'+space+'">'+space+'</span>').join('')+'</div>'+
-    '<ul class="brig-legend">'+deck.map(([label,space,kind])=>'<li class="brig-'+kind+'">'+label+' '+space+'</li>').join('')+'</ul>';
-  return '<h2>Brig layout</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
-    schematic+'<p class="refit-status" role="status">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
+  const proposedSpace=ShipLayoutRules.inspect(s.brig.tier,proposed);
+  const schematic='<div class="brig-plans">'+brigSchematic(s.brig.layout,current,'Installed')+
+    (fee&&proposedSpace.ok?brigSchematic(proposed,proposedSpace,'Proposed'):'')+'</div>';
+  const eligibility=ShipLayoutRules.expansionEligibility(s.brig.tier,{
+    firstHarbourLiberated:hasRegionalOperations(),rebornFleet:nationalRecovery().reborn
+  });
+  const expansionNote=s.brig.tier===2?'Maximum hull tier reached.':
+    eligibility.ok?'Expansion authorised. Commission reconstruction at an eligible harbour.':
+    'Next hull: '+ShipLayoutRules.tiers[s.brig.tier+1]+' SSU. Requires '+(s.brig.tier===0?'the first harbour liberation.':'the Reborn Fleet achievement.');
+  return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
+    '<p>'+mountedGuns()+' mounted guns · '+effectiveGuns()+' per broadside · '+s.crew+'/'+current.capacity.crew+' sailors · '+supplyDays()+' days of provisions.</p>'+
+schematic+'<p class="refit-status" role="status">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
     '<p>'+Object.entries({merchant:'Preview merchant',blockadeRunner:'Preview blockade runner',privateer:'Preview privateer'})
       .map(([preset,label])=>act('brig-preset-'+preset,label,false)).join('')+'</p>'+
     '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed (SSU)</th><th>Adjust / lock</th></tr></thead><tbody>'+
     Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+' ('+(proposed[key]*ShipLayoutRules.costs[key])+')</td><td>'+
       refitButton('less',key,'−','Remove '+label,refitLocks.has(key)||!proposed[key])+refitButton('more',key,'+','Add '+label,refitLocks.has(key)||proposed[key]>=current.total)+act('brig-lock-'+key,refitLocks.has(key)?'Unlock':'Lock')+'</td></tr>').join('')+
-    '</tbody></table><p>'+preview+'</p>'+comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
+    '</tbody></table><p class="refit-status" role="status">'+commandText(preview)+(away?' Refitting requires a harbour.':s.cash<fee?' Insufficient funds for this refit.':'')+'</p>'+
+    comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
     act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
-    (expansion?'<h3>Expand the brig</h3><p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
+    '<h3>Structural expansion</h3><p>'+expansionNote+'</p>'+
+    (expansion?'<p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
     '<h3>Make room for a refit</h3>'+
     act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+
     shots.map((name,index)=>act('brig-unload-shot-'+index,'Unload up to 12 '+name,away||s.ammo[index]===0)).join('');

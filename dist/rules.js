@@ -177,12 +177,15 @@ function fullRefit() {
   record('Full shipyard refit complete · '+total+' rdl.');
   return true;
 }
-function restockProvisions() {
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+function provisionRestockQuote() {
   const mod=portMod();
   const needed=Math.max(0,ration()*10-s.grain);
   const packs=Math.min(Math.ceil(needed/6),Math.floor(provisionRoom()/6));
-  const total=packs*mod.rationCost;
+  return {packs,total:packs*mod.rationCost,days:Math.floor((s.grain+packs*6)/ration())};
+}
+function restockProvisions() {
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+  const {packs,total}=provisionRestockQuote();
   if(packs<=0||s.cash<total)return true;
   s.cash-=total;s.grain+=packs*6;
   logTransaction('Restock',{packs,total});GameAudio.play('trade');
@@ -228,7 +231,9 @@ function marketQuoteText(index,count=selectedTradeQuantity(index)){
     sell+=marketBid(s.p,index,stock+sold);
     sold++;
   }
-  return 'Buy '+bought+' for '+buy+' · Sell '+sold+' for '+sell+' rdl.';
+  const basis=s.lastPaid?.[index];
+  return 'Buy '+bought+' for '+buy+' · Sell '+sold+' for '+sell+' rdl. · '+(capacity()-hold())+' hold spaces free'+
+    (basis?' · Last paid '+basis.paid+' rdl. each':'');
 }
 function marketQuantityPanel(index){
   if(!s.warMap)return '';

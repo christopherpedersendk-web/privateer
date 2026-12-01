@@ -455,6 +455,135 @@ test.describe('Kattegat Privateer browser E2E', () => {
 });
 
 
+test('commissioned command deck connects readiness, chart layers and transactional refits', async ({ page }, testInfo) => {
+  const action = name => page.locator('[data-action="' + name + '"]');
+  const selectArea = name => page.locator('.command-nav').getByRole('button', { name, exact: true }).click();
+  const capture = name => page.screenshot({path:testInfo.outputPath(name + '.png')});
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await expect(page.locator('#restartOpening')).toContainText('Autumn 1807');
+  await capture('01-commission');
+  await page.locator('#brigName').fill('Øresund Star');
+  await capture('02-naming');
+  await page.locator('#restartDialog button[value=restart]').click();
+  await capture('03-harbour');
+  await page.getByText('Prepare for departure', { exact:true }).click();
+  await expect(page.locator('#voyagePrep')).toContainText('24/24 sailors');
+  await capture('04-preparation');
+  await page.locator('#voyagePrep').getByRole('button', { name:/Crew and stores/ }).click();
+  await expect(page.locator('#panel')).toContainText('Officer cabins');
+  await capture('05-crew');
+  await selectArea('Harbour');
+  await capture('06-market');
+  await selectArea('Ship');
+  await expect(page.locator('#panel')).toContainText('Øresund Star');
+  await expect(page.locator('#panel')).toContainText('100/100 SSU');
+  await capture('07-ship');
+  const original = await page.evaluate(() => JSON.stringify(s.brig));
+  await action('brig-preset-blockadeRunner').click();
+  await expect(page.locator('.brig-plan')).toHaveCount(2);
+  await expect(page.locator('.refit-status')).toContainText('Unload or reassign excess crew');
+  await expect(action('brig-confirm')).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(s.brig))).toBe(original);
+  await capture('08-refit-rejected');
+  await action('brig-reset').click();
+  await action('brig-less-berths').click();
+  await action('brig-more-cargo').click();
+  await action('brig-release').click();
+  await action('brig-release').click();
+  await expect(action('brig-confirm')).toBeEnabled();
+  await page.locator('.brig-plans').scrollIntoViewIfNeeded();
+  await capture('09-refit-comparison');
+  await action('brig-confirm').click();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+  await selectArea('Admiralty');
+  await expect(page.locator('#panel')).toContainText('Danish Fleet and prize court');
+  await capture('10-admiralty');
+  await selectArea('Journal');
+  await capture('11-journal');
+  await selectArea('Chart');
+  await expect(page.locator('#sea')).toBeVisible();
+  await page.locator('#chartLayer').selectOption('control');
+  await expect(page.locator('#chartIntelligence')).toContainText('British-blockaded');
+  await page.waitForFunction(() => frame.docked && chart.complete);
+  expect(await page.locator('#sea').evaluate(canvas => canvas.getContext('2d').getImageData(0,0,1,1).data[3])).toBe(255);
+  await capture('12-planning-chart');
+  await action('sail').click();
+  await expect(page.locator('.command-objective')).toContainText('Helsingør');
+  await capture('13-sailing');
+  await action('ordersView').click();
+  await expect(page.locator('#sailingOrders')).toBeHidden();
+  await expect(page.locator('#sea')).toBeVisible();
+  await action('ordersView').click();
+  await expect(action('dock')).toBeVisible({timeout:20000});
+  await expect(action('dock')).toContainText('Helsingør');
+  await capture('14-blockaded-harbour');
+  await action('dock').click();
+  await expect(page.locator('#smuggleMeta')).toBeVisible();
+  await capture('15-smuggling');
+  await action('smuggleAbort').click();
+  await expect(page.locator('#commandReport')).toContainText('Returned to open water');
+  await capture('16-blockade-report');
+  await action('dismissCommandReport').click();
+  await expect(page.locator('#commandReport')).toBeHidden();
+  await page.reload();
+  await page.locator('#ledgerToggle').click();
+  await selectArea('Journal');
+  const archived = page.locator('.command-report-history summary', {hasText:'Blockade report'});
+  await expect(archived).toHaveCount(1);
+  await archived.click();
+  await expect(archived.locator('..')).toContainText('Crates delivered');
+});
+
+test('commissioned encounter and combat result expose actual state', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('[data-action=free]').click();
+  const merchant = page.locator('.contact-card', {hasText:'British merchant'}).first();
+  await expect(merchant).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('17-encounter.png')});
+  await merchant.click();
+  await expect(page.locator('#combatHud')).toContainText('British merchant');
+  await page.screenshot({path:testInfo.outputPath('18-combat.png')});
+  // Reach the normal surrender interface with a prepared battle state.
+  await page.evaluate(() => { s.fight.surrender=true; render(); });
+  await page.locator('[data-action=take]').click();
+  await expect(page.locator('#commandReport')).toContainText('Engagement report');
+  await expect(page.locator('#commandReport')).toContainText('Prize crew');
+  await page.screenshot({path:testInfo.outputPath('19-combat-result.png')});
+  await page.reload();
+  await page.locator('#ledgerToggle').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  const archived = page.locator('.command-report-history summary', {hasText:'Engagement report'});
+  await expect(archived).toHaveCount(1);
+  await archived.click();
+  await expect(archived.locator('..')).toContainText('Prize crew');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  await expect(page.locator('.command-report-history')).toHaveCount(0);
+});
+
+test('commissioned layouts keep chart and actions usable at required viewport sizes', async ({ page }, testInfo) => {
+  for (const [width,height] of [[1280,800],[1920,1080],[360,740],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await page.goto('/');
+    await page.locator('#newGame').click();
+    await page.locator('#restartDialog button[value=restart]').click();
+    await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
+    await expect(page.locator('#sea')).toBeVisible();
+    await page.waitForFunction(() => frame.docked && chart.complete);
+    expect(await page.locator('#sea').evaluate(canvas => canvas.getContext('2d').getImageData(0,0,1,1).data[3])).toBe(255);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:testInfo.outputPath('20-planning-' + width + '.png')});
+    await page.locator('[data-action=free]').click();
+    await expect(page.locator('#sea')).toBeVisible();
+    await expect(page.locator('[data-action=ordersView]')).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath('21-sailing-' + width + '.png')});
+  }
+});
+
 test('stacks harbour submenus below the command menu on desktop and mobile', async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
@@ -617,6 +746,8 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await steer(berth, 110);
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'port', { timeout: 15000 });
   await expect(page.locator('#portName')).toHaveText('Helsingør');
+  await expect(page.locator('#commandReport')).toContainText('Helsingør is free');
+  await page.screenshot({path:testInfo.outputPath('23-liberated-harbour.png')});
   await page.getByRole('button', { name: 'Harbour', exact: true }).click();
   for (let i = 0; i < 4; i++) await action('buy0').click();
   await action('helsingorRelief').click();
@@ -640,6 +771,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   const summary=page.locator('summary').filter({ hasText: /Copenhagen → Helsingør · completed/ });
   await summary.click();
   await expect(page.locator('#panel')).toContainText('Commission payment 32 rdl.');
+  await page.screenshot({path:testInfo.outputPath('22-expedition-report.png')});
   await page.locator('#dest').selectOption('0');
   await action('sail').click();
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
@@ -946,4 +1078,33 @@ test('F2 distress boat is encountered and assisted using normal sailing controls
  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
  const v=await page.evaluate(()=>({history:s.maritimeBook.history,crew:s.crew,transactions:s.transactions.filter(t=>t.type==='MaritimeEncounter')}));
  expect(v.history[0].status).toBe('assisted');expect(v.crew).toBe(24);expect(v.transactions).toHaveLength(1);
+});
+
+test('F3.1 live refit automatically reallocates reserve and ship maintenance has a single full repair action',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ await page.getByRole('button',{name:'Ship',exact:true}).click();
+ const panel=page.locator('#panel'),action=name=>panel.locator('[data-action="'+name+'"]');
+ await action('brig-more-guns').click();
+ await expect(panel).toContainText('Automatically freed 4 SSU');
+ expect(await page.evaluate(()=>currentRefit().proposed.cargo)).toBe(28);
+ await action('brig-confirm').click();
+ expect(await page.evaluate(()=>s.brig.layout.guns)).toBe(10);
+ await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;render();});
+ const before=await page.evaluate(()=>({cash:s.cash,total:fullRefitCost()}));
+ await expect(action('repairAll')).toHaveCount(1);
+ await expect(action('repairRig')).toHaveCount(0);await expect(action('repairGuns')).toHaveCount(0);
+ await action('repairAll').click();
+ expect(await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,damage:s.damagedGuns,cash:s.cash}))).toEqual({hull:100,rigging:100,damage:0,cash:before.cash-before.total});
+ await expect(action('repairAll')).toBeDisabled();
+});
+test('F3.1 harbour goals guide a fresh captain to a real supply route and show required cargo',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ const goals=page.locator('[aria-label="Harbour goals"]');
+ await goals.locator('[data-action="goal-track-2"]').click();
+ await expect(goals).toContainText('Aarhus');await expect(goals).toContainText('timber');await expect(goals).toContainText('Local prerequisite');
+ await goals.locator('[data-action="goal-plan-2"]').click();
+ await expect(page.locator('#dest')).toHaveValue('2');
+ await expect(goals).toContainText('paid blockade delivery');
+ await goals.locator('[data-action="goal-market"]').click();
+ await expect(page.locator('#panel [data-action="buy1"]')).toBeVisible();
 });
