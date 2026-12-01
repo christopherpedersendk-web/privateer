@@ -99,6 +99,9 @@ function blockadeEntry(port,approach='channel'){
   strategic.observed=s.day;
   const earlyGold=port===2&&!hasRegionalOperations()&&(OpeningRules.goldPass(s.openingOperations)||LivingWorldRules.permit(s.livingWorld,2));
   const cargo=earlyGold&&s.harbourCampaignVersion!==2?0:s.cargo[recoveryCargo(port)];
+  if(s.harbourCampaignVersion===2&&port===2&&!hasRegionalOperations()&&!earlyGold&&cargo===0){
+    notify('The resistance has no active rendezvous. Bring timber or accept a local commission.');return true;
+  }
   startSmuggleRun({port,approach,grain:Math.min(6,cargo),
     liberation:(s.harbourCampaignVersion===2||port===liberationPort||hasRegionalOperations())&&liberationReady(strategic,port)&&cargo>=harbourProfiles[port].finalCargo});
   return true;

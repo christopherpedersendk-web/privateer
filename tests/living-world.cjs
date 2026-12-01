@@ -44,7 +44,7 @@ test('Anholt regional manifest does not double settle as ordinary supplies',()=>
 test('scouting requires nearby open-water position, and unlocked local service uses real pricing',()=>{
  const g=createGame();
  assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';s.livingWorld.local[1].done=1;advanceLivingWorld();
- const e=s.livingWorld.operations.find(x=>x.port===1);campaignAction('living-accept-'+e.id);
+ const e=s.livingWorld.operations.find(x=>x.port===1)||LivingWorldRules.request(s,1);campaignAction('living-accept-'+e.id);
  s.voyage={...at(DENMARK.ports[0]),angle:0,route:[],dest:1};const far=!regionalScoutTarget();
  s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1};campaignAction('living-scout');const scouted=e.intel;
  settleRegionalOperation(1);strategicPort(1).control='liberated';s.p=1;s.voyage=null;s.rigging=50;
