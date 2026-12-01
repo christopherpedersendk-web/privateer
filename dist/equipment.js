@@ -32,6 +32,22 @@ function createEquipmentRules(){
   s.treasures=kept;s.readHistory=Object.values(history);s.equipmentVersion=1;
  }
  function admit(s,t){if(!active(s)){items(s).push(t);return true;}if(overflow(s)||locker(s)>=lockerLimit||items(s).some(x=>x.id===t.id)||s.readHistory?.some(x=>x.id===t.id))return false;t.owner=null;t.equipped=false;t.overflow=false;items(s).push(t);return true;}
+ function pending(s,f){
+  const t=f?.pendingTreasure;
+  if(!active(s)||!f?.surrender||!t||t.id!=='tr-'+f.id||!['book','instrument'].includes(t.type)||!Object.hasOwn(roles,stat(t.stat))||typeof t.name!=='string'||!Number.isFinite(t.value)||!Number.isFinite(t.bonus)||items(s).some(x=>x.id===t.id)||s.readHistory?.some(x=>x.id===t.id))return null;
+  return {id:t.id,type:t.type,name:t.name.slice(0,120),stat:stat(t.stat),value:Math.max(5,Math.min(5000,Math.floor(t.value))),bonus:Math.max(0,Math.min(1,t.bonus)),studied:false,equipped:false};
+ }
+ function resolveLoot(s,replaceId){
+  const t=pending(s,s.fight);if(!t)return null;
+  if(replaceId===null){delete s.fight.pendingTreasure;return {left:t.name};}
+  if(overflow(s))return null;
+  if(locker(s)<lockerLimit){if(!admit(s,t))return null;delete s.fight.pendingTreasure;return {kept:t.name};}
+  const index=items(s).findIndex(x=>x.id===replaceId&&!x.owner&&!x.overflow);
+  if(index<0)return null;
+  const old=items(s)[index];items(s).splice(index,1);
+  if(!admit(s,t)){items(s).splice(index,0,old);return null;}
+  delete s.fight.pendingTreasure;return {kept:t.name,left:old.name};
+ }
  function move(s,t,id){
   if(!active(s)||!items(s).includes(t)||t.type!=='instrument')return false;
   if(id===null){if(!t.owner||locker(s)>=lockerLimit)return false;t.owner=null;t.equipped=false;t.overflow=false;return true;}
@@ -60,7 +76,7 @@ function createEquipmentRules(){
   for(const id of ['captain',...(s.officers??[]).map(o=>o.id)])for(const t of assigned(s,id).slice(0,capacity(id)))if(!seen.has(t.id)&&stat(t.stat)===k){seen.add(t.id);total+=Math.max(0,Number.isFinite(t.bonus)?t.bonus:0);}
   return Math.min(cap[k],total);
  }
- return {active,lockerLimit,captainSlots,locker,overflow,assigned,compatible,hydrate,admit,move,canDismiss,dismiss,canStudy,study,bonus,index};
+ return {active,lockerLimit,captainSlots,locker,overflow,assigned,compatible,hydrate,admit,pending,resolveLoot,move,canDismiss,dismiss,canStudy,study,bonus,index};
 }
 const EquipmentRules=createEquipmentRules();
 function equipmentPanel(away){
@@ -70,8 +86,14 @@ function equipmentPanel(away){
  return '<article class="media-card"><div class="media-info"><strong>'+escHtml(t.name)+'</strong><p>'+(book?'Single-use book · '+statLabel(t.stat):'+'+Math.round(t.bonus*100)+'% '+statLabel(t.stat))+' · '+(t.overflow?'Legacy overflow (no bonus)':t.owner?escHtml(owners.find(o=>o.id===t.owner)?.name??'Unassigned'):'Locker')+'</p><div class="media-actions">'+buttons+(t.owner?act('gear-stow-'+id,'Stow',r.locker(s)>=r.lockerLimit||!!s.fight||!!s.smuggle||!!s.harbour):'')+act('sellTreasure-'+escHtml(t.id),'Sell · '+t.value+' rdl.',away)+'</div>'+(book&&!buttons?'<p>Study in port with a compatible reader below their skill/XP cap.</p>':'')+'</div></article>';}).join('');
  return '<section aria-label="Personal equipment"><h3>Personal equipment</h3><ul>'+slots+'</ul><p>Cabin locker '+r.locker(s)+'/'+r.lockerLimit+' · '+r.overflow(s)+' legacy overflow. Assigning to a full character swaps the first occupied slot; books are consumed when read.</p><div class="media-grid">'+(list||'<p>No equipment aboard.</p>')+'</div><details><summary>Books read ('+(s.readHistory??[]).length+')</summary><ul>'+ (s.readHistory??[]).slice(-20).map(h=>'<li>Day '+h.day+' · '+escHtml(h.name)+' · '+escHtml(h.reader)+'</li>').join('')+'</ul></details></section>';
 }
+function pendingLootPanel(){
+ const t=EquipmentRules.pending(s,s.fight);if(!t)return '';
+ const buttons=EquipmentRules.overflow(s)?'':EquipmentRules.locker(s)<EquipmentRules.lockerLimit?act('gear-keep-loot','Take item') :s.treasures.filter(x=>!x.owner&&!x.overflow).map(x=>act('gear-replace-'+encodeURIComponent(x.id),'Leave '+escHtml(x.name)+'; take '+escHtml(t.name))).join('');
+ return '<section aria-label="Prize cabin find"><h3>Cabin find: '+escHtml(t.name)+'</h3><p>Your cabin locker has no room. Replace a stored item, or leave this find aboard. No sale proceeds at sea. Resolving the prize without choosing leaves the find behind.</p>'+buttons+act('gear-leave-loot','Leave new item aboard')+'</section>';
+}
 function equipmentAction(a){
  if(!EquipmentRules.active(s))return false;
+ if(a==='gear-leave-loot'||a==='gear-keep-loot'||a.startsWith('gear-replace-')){let id;try{id=a==='gear-leave-loot'?null:a==='gear-keep-loot'?'':decodeURIComponent(a.slice('gear-replace-'.length));}catch{return true;}const result=EquipmentRules.resolveLoot(s,id);if(result)record((result.kept?'Kept '+result.kept+'. ':'')+(result.left?'Left '+result.left+' aboard.':''));return true;}
  let m=/^gear-(assign|study)-([^|]+)\|(.+)$/.exec(a),stow=/^gear-stow-(.+)$/.exec(a);
  if(!m&&!stow&&!a.startsWith('equip-')&&!a.startsWith('study-'))return false;
  let id,reader='captain';try{if(m){reader=decodeURIComponent(m[2]);id=decodeURIComponent(m[3]);}else if(stow)id=decodeURIComponent(stow[1]);else id=a.slice(6);}catch{return true;}

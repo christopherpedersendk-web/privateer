@@ -178,6 +178,7 @@ const GameSave = (() => {
     value.brig=hydrateBrig(raw.brig,value);
     if(!value.brig)value.openingOperations=null;
     EquipmentRules.hydrate(value,raw);
+    if(value.fight){const pending=EquipmentRules.pending(value,value.fight);if(pending)value.fight.pendingTreasure=pending;else delete value.fight.pendingTreasure;}
     OpeningRules.validateAssignments(value);
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);

@@ -111,7 +111,7 @@ function travel(plotted=true){sailingClockRate=1;startExpedition(plotted);camera
 function arrive(p){s.escortTarget=null;if(p===1)settleOpeningOperation('storm',1);if(p===2)settleOpeningOperation('gold',2);settleRegionalOperation(p);s.fieldRiggingOrder=0;GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
 function engage(c){s.fieldRiggingOrder=0;recordRegionalEncounter(c);s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,home:c.home,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(s.brig)s.fight.commandStart=commandSnapshot();if(s.openingOperations&&c.kind!=='British merchant'&&Object.hasOwn(regionalCommanders,c.home)){s.fight.rivalEncounter=regionalStrategy().rivals[c.home];s.fight.level=Math.min(10,s.fight.level+rivalPressure(c.home));}s.fight.escortDefence=escortBattleKey(c);if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
-function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);recordRivalOutcome(f,lost);if(!lost&&(f.surrender||!f.h))settleEscortDefence(f);if(!lost&&(f.surrender||!f.h)){recordRegionalPatrolLoss(f);if(s.openingOperations)awardOfficerXp(1,'gunner');}if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
+function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(EquipmentRules.pending(s,f))record('Left the unclaimed cabin find aboard '+f.name+'.');recordRivalOutcome(f,lost);if(!lost&&(f.surrender||!f.h))settleEscortDefence(f);if(!lost&&(f.surrender||!f.h)){recordRegionalPatrolLoss(f);if(s.openingOperations)awardOfficerXp(1,'gunner');}if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
   if(DENMARK.lanes[c.from]?.[c.to])s.traffic[i]=makeTraffic(s.serial++,c.from,c.to,c.kind);
   else c.cooldown=25;
 }else s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25}
@@ -219,7 +219,7 @@ function orders(){
         +'<div><span>Valuation</span><b>'+prizeValue(f)+' rdl.</b></div>'
         +'<div><span>Prize crew</span><b>'+req+' (leaves '+rem+')</b></div>'
       +'</div>'
-      +salLine
+      +salLine+pendingLootPanel()
       +'<p class="meta">Keep at least six sailors aboard your brig to dispatch a prize.</p>'
       +'<div class="prize-actions">'
         +act('take','Send prize to Copenhagen',rem<6,'btn-primary')

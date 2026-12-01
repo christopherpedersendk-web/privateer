@@ -123,3 +123,6 @@ M22 optional expansion: additional hull classes and larger map, new routes and p
 
 ### F3.2 dispatch regression correction
 Initial P1 Node runs 46639301882 and 46639655818 failed two equipment tests (latest 192/194 passed). The new action regex had an extra escape before the separator, making its alternate branch match unrelated actions. Corrected the parser, added explicit owner-action and ordinary sale coverage and a browser scenario with seeded loot and real assignment, study and reload controls. Full latest CI remains required.
+
+### F3.2 inventory choice and crisis follow-up coverage
+When surrender loot cannot fit in a modular cabin, the item remains on the struck prize, outside inventory. The captain can explicitly replace an unequipped stored item (no sale proceeds), take it if space is available, or leave it; ending the encounter leaves any unclaimed item. Save hydration validates pending loot against the active surrendered vessel and unique item history. Added actual replacement/reload and blockade-intelligence clearance tests. No extra permanent inventory or item benefits are created.

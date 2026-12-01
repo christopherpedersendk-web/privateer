@@ -165,6 +165,7 @@ function onEnemySurrender(f) {
           equipped: false
         };
         if(EquipmentRules.admit(s,item))record('Found ' + item.name + ' aboard ' + f.name + ' (stored in Cabin).');
+        else if(EquipmentRules.active(s)&&f.surrender){f.pendingTreasure=item;record('Cabin locker full: choose whether to replace an item or leave '+item.name+' aboard the prize.');}
         else record('Cabin locker full: '+item.name+' left aboard the prize.');
       }
     } else if (roll < treasureCut + 0.20 && s.guests.length < 3) {
