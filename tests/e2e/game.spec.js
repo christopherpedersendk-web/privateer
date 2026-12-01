@@ -571,6 +571,9 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('#newGame').click();
   await page.locator('#brigName').fill('Øresund Star');
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.getByRole('button',{name:'Admiralty',exact:true}).click();
+  await action('acceptHelsingorDispatch').click();
+  await page.getByRole('button',{name:'Harbour',exact:true}).click();
   for (let i = 0; i < 10; i++) await action('work').click();
   for (let i = 0; i < 22; i++) {
     await expect(action('buy0')).toBeEnabled();

@@ -1,0 +1,28 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const r=require('../dist/harbour-campaigns.js');
+function suite(r,test,check){
+ const make=()=>({harbourCampaignVersion:1,day:7,openingOperations:{storm:{status:'offered'},gold:{status:'offered'}},livingWorld:{local:Object.fromEntries([1,2,4,5,6,7].map(p=>[p,{done:0}]))},warMap:{ports:Array.from({length:10},()=>({support:65}))},events:[],transactions:[],prizes:[]});
+ test('fresh campaign requires local evidence at all six ports; legacy unchanged',()=>{const s=make();for(const p of [1,2,4,5,6,7])check(!r.ready(s,p)&&r.status(s,p).description);s.harbourCampaignVersion=0;check(r.ready(s,1)&&r.status(s,1)===null);});
+ test('Helsingør has three alternative peaceful paths',()=>{const a=make(),b=make(),c=make();a.openingOperations.storm.status='late';b.events.push({id:'helsingor-dispatch-delivered'});c.livingWorld.local[1].done=1;check(r.ready(a,1)&&r.ready(b,1)&&r.ready(c,1));});
+ test('Aarhus gold alone insufficient; real timber or two local objectives required',()=>{const s=make();s.openingOperations.gold.status='completed';s.transactions.push({type:'BlockadeSupply',port:2,good:0,quantity:8});check(!r.ready(s,2));s.transactions.push({type:'BlockadeSupply',port:2,good:1,quantity:4});check(r.ready(s,2));const b=make();b.livingWorld.local[2].done=2;check(r.ready(b,2));});
+ test('Grenaa and Skagen need both unique ordered local objectives',()=>{const s=make();s.livingWorld.local[4].done=1;s.livingWorld.local[7].done=1;check(!r.ready(s,4)&&!r.ready(s,7));s.livingWorld.local[4].done=2;s.livingWorld.local[7].done=2;check(r.ready(s,4)&&r.ready(s,7));});
+ test('Anholt requires provisioning and local rescue or funded rescue station',()=>{const s=make();s.transactions.push({type:'MaritimeEncounter',port:1,outcome:'assisted'});s.livingWorld.local[5].done=1;check(!r.ready(s,5));s.transactions.push({type:'MaritimeEncounter',port:5,outcome:'assisted'});check(r.ready(s,5));const b=make();b.livingWorld.local[5].done=2;check(r.ready(b,5));});
+ test('Frederikshavn supports peaceful equipment route or naval assistance alternative',()=>{const s=make();s.livingWorld.local[6].done=1;s.prizes.push({kind:'British warship',status:'Settled',disposition:'defence',refitUntil:8});check(!r.ready(s,6));s.day=8;check(r.ready(s,6));s.warMap.ports[6].support=64;check(!r.ready(s,6));s.livingWorld.local[6].done=2;check(r.ready(s,6));});
+}
+suite(r,test,v=>assert.ok(v));
+const {createGame}=require('./harness.cjs');
+test('new liberation blocks a cargo-only final run until the courier reaches Helsingør',()=>{
+ const g=createGame();assert.ok(g.run(`s=fresh({modular:true});Object.assign(strategicPort(1),{supplies:90,resistance:90,support:90,presence:0});
+ const blocked=!liberationReady(strategicPort(1));acceptHelsingorDispatch();s.cargo[0]=4;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1};enterHarbour(1);const notFinal=!s.smuggle.mission.liberation;endSmuggleRun('Reached cove',true);
+ const ready=liberationReady(strategicPort(1))&&strategicPort(1).control==='blockaded';s.harbour=null;s.cargo[0]=4;enterHarbour(1);const final=s.smuggle.mission.liberation;endSmuggleRun('Reached cove',true);
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);blocked&&notFinal&&ready&&final&&strategicPort(1).control==='liberated'&&s.harbourCampaignVersion===1`));
+});
+test('old saves keep original liberation rules; new local gates survive hydration',()=>{
+ const g=createGame();assert.ok(g.run(`s=fresh({modular:true});Object.assign(strategicPort(1),{supplies:90,resistance:90,support:90,presence:0});const save=JSON.parse(JSON.stringify(s));delete save.harbourCampaignVersion;s=GameSave.hydrate(save,initial);const old=liberationReady(strategicPort(1))&&s.harbourCampaignVersion===0;
+ s=fresh({modular:true});Object.assign(strategicPort(1),{supplies:90,resistance:90,support:90,presence:0});s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);old&&!liberationReady(strategicPort(1))&&s.harbourCampaignVersion===1`));
+});
+test('local report request cannot displace accepted or delegated commitments',()=>{
+ const g=createGame();assert.ok(g.run(`s=fresh({modular:true});strategicPort(1).control='liberated';s.openingOperations.storm.status='completed';advanceLivingWorld();
+ const a=s.livingWorld.operations[0];LivingWorldRules.accept(s,a.id);const r=LivingWorldRules.request(s,6);const preserved=s.livingWorld.operations.some(e=>e.id===a.id&&e.status==='accepted');LivingWorldRules.accept(s,r.id);
+ preserved&&r.port===6&&!LivingWorldRules.request(s,7)&&s.livingWorld.operations.length===2`));
+});

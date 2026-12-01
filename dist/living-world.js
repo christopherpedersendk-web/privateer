@@ -55,6 +55,17 @@ function createLivingWorldRules(){
  function openingBusy(s,id){return ['storm','gold'].some(k=>s.openingOperations?.[k]?.status==='delegated'&&s.openingOperations[k].assignment?.vesselId===id);}
  function canAccept(s,id){const e=find(s,id);return !!e&&e.status==='offered'&&docked(s)&&s.day<=e.due;}
  function accept(s,id){if(!canAccept(s,id))return false;find(s,id).status='accepted';return true;}
+ function canRequest(s,p){
+  const b=s.livingWorld;
+  return !!b?.enabled&&ports.includes(p)&&docked(s)&&s.day<=99990&&b.serial<100000000&&b.local[p].next<=s.day&&!b.operations.some(e=>e.port===p)&&(p===1||p===2||s.warMap?.ports[1]?.control==='liberated')&&(b.operations.length<2||b.operations.some(e=>e.status==='offered'));
+ }
+ function request(s,p){
+  if(!canRequest(s,p))return null;
+  const b=s.livingWorld;
+  if(b.operations.length>=2){const old=b.operations.find(e=>e.status==='offered');b.operations=b.operations.filter(e=>e.id!==old.id);}
+  const e={id:++b.serial,port:p,step:b.local[p].done%profiles[p].length,start:s.day,due:s.day+7,status:'offered',intel:false};
+  b.operations.push(e);return {...e,created:true};
+ }
  function intel(s,p){const e=s.livingWorld?.operations.find(e=>e.port===p&&e.status==='accepted'&&spec(e).kind==='intel');if(!s.voyage||!e||e.intel||s.day>e.due)return false;e.intel=true;return true;}
  function localComplete(s,p){return (s.livingWorld?.local[p]?.done??0)>=2&&s.warMap?.ports[p]?.control==='liberated';}
  function personalReward(s,e){const t=spec(e);return t.reward?t.reward+(favour(s,e.port)>=12?10:0)+(e.port===7&&t.kind==='intel'&&localComplete(s,7)?15:0):0;}
@@ -121,7 +132,7 @@ function createLivingWorldRules(){
   }
   return results;
  }
- return Object.freeze({profiles,fresh,hydrate,spec,favour,enable,permit,busy,canAccept,accept,intel,personalReward,localComplete,requirements,deliver,delegationPreview,dispatch,validateAssignments,advance});
+ return Object.freeze({profiles,fresh,hydrate,spec,favour,enable,permit,busy,canAccept,accept,canRequest,request,intel,personalReward,localComplete,requirements,deliver,delegationPreview,dispatch,validateAssignments,advance});
 }
 const regionalEscort=typeof module!=='undefined'&&module.exports?require('./escort.js'):EscortRules;
 const LivingWorldRules=createLivingWorldRules();
@@ -139,6 +150,8 @@ function regionalScoutTarget(){
  return s.livingWorld?.operations.find(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel'&&s.day<=e.due&&gap(s.voyage,at(DENMARK.ports[e.port]))<=25&&clearLine(s.voyage,at(DENMARK.ports[e.port])))??null;
 }
 function livingWorldAction(a){
+ const requested=/^living-request-(\d+)$/.exec(a);
+ if(requested){const e=LivingWorldRules.request(s,Number(requested[1]));if(e)recordRegionalOperation(e);return true;}
  if(a==='living-scout'){
   const e=regionalScoutTarget();if(e&&LivingWorldRules.intel(s,e.port))record('Observed the approaches to '+ports[e.port]+'. Regional report ready for delivery.');return true;
  }
@@ -167,7 +180,7 @@ function livingWorldPanel(away){
   return '<article class="event-strip"><div><strong>'+ports[e.port]+' — '+t.name+'</strong><p>'+t.stakeholder+' · favour '+f+' · '+progress+' · due day '+e.due+'</p><p>'+req+' · '+(reward?'Personal payment '+reward+' rdl.':'No personal payout')+'. '+(t.kind==='intel'?'Personal intelligence mission.':'Delegation takes 3 days; committed resources at risk, no personal payout.')+'</p>'+controls+'</div></article>';
  });
  const benefits={1:'20% cheaper repairs',2:'15% cheaper repairs',4:'10% lower coffee market prices',5:'1 rdl. off provision packs',6:'2 rdl. off recruitment',7:'15 rdl. extra for personal intelligence contracts'};
- const local=Object.keys(LivingWorldRules.profiles).map(p=>{const n=Number(p),templates=LivingWorldRules.profiles[p],done=b.local[p].done;return '<li><strong>'+ports[n]+'</strong> · '+Math.min(done,templates.length)+'/'+templates.length+' local objectives · favour '+LivingWorldRules.favour(s,n)+' · '+templates.map((t,i)=>(done>i?'✓ ':'○ ')+t.name).join(' → ')+' · '+(LivingWorldRules.localComplete(s,n)?'Unlocked: ':'Complete both and liberate: ')+benefits[n]+'</li>';}).join('');
+ const local=Object.keys(LivingWorldRules.profiles).map(p=>{const n=Number(p),templates=LivingWorldRules.profiles[p],done=b.local[p].done,gate=HarbourCampaignRules.status(s,n);return '<li><strong>'+ports[n]+'</strong> · '+Math.min(done,templates.length)+'/'+templates.length+' local objectives · favour '+LivingWorldRules.favour(s,n)+' · '+templates.map((t,i)=>(done>i?'✓ ':'○ ')+t.name).join(' → ')+(gate?' · Liberation prerequisite '+(gate.ready?'met':'outstanding')+': '+gate.description:'')+' · '+(LivingWorldRules.localComplete(s,n)?'Unlocked: ':'Complete both and liberate: ')+benefits[n]+(HarbourCampaignRules.enabled(s)?act('living-request-'+n,'Request local report',away||!LivingWorldRules.canRequest(s,n),'btn-secondary'):'')+'</li>';}).join('');
  const history=b.history.slice(0,5).map(e=>'<li>Day '+e.end+' · '+ports[e.port]+' · '+LivingWorldRules.spec(e).name+' · '+e.status+' ('+e.method+')</li>').join('');
  return '<section aria-label="Living world"><h2>Regional opportunities</h2><p>Trusted captains (favour 12+) receive 10 rdl. extra on paid contracts and can request available donated merchant support; favour 20+ reduces naval fees. Requests depart Copenhagen. Crown standing 35 also unlocks naval requests.</p>'+cards.join('')+'<details><summary>Local harbour campaigns</summary><ul>'+local+'</ul></details><details><summary>Recent regional outcomes</summary><ul>'+history+'</ul></details></section>';
 }

@@ -119,10 +119,10 @@ test('one successful blockade run delivers its manifest and cannot settle twice'
   `),true);
 });
 
-test('merchant supplies can unlock liberation and an optional paid first expansion',()=>{
+test('legacy merchant supplies can unlock liberation and an optional paid first expansion',()=>{
   const game=createGame();
   assert.equal(game.run(`
-    s=fresh({modular:true});
+    s=fresh({modular:true});s.harbourCampaignVersion=0;
     const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
     for(let i=0;i<3;i++){s.cargo[0]=6;approach();endSmuggleRun('Reached the cove.',true);}
     const ready=liberationReady(strategicPort(1))&&s.brig.tier===0;
@@ -284,10 +284,10 @@ test('expedition plans retain evidence across reload and reconcile one completed
   `),true);
 });
 
-test('regional operation uses the local target and persists a second liberation',()=>{
+test('legacy regional operation uses the local target and persists a second liberation',()=>{
   const game=createGame();
   assert.equal(game.run(`
-    s=fresh({modular:true});
+    s=fresh({modular:true});s.harbourCampaignVersion=0;
     const closed=!covertApproachAvailable(6);
     strategicPort(1).control='liberated';
     Object.assign(strategicPort(2),{supplies:52,resistance:56,support:52,presence:19});
@@ -336,10 +336,10 @@ test('reborn fleet unlocks a paid 160-SSU tier and the final dispatch records a 
   `),true);
 });
 
-test('fresh commercial campaign can pay for both expansions and finish without capturing a prize',()=>{
+test('legacy commercial campaign can pay for both expansions and finish without capturing a prize',()=>{
   const game=createGame();
   assert.equal(game.run(`(()=>{
-    s=fresh({modular:true});s.rng=111;
+    s=fresh({modular:true});s.harbourCampaignVersion=0;s.rng=111;
     const departures=[1,5,4,2,7,6];
     for(const id of departures){
       const good=recoveryCargo(id);

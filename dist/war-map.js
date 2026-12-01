@@ -29,7 +29,7 @@ function liberationReady(port,id=liberationPort){
   const requirement=harbourProfiles[id];
   return !!requirement&&['blockaded','contested','military'].includes(port.control)&&
     port.supplies>=requirement.supplies&&port.resistance>=requirement.resistance&&
-    port.support>=requirement.support&&port.presence<=requirement.presence;
+    port.support>=requirement.support&&port.presence<=requirement.presence&&HarbourCampaignRules.ready(s,id);
 }
 function hasRegionalOperations(map=s.warMap){
   return map?.ports[liberationPort]?.control==='liberated';
@@ -73,7 +73,7 @@ function strategicPort(id){return s.warMap?.ports[id];}
 function warMapJournal(){
   if(!s.warMap)return '';
   const target=strategicPort(liberationPort);
-  const objective=target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.';
+  const objective=target.control==='liberated'?'Helsingør is free. Ask the Shipyard about an expanded hull.':liberationReady(target)?'Helsingør is ready to rise. Run the blockade carrying at least four grain crates to support the operation.':'Supply Helsingør to strengthen local resistance and Danish support. A ship donated to the Navy can also help.'+(HarbourCampaignRules.enabled(s)?' Complete one of its local objective routes before the final liberation run.':'');
   return '<section><h2>War map</h2><p>'+objective+'</p><p>Harbour intelligence is dated by its last report. ⛔ Blockaded ports require a covert approach. ⚑ Military strongholds are closed.</p><ul>'+
     s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
       ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
@@ -82,7 +82,8 @@ function harbourReadiness(id,port){
   const goal=harbourProfiles[id];
   if(port.control==='liberated')return ' · Open to ordinary traffic'+
     (id===2?' · Restored naval repair yard':id===5?' · Discount provisions station':goal.service?' · '+goal.service:'');
-  return ' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
+  const local=HarbourCampaignRules.status(s,id);
+  return (local?' · Local objective '+(local.ready?'met':'outstanding')+': '+local.description:'')+' · Needs '+goods[recoveryCargo(id)]+' · Supplies '+port.supplies+'/'+goal.supplies+' · Resistance '+port.resistance+'/'+goal.resistance+
     ' · British presence '+port.presence+' (maximum '+goal.presence+') · Danish support '+port.support+'/'+goal.support+
     (recoveryCargoRate(id)>(goal.rate??blockadeSupplyRate)?' · Urgent shortage premium active':'')+
     (liberationReady(port,id)?' · Final run requires '+goal.finalCargo+' crates.':'');
@@ -123,9 +124,9 @@ function finishBlockadeRun(mission,success,msg){
   if(mission.port===2)settleOpeningOperation('gold',2);
   const regional=settleRegionalOperation(mission.port);
   const good=recoveryCargo(mission.port);
-  const liberates=mission.liberation&&liberationReady(port,mission.port)&&
-    s.cargo[good]>=harbourProfiles[mission.port].finalCargo;
   const grain=Math.min(Math.max(0,mission.grain-(relief?.grain??0)-(regional?.good===good?regional.qty:0)),s.cargo[good]);
+  // Final relief must be paid by the final-run manifest, not by an earlier contract.
+  const liberates=mission.liberation&&liberationReady(port,mission.port)&&grain>=harbourProfiles[mission.port].finalCargo;
   s.cargo[good]-=grain;
   port.supplies=Math.min(100,port.supplies+grain*5);
   port.resistance=Math.min(100,port.resistance+grain*4);

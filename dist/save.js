@@ -11,7 +11,7 @@ const GameSave = (() => {
     return out;
   }
   function fresh(stock, options) {
-    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,openingOperations:options?.modular?OpeningRules.fresh():null,livingWorld:options?.modular?LivingWorldRules.fresh():null,maritimeBook:options?.modular?MaritimeRules.fresh():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,openingOperations:options?.modular?OpeningRules.fresh():null,livingWorld:options?.modular?LivingWorldRules.fresh():null,maritimeBook:options?.modular?MaritimeRules.fresh():null,harbourCampaignVersion:options?.modular?1:0,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -168,6 +168,8 @@ const GameSave = (() => {
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
     value.livingWorld=value.warMap&&value.openingOperations?LivingWorldRules.hydrate(raw.livingWorld):null;
     LivingWorldRules.validateAssignments(value);
+    // Existing saves keep their original liberation contract; no retroactive prerequisite.
+    value.harbourCampaignVersion=value.livingWorld&&raw.harbourCampaignVersion===1?1:0;
     value.maritimeBook=value.openingOperations?MaritimeRules.hydrate(raw.maritimeBook,value.day):null;
     value.escortTarget=typeof raw.escortTarget==='string'&&value.voyage&&EscortRules.eligible(EscortRules.assignment(value,raw.escortTarget))?raw.escortTarget:null;
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
