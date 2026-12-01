@@ -756,7 +756,7 @@ function voyageStep(dt) {
   const wx=typeof localWeather==='function'?localWeather(v):seaWeather();
   const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0)+(typeof officerBonus==='function'?officerBonus('navigator'):0);
   const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-  let distance=20*dt*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
+  let distance=20*dt*(v.lowProfile?.88:1)*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)*windFactor(v.angle,v)*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
   if(next)distance=Math.min(distance,gap(v,next));
   const p={x:v.x+Math.cos(v.angle)*distance,y:v.y+Math.sin(v.angle)*distance};
   if(!water(p.x,p.y)) {

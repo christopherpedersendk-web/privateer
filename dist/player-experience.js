@@ -152,7 +152,10 @@ function f4ObjectiveTracker(){
  else if(s.p===goal.port){step='Complete the local objective or choose your next passage.';action=act('f4-goals','Harbour actions');}
  else if(dest!==goal.port){step='Set the course to '+ports[goal.port]+'.';action=act('f4-plot','Plot course',false,'btn-primary');}
  else if(supplyDays()<f4RouteDays(dest)||s.hull<maxHull()*.3||s.rigging<35){step='Prepare the ship before departure.';action=act('f4-market','Prepare ship',false,'btn-primary');}
- else{step=goal.kind==='intel'&&!goal.intel?'Sail to '+ports[goal.port]+' and scout its approaches.':'Sail to '+ports[goal.port]+'.';action=act('f4-depart','Set sail',false,'btn-primary');}
+ else{step=goal.kind==='intel'&&!goal.intel?'Sail to '+ports[goal.port]+' and scout its approaches.':'Sail to '+ports[goal.port]+'.';action=act('f4-depart','Set sail',false,'btn-primary');
+  const patrolWarning=aarhusPatrolWarning(s.p,goal.port);
+  if(patrolWarning){step+=' '+patrolWarning;if(tab!=='Chart')action+=act('sailDark','Make a low-profile passage');}
+ }
  return '<div class="f4-objective"><strong tabindex="-1" data-objective-heading>'+commandText(goal.title)+' · '+ports[goal.port]+'</strong><span>'+commandText([manifest,goal.due?'Due day '+goal.due+(s.day>goal.due?' (late)':''):''].filter(Boolean).join(' · '))+'</span><span class="f4-next">'+commandText(step)+'</span>'+(deadlineWarning?'<span class="f4-deadline">'+commandText(deadlineWarning)+'</span>':'')+'<div class="f4-actions">' +action+act('f4-change','Change / inspect goal')+'</div></div>'+long;
 }
 function f4CampaignSummary(){

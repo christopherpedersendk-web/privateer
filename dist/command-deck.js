@@ -79,10 +79,10 @@ function chartLayerReadout(portId) {
 function commandAtSea(voyage) {
   if (!s.brig) return '';
   const active = s.expeditionBook?.active;
-  const destination = active?.to ?? voyage.dest;
+  const destination = voyage.dest;
   const objective = expeditionCommissions[active?.kind]?.label ?? 'Free voyage';
   return '<p class="command-objective">' + objective + ' · ' + ports[destination] + ' · ' + supplyDays() +
-    ' days of stores</p><p id="chartIntelligence" class="meta">' + commandText(chartLayerReadout(destination)) + '</p>';
+    ' days of stores'+(voyage.lowProfile?' · Low-profile passage':'')+'</p><p id="chartIntelligence" class="meta">' + commandText(chartLayerReadout(destination)) + '</p>';
 }
 
 function drawCommandChartIntelligence() {

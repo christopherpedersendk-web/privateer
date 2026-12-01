@@ -562,3 +562,31 @@ test('F4 national recovery has actionable store and support objectives before co
 test('F4 ammunition preparation accounts for guns that will be restored by same transaction',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});s.damagedGuns=8;s.ammo[0]=0;dest=1;const quote=f4PreparationQuote(),cash=s.cash;f4Prepare();quote.ammoP>0&&s.damagedGuns===0&&s.ammo[0]>=effectiveGuns()&&s.cash===cash-quote.total&&f4PreparationQuote().ammoP===0`));});
 
 test('expired regional contract displays a recoverable outcome and preserves the report on reload',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});s.day=7;campaignAction('living-reports');const e=s.livingWorld.operations[0];LivingWorldRules.accept(s,e.id);s.trackedHarbour=e.port;advance(e.due-s.day+1);const expired=s.livingWorld.history.find(h=>h.id===e.id)?.status==='expired';const next=s.livingWorld.local[e.port].next;const notice=s.commandReports.some(r=>r.title==='Regional mission expired');s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);const saved=s.commandReports.some(r=>r.title==='Regional mission expired');advance(Math.max(0,next-s.day));const retry=s.livingWorld.operations.find(x=>x.port===e.port)??LivingWorldRules.request(s,e.port);expired&&notice&&saved&&!!retry&&retry.id!==e.id&&retry.step===e.step`));});
+
+
+test('Aarhus daylight hunters can intercept and Danish patrols ease the passage',()=>{
+  const results={};
+  for(const plan of ['daylight','dark','patrolled']){
+    const game=createGame();
+    results[plan]=JSON.parse(game.run(`
+      s=fresh({modular:true});s.rng=111;dest=2;s.clock=BALANCE.dayDistance/2;
+      if('${plan}'==='patrolled'){
+        strategicPort(1).control='liberated';
+        s.prizes=[1,2].map(id=>({id,status:'Settled',disposition:'defence',refitUntil:1,kind:'British warship'}));
+      }
+      if('${plan}'==='dark'){
+        oceanAction('sailDark');
+        s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+      }else travel(true);
+      for(let ticks=0;ticks<1800&&!s.fight&&s.voyage.route.length;ticks++)voyageStep(1/30);
+      JSON.stringify({intercepted:!!s.fight,reached:gap(s.voyage,at(DENMARK.ports[2]))<=12,
+        pressure:aarhusPatrolPressure(),lowProfile:s.voyage.lowProfile===true,day:s.day})
+    `));
+  }
+  assert.equal(results.daylight.intercepted,true);
+  assert.equal(results.dark.lowProfile,true);
+  assert.equal(results.dark.reached,true);
+  assert.ok(results.dark.day<6);
+  assert.equal(results.patrolled.reached,true);
+  assert.ok(results.patrolled.pressure>0&&results.patrolled.pressure<results.daylight.pressure);
+});

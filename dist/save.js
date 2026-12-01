@@ -172,6 +172,7 @@ const GameSave = (() => {
     value.traffic=undefined; // Routes are reconstructed using current chart geometry.
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
     if(value.voyage){
+      value.voyage.lowProfile=raw.voyage.lowProfile===true;
       if(!Number.isInteger(value.voyage.routeOrigin)||!stock[value.voyage.routeOrigin])delete value.voyage.routeOrigin;
       delete value.voyage.shadow;
     } // Contact identities are rebuilt on load.

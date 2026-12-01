@@ -119,12 +119,14 @@ function expeditionPlanner(){
   const distance=route.slice(1).reduce((sum,point,index)=>sum+gap(at(route[index]),at(point)),0);
   const days=Math.max(1,Math.ceil(distance/BALANCE.dayDistance));
   const report=strategicPort(dest);
+  const patrolWarning=aarhusPatrolWarning(s.p,dest);
   const pick=['free',...Object.keys(expeditionCommissions)].filter(availableCommission).map(kind=>'<option value="'+kind+'"'+
     (kind===book.plan?' selected':'')+'>'+(expeditionCommissions[kind]?.label??'Free voyage')+'</option>').join('');
   return '<section><h2>Expedition planner</h2><p>'+ports[s.p]+' to '+ports[dest]+' · about '+days+
     ' sailing day(s) · estimated '+days*ration()+' sacks ('+s.grain+' aboard). '+seaWeather().label+
     ' sea. '+(report?campaignPortLabels[report.control]+' reported '+Math.max(0,s.day-report.observed)+' day(s) ago. ':'')+
     (supplyDays()<days?'Stock provisions before departure. ':'')+'</p>'+
+    (patrolWarning?'<p>'+patrolWarning+'</p>'+act('sailDark','Make a low-profile passage')+'<p>Depart after dark and keep sail low. Harder to spot, slower to arrive.</p>':'')+
     '<label for="expeditionPlan">Commission</label> <select id="expeditionPlan">'+pick+'</select>'+
     '<p>'+(expeditionCommissions[book.plan]?.description??'Cast off on any course.')+
     (expeditionCommissions[book.plan]?' Completion pays '+expeditionCommissions[book.plan].reward+' rdl.':'')+'</p>'+

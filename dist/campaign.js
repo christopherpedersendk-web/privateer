@@ -290,12 +290,54 @@ function campaignContactActions(contact){
     act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
     act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
 }
+// The Øresund–Aarhus shipping lane stays contested even after Danish patrols return.
+const aarhusPatrolLane=DENMARK.lanes[0][2];
+function aarhusPatrolPassage(from,to){
+  return (from===0&&to===2)||(from===2&&to===0);
+}
+function aarhusPatrolWaters(point){
+  return aarhusPatrolLane.slice(1).some(([x,y],i)=>{
+    const [startX,startY]=aarhusPatrolLane[i];
+    const dx=x-startX,dy=y-startY;
+    const t=Math.max(0,Math.min(1,((point.x-startX)*dx+(point.y-startY)*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(point.x-startX-t*dx,point.y-startY-t*dy)<26;
+  });
+}
+function aarhusPatrolPressure(){
+  const helsingorFree=strategicPort(1)?.control==='liberated';
+  const escortShips=regionalFleet().filter(prize=>prize.disposition==='donate'||prize.disposition==='defence').length;
+  return 1-(helsingorFree ? .24 : 0)-Math.min(escortShips,2)*.14;
+}
+function sailingHuntingLight(){
+  const watch=s.clock/BALANCE.dayDistance;
+  if(watch<.22||watch>=.82)return .38;
+  return watch<.32||watch>=.72 ? .67 : 1;
+}
+function aarhusPatrolWarning(from,to){
+  if(!s.openingOperations||!aarhusPatrolPassage(from,to))return '';
+  const pressure=aarhusPatrolPressure();
+  const danger=pressure===1?'Extreme daylight danger.':pressure<=.5
+    ?'Dangerous waters with Danish patrol cover.':'High danger with limited Danish cover.';
+  return danger+' British warships and privateers hunt this passage. Darkness narrows their lookout, but the voyage spans multiple watches.';
+}
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(at);
   return {id,kind,from,to,home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
 }
-function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
-  const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
+function populateTraffic(){
+  const pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];
+  if(s.openingOperations)pairs.push([0,2],[0,2]);
+  const kinds=['British merchant','Neutral merchant','British warship','British privateer'];
+  s.traffic??=[];
+  for(let i=s.traffic.length;i<pairs.length;i++){
+    const [from,to]=pairs[i];
+    const kind=i===10?'British warship':i===11?'British privateer':kinds[i%4];
+    const contact=makeTraffic(s.serial++,from,to,kind);
+    if(i>=10)contact.shippingPatrol=true;
+    moveContact(contact,i>=10?100+(i-10)*70:16+i*23);
+    s.traffic.push(contact);
+  }
+}
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
 function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
@@ -306,16 +348,26 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const strategicPatrols=s.warMap?.ports.flatMap((port,id)=>
     port.presence>=40&&port.control!=='liberated'?[at(DENMARK.ports[id])]:[])??[];
   const patrolAreas=blockadedPts.concat(strategicPatrols);
+  const hunting=!!s.openingOperations;
+  const light=hunting?sailingHuntingLight()*(v.lowProfile ? .4 : 1):1;
+  const exposed=hunting&&aarhusPatrolWaters(v)&&
+    ![0,2].some(id=>gap(v,at(DENMARK.ports[id]))<24);
+  const pressure=exposed?aarhusPatrolPressure():0;
   for(const c of s.traffic){if(campaignPatrolUnavailable(c))continue;c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
-  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0))*vis;
-  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
-  else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
+  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
+  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){
+    c.angle=bearing(c,v);move(c,8+9*pressure*light,dt);c.chasing=true;
+    c.chaseTime=(c.chaseTime??0)+dt;
+    const boardingWindow=hunting?Math.max(.35,2.7-2.25*pressure*light)+(v.lowProfile?2.5:0):0;
+    if(d<4&&c.chaseTime>=boardingWindow){engage(c);return;}
+  }
+  else if(c.chasing){c.chaseTime=0;let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));
 }const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
-  const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
-  const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
+  const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&(c.kind==='British warship'||c.kind==='British privateer')&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
+  const report=threat?(threat.chasing?'Hostile closing.':threat.kind+' sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
   const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');

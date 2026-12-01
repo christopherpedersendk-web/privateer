@@ -335,6 +335,15 @@ function oceanAction(a){
     return true;
   }
   if(a==='harbourPilot'&&pilotAvailable()){arrive(s.harbour.port);return true;}
+  if(a==='sailDark'){
+    if(f4Docked()&&aarhusPatrolWarning(s.p,dest)){
+      const watch=s.clock/BALANCE.dayDistance;
+      if(watch>=.22&&watch<.82)s.clock=.82*BALANCE.dayDistance;
+      travel(true);
+      s.voyage.lowProfile=true;
+    }
+    return true;
+  }
   if(a==='sail'){if(!s.voyage&&!s.fight&&!s.smuggle)travel(true);return true}
   if(!s.fight&&!s.voyage&&!s.smuggle)return false;
   if(a==='pause'){paused=!paused;return true}
@@ -446,7 +455,7 @@ function voyageTelemetry(){
   }else if(!s.fight&&v&&!v.stopped&&s.speed>0){
     const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0);
     const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-    unitsPerSec=20*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
+    unitsPerSec=20*(v.lowProfile?.88:1)*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
       *windEfficiency*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
   }
   const knots=+(unitsPerSec*.42).toFixed(1);
@@ -1241,7 +1250,7 @@ function pilotAvailable(){
 function canAccelerateSailing(){
   return s.voyage?.auto&&!s.voyage.stopped&&s.speed>0&&!s.harbour&&!s.smuggle&&!s.fight&&
     !DENMARK.ports.some(point=>gap(s.voyage,at(point))<22)&&
-    !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<70);
+    !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<(s.openingOperations&&aarhusPatrolWaters(s.voyage)?105:70));
 }
 function stepSailingClock(dt){
   const steps=canAccelerateSailing()?sailingClockRate:1;
