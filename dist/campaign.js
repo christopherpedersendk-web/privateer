@@ -135,12 +135,13 @@ function newApproach(){
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
   if(blockadeEntry(port))return;
-  if(s.openingOperations&&!hasRegionalOperations()&&((port===2&&strategicPort(port)?.control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(strategicPort(port)?.control)))){
+  if(!ordinaryHarbourAccess(port)){
     notify('An authorised local commission is required for this early covert landing.');return;
   }
   beginHarbourApproach(port);
 }
 function beginHarbourApproach(port){
+  if(!ordinaryHarbourAccess(port))return;
   const layout=newApproach();
   s.harbour={port,layout,x:layout.start,y:570,angle:-Math.PI/2,time:0,passed:false,bumps:0};
   s.speed=.5;tip='Pass between the breakwaters. Berth at the gold ring under reduced sail.';render();
@@ -289,12 +290,54 @@ function campaignContactActions(contact){
     act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
     act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
 }
+// The Øresund–Aarhus shipping lane stays contested even after Danish patrols return.
+const aarhusPatrolLane=DENMARK.lanes[0][2];
+function aarhusPatrolPassage(from,to){
+  return (from===0&&to===2)||(from===2&&to===0);
+}
+function aarhusPatrolWaters(point){
+  return aarhusPatrolLane.slice(1).some(([x,y],i)=>{
+    const [startX,startY]=aarhusPatrolLane[i];
+    const dx=x-startX,dy=y-startY;
+    const t=Math.max(0,Math.min(1,((point.x-startX)*dx+(point.y-startY)*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(point.x-startX-t*dx,point.y-startY-t*dy)<26;
+  });
+}
+function aarhusPatrolPressure(){
+  const helsingorFree=strategicPort(1)?.control==='liberated';
+  const escortShips=regionalFleet().filter(prize=>prize.disposition==='donate'||prize.disposition==='defence').length;
+  return 1-(helsingorFree ? .24 : 0)-Math.min(escortShips,2)*.14;
+}
+function sailingHuntingLight(){
+  const watch=s.clock/BALANCE.dayDistance;
+  if(watch<.22||watch>=.82)return .38;
+  return watch<.32||watch>=.72 ? .67 : 1;
+}
+function aarhusPatrolWarning(from,to){
+  if(!s.openingOperations||!aarhusPatrolPassage(from,to))return '';
+  const pressure=aarhusPatrolPressure();
+  const danger=pressure===1?'Extreme daylight danger.':pressure<=.5
+    ?'Dangerous waters with Danish patrol cover.':'High danger with limited Danish cover.';
+  return danger+' British warships and privateers hunt this passage. Darkness narrows their lookout, but the voyage spans multiple watches.';
+}
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(at);
   return {id,kind,from,to,home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
 }
-function populateTraffic(){let pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];s.traffic??=[];if(s.traffic.length>=pairs.length)return;
-  const offset=s.traffic.length;s.traffic.push(...pairs.slice(offset).map(([a,b],j)=>{let i=offset+j,c=makeTraffic(s.serial++,a,b,['British merchant','Neutral merchant','British warship','British privateer'][i%4]);moveContact(c,16+i*23);return c}))}
+function populateTraffic(){
+  const pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];
+  if(s.openingOperations)pairs.push([0,2],[0,2]);
+  const kinds=['British merchant','Neutral merchant','British warship','British privateer'];
+  s.traffic??=[];
+  for(let i=s.traffic.length;i<pairs.length;i++){
+    const [from,to]=pairs[i];
+    const kind=i===10?'British warship':i===11?'British privateer':kinds[i%4];
+    const contact=makeTraffic(s.serial++,from,to,kind);
+    if(i>=10)contact.shippingPatrol=true;
+    moveContact(contact,i>=10?100+(i-10)*70:16+i*23);
+    s.traffic.push(contact);
+  }
+}
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
 function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
@@ -305,16 +348,26 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const strategicPatrols=s.warMap?.ports.flatMap((port,id)=>
     port.presence>=40&&port.control!=='liberated'?[at(DENMARK.ports[id])]:[])??[];
   const patrolAreas=blockadedPts.concat(strategicPatrols);
+  const hunting=!!s.openingOperations;
+  const light=hunting?sailingHuntingLight()*(v.lowProfile ? .4 : 1):1;
+  const exposed=hunting&&aarhusPatrolWaters(v)&&
+    ![0,2].some(id=>gap(v,at(DENMARK.ports[id]))<24);
+  const pressure=exposed?aarhusPatrolPressure():0;
   for(const c of s.traffic){if(campaignPatrolUnavailable(c))continue;c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
-  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0))*vis;
-  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){c.angle=bearing(c,v);move(c,8,dt);c.chasing=true;if(d<4){engage(c);return}}
-  else if(c.chasing){let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
+  const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
+  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){
+    c.angle=bearing(c,v);move(c,8+9*pressure*light,dt);c.chasing=true;
+    c.chaseTime=(c.chaseTime??0)+dt;
+    const boardingWindow=hunting?Math.max(.35,2.7-2.25*pressure*light)+(v.lowProfile?2.5:0):0;
+    if(d<4&&c.chaseTime>=boardingWindow){engage(c);return;}
+  }
+  else if(c.chasing){c.chaseTime=0;let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));
 }const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
-  const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&c.kind==='British warship'&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
-  const report=threat?(gap(threat,v)<36*vis?'Hostile closing.':'Warship sighted.')+' Change course to evade.':'';
+  const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&(c.kind==='British warship'||c.kind==='British privateer')&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
+  const report=threat?(threat.chasing?'Hostile closing.':threat.kind+' sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
   const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');
@@ -351,31 +404,63 @@ function drawTraffic(v){
 
 
 // === Smuggler's Night Run Mini-Game (v15) ===
+function nightRunLayout(approach,blockaded){
+  const shore=approach==='shore';
+  const startX=shore?100:450;
+  const cove={x:450,y:72,r:40};
+  const roll=(min,max)=>min+random()*(max-min);
+  const reefs=[],patrols=[],crates=[];
+  const reefCount=approach?7+Math.floor(random()*3):7;
+  // Leave room to steer along the selected approach and around the final turn.
+  for(let i=0;i<reefCount;i++){
+    const band=Math.floor(i*4/reefCount);
+    for(let attempt=0;attempt<40;attempt++){
+      const reef={x:roll(65,835),y:roll(145+band*97,238+band*97),r:roll(21,40)};
+      if(Math.abs(reef.x-startX)<reef.r+29||
+        reefs.some(other=>gap(reef,other)<reef.r+other.r+18))continue;
+      reefs.push(reef);
+      break;
+    }
+  }
+  const patrolCount=approach?(shore?2:3):(blockaded?3:2);
+  for(let i=0;i<patrolCount;i++){
+    for(let attempt=0;attempt<40;attempt++){
+      const patrol={x:roll(shore?215:135,770),y:roll(shore?265:210,455),angle:roll(-Math.PI,Math.PI),
+        speed:(i%2?-1:1)*roll(.63,.98),range:roll(125,155),arc:roll(.27,.34)};
+      if(gap(patrol,{x:startX,y:580})<patrol.range+24||
+        gap(patrol,cove)<patrol.range+cove.r||
+        reefs.some(reef=>gap(patrol,reef)<reef.r+20)||
+        patrols.some(other=>gap(patrol,other)<95))continue;
+      patrols.push(patrol);
+      break;
+    }
+  }
+  if(!approach){
+    for(let i=0;i<5;i++){
+      for(let attempt=0;attempt<40;attempt++){
+        const crate={x:roll(140,760),y:roll(140,490),taken:false,val:Math.floor(roll(18,34))};
+        if(reefs.some(reef=>gap(crate,reef)<reef.r+24)||crates.some(other=>gap(crate,other)<48))continue;
+        crates.push(crate);
+        break;
+      }
+    }
+  }
+  return {x:startX,time:approach?(shore?24:20):32,reefs,patrols,crates,cove};
+}
+
 function startSmuggleRun(mission=null){
   if((s.voyage&&!mission)||s.fight||s.smuggle)return;
-  const reefs=[];
-  for(let i=0;i<7;i++){
-    reefs.push({x:150+random()*600,y:170+random()*310,r:20+random()*18});
-  }
-  const crates=[];
-  for(let i=0;i<5;i++){
-    crates.push({x:140+random()*620,y:140+random()*350,taken:false,val:18+Math.floor(random()*16)});
-  }
-  const blockaded=!!mission||!!(s.blockades&&s.blockades[s.p]&&s.blockades[s.p].kind==='blockade'&&s.blockades[s.p].untilDay>=s.day);
-  const patrols=[
-    {x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
-    {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32}
-  ];
-  if(blockaded)patrols.push({x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.30});
-  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,mission,blockaded,reefs,crates:mission?[]:crates,patrols,target:null,cove:{x:450,y:72,r:40}};
-  if(mission)Object.assign(s.smuggle,blockadeShoals(mission.approach));
+  const blockade=s.blockades?.[s.p];
+  const blockaded=!!mission||(blockade?.kind==='blockade'&&blockade.untilDay>=s.day);
+  const layout=nightRunLayout(mission?.approach,blockaded);
+  s.smuggle={y:580,angle:-Math.PI/2,caught:0,loot:0,cratesTaken:0,mission,blockaded,target:null,...layout};
   paused=false;
   tip=mission
     ?mission.approach==='shore'
       ?'Follow the western shallows. Turn east once clear of the reefs to reach the cove.'
       :'Thread the channel between the reefs and reach the cove before dawn.'
     :'Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
-  if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' '+goods[recoveryCargo(mission.port)].toLowerCase()+' crates.');
+  if(mission)record('Approached the blockade at '+ports[mission.port]+'. Make for the hidden cove.');
   else record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();
 }
@@ -443,7 +528,7 @@ function smuggleStep(dt){
     }
   }
   if(gap(sm,sm.cove)<sm.cove.r){
-    endSmuggleRun('Slipped into the hidden cove with '+sm.cratesTaken+' crate(s)!',true);
+    endSmuggleRun(sm.mission?'Reached the hidden cove.':'Slipped into the hidden cove with '+sm.cratesTaken+' crate(s)!',true);
   }
 }
 function smuggleDraw(){
@@ -501,5 +586,5 @@ function smuggleDraw(){
   // HUD timer overlay
   ctx.fillStyle='rgba(10,24,32,.75)';ctx.fillRect(14,14,220,30);
   ctx.fillStyle='#ffe8a8';ctx.font='bold 14px monospace';ctx.textAlign='left';
-  ctx.fillText('NIGHT RUN · '+Math.ceil(sm.time)+'s · +'+sm.loot+' rdl.',24,34);
+  ctx.fillText(sm.mission?'DAWN · '+Math.ceil(sm.time)+'s':'NIGHT RUN · '+Math.ceil(sm.time)+'s · +'+sm.loot+' rdl.',24,34);
 }

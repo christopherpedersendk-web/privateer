@@ -127,7 +127,7 @@ function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);
     ...(prize?[['Prize crew',prize.crew],['Estimated prize value',prize.value+' rdl.'],['Disposition',prize.status]]:[])
   ]);
   s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.escortTarget=null;if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
-function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
+function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[v.routeOrigin??s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
@@ -180,13 +180,16 @@ function orders(){
   if(s.smuggle){
     el('chartTitle').textContent='Smuggler’s Night Run';
     o.innerHTML=
-      '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
+      '<div class="mode-head"><small>'+(s.smuggle.mission?'COVERT LANDING':'NIGHT CONTRABAND')+'</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
-      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
+      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'')+
+        'Avoid reefs and patrol lanterns. Reach the hidden cove before dawn.</p>'+
+        (s.smuggle.mission.grain?'<p>Already aboard: '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates.</p>':'')
+        :'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
       +(s.smuggle.mission?.port===2&&OpeningRules.goldPass(s.openingOperations)?'<p>Sealed resistance gold aboard · covert handover while the harbour is isolated.</p>':'')
       +(s.smuggle.mission&&LivingWorldRules.permit(s.livingWorld,s.smuggle.mission.port)?'<p>Accepted regional contract will be checked at the landing before ordinary cargo delivery.</p>':'')
       +(s.smuggle.mission?.port===1&&s.openingOperations?.storm.status==='accepted'?'<p>Storm relief requires four grain and two timber crates; the relief manifest is settled before ordinary supplies.</p>':'')
-      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
+      +(s.smuggle.mission?.grain?'<p>Maximum ordinary supply payment: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
       +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
@@ -293,7 +296,7 @@ function orders(){
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
       +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
-      +(v.clearPort!=null?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
+      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
     +'</div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
@@ -335,6 +338,15 @@ function oceanAction(a){
     return true;
   }
   if(a==='harbourPilot'&&pilotAvailable()){arrive(s.harbour.port);return true;}
+  if(a==='sailDark'){
+    if(f4Docked()&&aarhusPatrolWarning(s.p,dest)){
+      const watch=s.clock/BALANCE.dayDistance;
+      if(watch>=.22&&watch<.82)s.clock=.82*BALANCE.dayDistance;
+      travel(true);
+      s.voyage.lowProfile=true;
+    }
+    return true;
+  }
   if(a==='sail'){if(!s.voyage&&!s.fight&&!s.smuggle)travel(true);return true}
   if(!s.fight&&!s.voyage&&!s.smuggle)return false;
   if(a==='pause'){paused=!paused;return true}
@@ -405,9 +417,9 @@ function updateDockPrompt(v){
   const key=v.nearPort+'|'+control+'|'+(covert?s.cargo[recoveryCargo(near.i)]:'');
   if(slot&&slot.dataset.port!==key){
     slot.dataset.port=key;
-    const earlyClosed=!!near&&s.openingOperations&&!hasRegionalOperations()&&!covert&&((near.i===2&&control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(control)));
-    const label=covert?'Run blockade at ':control==='military'||earlyClosed?'Closed: ':'Enter ';
-    slot.innerHTML=near?act('dock',label+ports[near.i],(control==='military'&&!covert)||earlyClosed,'btn-primary')+
+    const closed=near&&!covert&&!ordinaryHarbourAccess(near.i);
+    const label=covert?'Run blockade at ':closed?'Closed: ':'Enter ';
+    slot.innerHTML=near?act('dock',label+ports[near.i],closed,'btn-primary')+
       (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+blockadeBriefing(near.i):''):'';
   }
 }
@@ -446,7 +458,7 @@ function voyageTelemetry(){
   }else if(!s.fight&&v&&!v.stopped&&s.speed>0){
     const sailMult=1+(typeof instrumentBonus==='function'?instrumentBonus('sailing'):0);
     const disMult=typeof diseasePenalty==='function'?diseasePenalty().speedMult:1;
-    unitsPerSec=20*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
+    unitsPerSec=20*(v.lowProfile?.88:1)*wx.speedMult*(s.halfRations?.9:1)*skillFactor(1)
       *windEfficiency*s.speed*(s.rigging/100)*sailingFitFactor(mountedGuns(),hasSailingFit())*sailMult*disMult;
   }
   const knots=+(unitsPerSec*.42).toFixed(1);
@@ -565,10 +577,12 @@ function updateSmuggleHud(){
   const sm=s.smuggle;if(!sm)return;
   const elMeta=el('smuggleMeta');if(!elMeta)return;
   const detPct=Math.min(100,Math.round((sm.caught/.55)*100));
-  const key=[Math.ceil(sm.time),sm.cratesTaken,sm.loot,detPct].join('|');
+  const key=[Math.ceil(sm.time),sm.mission?'landing':sm.cratesTaken,sm.loot,detPct].join('|');
   if(key===lastSmuggleKey)return;
   lastSmuggleKey=key;
-  elMeta.innerHTML='<span>Dawn <b>'+Math.ceil(sm.time)+'s</b></span><span>Crates <b>'+sm.cratesTaken+'/5</b></span><span>Loot <b>+'+sm.loot+' rdl.</b></span>'+(detPct>0?'<span class="smuggle-alert">Spotted '+detPct+'%</span>':'');
+  elMeta.innerHTML='<span>Dawn <b>'+Math.ceil(sm.time)+'s</b></span>'+
+    (sm.mission?'':'<span>Crates <b>'+sm.cratesTaken+'/'+sm.crates.length+'</b></span><span>Loot <b>+'+sm.loot+' rdl.</b></span>')+
+    (detPct>0?'<span class="smuggle-alert">Spotted '+detPct+'%</span>':'');
 }
 
 function setCombatBar(id,pct,text){
@@ -897,13 +911,15 @@ function drawWindCompass(x,y,r=46){
 function drawSmuggleOverlay(){
   const sm=s.smuggle;if(!sm)return;
   ctx.save();
-  // Crates hauled pill (top-right, clear of left NIGHT RUN timer)
-  const cx=W-148;
-  drawRoundRect(ctx,cx,14,134,30,5);
-  ctx.fillStyle='rgba(10,24,32,.84)';ctx.fill();
-  ctx.strokeStyle='rgba(212,175,94,.62)';ctx.lineWidth=1.2;ctx.stroke();
-  ctx.fillStyle='#f6dfb2';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('CRATES '+sm.cratesTaken+'/5',cx+67,29);
+  if(!sm.mission){
+    // Crates hauled pill (top-right, clear of left NIGHT RUN timer)
+    const cx=W-148;
+    drawRoundRect(ctx,cx,14,134,30,5);
+    ctx.fillStyle='rgba(10,24,32,.84)';ctx.fill();
+    ctx.strokeStyle='rgba(212,175,94,.62)';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.fillStyle='#f6dfb2';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('CRATES '+sm.cratesTaken+'/'+sm.crates.length,cx+67,29);
+  }
   // Patrol detection meter whenever caught > 0
   if(sm.caught>0){
     const pct=Math.max(0,Math.min(1,sm.caught/.55));
@@ -1241,7 +1257,7 @@ function pilotAvailable(){
 function canAccelerateSailing(){
   return s.voyage?.auto&&!s.voyage.stopped&&s.speed>0&&!s.harbour&&!s.smuggle&&!s.fight&&
     !DENMARK.ports.some(point=>gap(s.voyage,at(point))<22)&&
-    !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<70);
+    !(s.traffic||[]).some(c=>!campaignPatrolUnavailable(c)&&!c.cooldown&&gap(c,s.voyage)<(s.openingOperations&&aarhusPatrolWaters(s.voyage)?105:70));
 }
 function stepSailingClock(dt){
   const steps=canAccelerateSailing()?sailingClockRate:1;

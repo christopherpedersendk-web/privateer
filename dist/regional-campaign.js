@@ -43,6 +43,7 @@ function campaignPatrolHome(kind,from,to){
 }
 function campaignPatrolUnavailable(contact){
   if(!s.warMap||contact.home===null||contact.home===undefined)return false;
+  if(contact.shippingPatrol&&contact.kind==='British privateer'&&aarhusPatrolPressure()<=.5)return true;
   const port=strategicPort(contact.home);
   const strategy=regionalStrategy();
   if(contact.kind==='British merchant')return strategy.convoyLosses[contact.home]>=2;

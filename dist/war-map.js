@@ -37,6 +37,12 @@ function hasRegionalOperations(map=s.warMap,version=s.harbourCampaignVersion){
 function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld,version=s.harbourCampaignVersion){
   return map?.ports[id]?.control==='blockaded'||HarbourCampaignRules.access(map,version,opening,living,id);
 }
+function restrictedHarbourControl(id,map){
+  return ['blockaded','contested','military'].includes(map?.ports[id]?.control);
+}
+function ordinaryHarbourAccess(id){
+  return !!portInfo[id]?.open&&!restrictedHarbourControl(id,s.warMap);
+}
 function newWarMap(){
   const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
   return {
@@ -162,7 +168,8 @@ function finishBlockadeRun(mission,success,msg){
   s.voyage.clearPort=mission.port;
   port.observed=s.day;
   if(!success){
-    setCommandReport('Blockade report',msg+' Returned to open water.',[['Harbour',ports[mission.port]],['Crates delivered',0]]);
+    tip=msg+' Returned to open water.';
+    setCommandReport('Blockade report',tip,[['Harbour',ports[mission.port]],['Crates delivered',0]]);
     record(msg+' Returned to open water.');return;
   }
   const before={...port};
@@ -172,8 +179,10 @@ function finishBlockadeRun(mission,success,msg){
   if(earlyGold){
     const gold=settleOpeningOperation('gold',2);
     const regional=settleRegionalOperation(2);
-    setCommandReport('Blockade report','Resistance rendezvous at Aarhus; returned to open water.',[['Gold delivered',gold?'Yes':'No'],['Regional contract',regional?.status??'Not settled'],['Resistance',before.resistance+' → '+port.resistance],['Danish support',before.support+' → '+port.support],['British presence',before.presence+' → '+port.presence]]);
-    record('Resistance rendezvous complete. Return to open water; Aarhus remains isolated.');return;
+    const commission=finishCovertExpedition(2);
+    setCommandReport('Blockade report','Resistance rendezvous at Aarhus; returned to open water.',[['Gold delivered',gold?'Yes':'No'],['Regional contract',regional?.status??'Not settled'],...(commission?[['Commission payment',commission+' rdl.']]:[]),['Resistance',before.resistance+' → '+port.resistance],['Danish support',before.support+' → '+port.support],['British presence',before.presence+' → '+port.presence]]);
+    tip='Resistance rendezvous complete. Aarhus remains isolated.';
+    record(tip);return;
   }
   const relief=mission.port===1?settleOpeningOperation('storm',1):null;
   if(mission.port===2)settleOpeningOperation('gold',2);
@@ -202,13 +211,16 @@ function finishBlockadeRun(mission,success,msg){
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
-  setCommandReport('Blockade report',ports[mission.port]+(liberates?' is free.':' landing completed.'),[
+  const commission=finishCovertExpedition(mission.port);
+  tip=liberates?ports[mission.port]+' is free. Enter normally to use the harbour, or continue sailing.'
+    :'Covert landing complete. You are back in open water.';
+  setCommandReport('Blockade report',tip,[
     ['Ordinary supply delivery',grain+' '+goods[good].toLowerCase()+' crates'],['Supply payment',payment+' rdl.'],
+    ...(commission?[['Commission payment',commission+' rdl.']]:[]),
     ...(relief?[['Storm relief','4 grain + 2 timber; '+relief.reward+' rdl.']]:[]),...(regional?[['Local contract',regional.status+' · '+regional.reward+' rdl.']]:[]),
     ['Local supplies',before.supplies+' → '+port.supplies],['Resistance',before.resistance+' → '+port.resistance],
     ['British presence',before.presence+' → '+port.presence],['Danish support',before.support+' → '+port.support]
   ]);
-  beginHarbourApproach(mission.port);
 }
 
 function expansionOffer(){
@@ -286,21 +298,6 @@ function campaignChapters(){
   ];
   return '<section><h2>Campaign chapters</h2><ul>'+achievements.map(([name,complete,objective])=>
     '<li><strong>'+name+'</strong> · '+(complete?'Complete':'Open')+'. '+objective+'</li>').join('')+'</ul></section>';
-}
-
-function blockadeShoals(approach){
-  const reefs=[[385,472,32],[532,390,34],[410,326,31],[486,290,28],[568,227,35],[350,209,33],[500,124,27]];
-  const shore=approach==='shore';
-  return {
-    x:shore?100:450,
-    time:shore?24:20,
-    reefs:reefs.map(([x,y,r])=>({x,y,r})),
-    patrols:shore
-      ?[{x:285,y:325,angle:0,speed:.7,range:155,arc:.32},{x:596,y:196,angle:1,speed:-.75,range:145,arc:.3}]
-      :[{x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
-        {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32},
-        {x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.3}]
-  };
 }
 
 function applyBlockadeIntelligence(){

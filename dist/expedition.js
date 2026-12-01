@@ -51,6 +51,12 @@ function expeditionEvidence(kind,quantity=1,port=null){
   const voyage=s.expeditionBook?.active;
   if(voyage?.kind===kind&&(port===null||voyage.to===port))voyage.evidence+=quantity;
 }
+function finishCovertExpedition(port){
+  const voyage=s.expeditionBook?.active;
+  const objective=expeditionCommissions[voyage?.kind];
+  if(voyage?.to!==port||!objective||objective.onArrival||voyage.evidence<(voyage.kind==='supply'?4:1))return 0;
+  return finishExpedition(port);
+}
 function finishExpedition(port,lost=false){
   const book=s.expeditionBook;
   const voyage=book?.active;
@@ -78,6 +84,7 @@ function finishExpedition(port,lost=false){
   book.history.unshift({...voyage,arrival:port,end:s.day,outcome,reward,change});
   book.history=book.history.slice(0,30);
   if(reward){const summary=objective.label+' completed · '+reward+' rdl.';record(summary);setCommandReport('Commission completed',summary,[['Cash received',reward+' rdl.'],['Destination',ports[port]]]);}
+  return reward;
 }
 function availableCommission(kind){
   return kind==='free'||(Object.hasOwn(expeditionCommissions,kind)&&s.rank>=(expeditionCommissions[kind].rank??0));
@@ -112,12 +119,14 @@ function expeditionPlanner(){
   const distance=route.slice(1).reduce((sum,point,index)=>sum+gap(at(route[index]),at(point)),0);
   const days=Math.max(1,Math.ceil(distance/BALANCE.dayDistance));
   const report=strategicPort(dest);
+  const patrolWarning=aarhusPatrolWarning(s.p,dest);
   const pick=['free',...Object.keys(expeditionCommissions)].filter(availableCommission).map(kind=>'<option value="'+kind+'"'+
     (kind===book.plan?' selected':'')+'>'+(expeditionCommissions[kind]?.label??'Free voyage')+'</option>').join('');
   return '<section><h2>Expedition planner</h2><p>'+ports[s.p]+' to '+ports[dest]+' · about '+days+
     ' sailing day(s) · estimated '+days*ration()+' sacks ('+s.grain+' aboard). '+seaWeather().label+
     ' sea. '+(report?campaignPortLabels[report.control]+' reported '+Math.max(0,s.day-report.observed)+' day(s) ago. ':'')+
     (supplyDays()<days?'Stock provisions before departure. ':'')+'</p>'+
+    (patrolWarning?'<p>'+patrolWarning+'</p>'+act('sailDark','Make a low-profile passage')+'<p>Depart after dark and keep sail low. Harder to spot, slower to arrive.</p>':'')+
     '<label for="expeditionPlan">Commission</label> <select id="expeditionPlan">'+pick+'</select>'+
     '<p>'+(expeditionCommissions[book.plan]?.description??'Cast off on any course.')+
     (expeditionCommissions[book.plan]?' Completion pays '+expeditionCommissions[book.plan].reward+' rdl.':'')+'</p>'+
