@@ -50,3 +50,15 @@ test('scouting requires nearby open-water position, and unlocked local service u
  settleRegionalOperation(1);strategicPort(1).control='liberated';s.p=1;s.voyage=null;s.rigging=50;
  far&&scouted&&s.livingWorld.local[1].done===2&&portMod().repairRate===PORT_MODIFIERS.Liberated.repairRate*.8&&repairCost('rigging')===Math.ceil(25*PORT_MODIFIERS.Liberated.repairRate*.8)`));
 });
+
+test('individual stakeholder trust follows the actual contract, survives save, and unlocks existing benefits without double bonus',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';advanceLivingWorld();
+ const e=s.livingWorld.operations.find(x=>x.port===1);LivingWorldRules.accept(s,e.id);s.cargo[1]=3;
+ const first=LivingWorldRules.contactTrust(s,e)===20&&LivingWorldRules.contactTrust(s,{port:1,step:1})===0;
+ const settled=LivingWorldRules.deliver(s,1);s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ const independent=LivingWorldRules.contactTrust(s,{port:1,step:0})===32&&LivingWorldRules.contactTrust(s,{port:1,step:1})===0;
+ s.livingWorld.local[1].favour=-20;
+ first&&settled.reward===122&&independent&&LivingWorldRules.personalReward(s,{port:1,step:0})===122&&LivingWorldRules.personalReward(s,{port:1,step:1})===45
+ `));
+});

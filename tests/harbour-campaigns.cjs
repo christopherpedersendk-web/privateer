@@ -26,3 +26,55 @@ test('local report request cannot displace accepted or delegated commitments',()
  const a=s.livingWorld.operations[0];LivingWorldRules.accept(s,a.id);const r=LivingWorldRules.request(s,6);const preserved=s.livingWorld.operations.some(e=>e.id===a.id&&e.status==='accepted');LivingWorldRules.accept(s,r.id);
  preserved&&r.port===6&&!LivingWorldRules.request(s,7)&&s.livingWorld.operations.length===2`));
 });
+
+test('fresh noncombat campaign earns local prerequisites and liberates all six through actual mission and port transactions',()=>{
+ const g=createGame();
+ const result=g.run(`(()=>{
+  s=fresh({modular:true});s.rng=111;
+  const fail=reason=>({ok:false,reason,day:s.day,cash:s.cash,recovered:nationalRecovery().recovered});
+  const buy=(good,qty)=>{
+   for(let i=0;s.cargo[good]<qty&&i<40;i++){
+    const before=s.cargo[good];handlePortTransaction('buy'+good);
+    if(before===s.cargo[good])advance(1);
+   }return s.cargo[good]>=qty;
+  };
+  const landing=(id,scout=false)=>{
+   dest=id;travel(true);
+   // Continuous steering is intentionally bypassed in this engine simulation.
+   Object.assign(s.voyage,at(DENMARK.ports[id]));
+   if(scout)campaignAction('living-scout');
+   enterHarbour(id);if(s.smuggle)endSmuggleRun('Reached the rendezvous',true);
+   if(!s.harbour)return false;
+   arrive(id);dest=0;travel(true);enterHarbour(0);if(!s.harbour)return false;arrive(0);return true;
+  };
+  const supply=id=>{
+   for(let i=0;strategicPort(id).control!=='liberated'&&i<12;i++){
+    if(!buy(recoveryCargo(id),6)||!landing(id))return false;
+   }return strategicPort(id).control==='liberated';
+  };
+  acceptHelsingorDispatch();
+  if(!supply(1))return fail('Helsingor supply/courier');
+  if(s.day<=6)advance(7-s.day);
+  campaignAction('living-reports');
+  if(!s.livingWorld.enabled)return fail('board activation');
+  for(const id of [2,4,5,6,7]){
+   for(let step=0;step<2;step++){
+    if(s.day<s.livingWorld.local[id].next)advance(s.livingWorld.local[id].next-s.day);
+    let e=s.livingWorld.operations.find(x=>x.port===id);
+    if(!e)e=LivingWorldRules.request(s,id);
+    if(!e||e.step!==step)return fail('local report '+id+'/'+step);
+    const t=LivingWorldRules.spec(e);
+    if(t.kind==='cargo'&&!buy(t.good,t.qty))return fail('contract cargo '+id);
+    e=s.livingWorld.operations.find(x=>x.port===id);
+    if(!e||!LivingWorldRules.accept(s,e.id))return fail('accept '+id+'/'+step);
+    if(!landing(id,t.kind==='intel')||s.livingWorld.local[id].done!==step+1)return fail('settle '+id+'/'+step);
+   }
+   if(!HarbourCampaignRules.ready(s,id)||!supply(id))return fail('liberate '+id);
+  }
+  if(!nationalRecovery().ready||s.prizes.length)return fail('national readiness');
+  acceptFinalColours();dest=2;travel(true);enterHarbour(2);arrive(2);
+  s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+  return {ok:s.events.some(e=>e.id==='campaign-final-delivered')&&s.harbourCampaignVersion===1&&s.prizes.length===0,day:s.day,cash:s.cash,recovered:nationalRecovery().recovered};
+ })()`);
+ assert.equal(result.ok,true,JSON.stringify(result));
+});
