@@ -204,6 +204,7 @@ function tickSeaHazards() {
   const surgeryMult = s.brig?.layout.surgery ? 0.75 : 1;
   const surgMult = surgeryMult * (1 - (typeof officerBonus === 'function' ? officerBonus('surgeon') : 0));
   if (s.disease && s.disease.id) {
+    if(s.openingOperations)awardOfficerXp(1,'surgeon');
     const rawDays = typeof s.disease.days === 'number' && Number.isFinite(s.disease.days) ? s.disease.days : 0;
     const rawSev = typeof s.disease.severity === 'number' && Number.isFinite(s.disease.severity) ? s.disease.severity : 1;
     s.disease.days = Math.max(0, Math.min(99, Math.floor(rawDays) + 1));
@@ -272,7 +273,7 @@ function tickSeaHazards() {
 
 function onHarbourArrival(portId) {
   s.seaStreak = 0;
-  if (typeof awardOfficerXp === 'function') awardOfficerXp(1);
+  if (typeof awardOfficerXp === 'function') awardOfficerXp(1,s.openingOperations?'navigator':null);
   if ((s.morale ?? 75) <= 20 && s.crew > 6) {
     s.crew = Math.max(6, s.crew - 1);
     record('Grumbling on the lower deck! Low morale caused 1 sailor to desert in ' + (ports[portId] || 'port') + '. Grant shore leave or share plunder.');

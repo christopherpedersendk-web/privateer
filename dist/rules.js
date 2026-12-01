@@ -79,6 +79,8 @@ function royalService(id,points,reason) {
 }
 function logTransaction(type,values) {
   s.transactions.push({id:'transaction-'+s.serial++,type,day:s.day,...values});
+  // One logistics experience point per actual trading day, not per button click.
+  if(s.openingOperations&&(type==='Purchase'||type==='Sale')&&s.transactions.filter(t=>t.day===s.day&&(t.type==='Purchase'||t.type==='Sale')).length===1)awardOfficerXp(1,'quartermaster');
 }
 function observeMarket() {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return;
@@ -698,7 +700,10 @@ function updateStats() {
 }
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
-  FieldRiggingRules.step(s,dt,typeof officerBonus==='function'?officerBonus('navigator'):0);
+  const repairOrder=FieldRiggingRules.order(s.fieldRiggingOrder);
+  const repairBefore=s.rigging;
+  FieldRiggingRules.step(s,dt,officerBonus('navigator')+officerBonus('carpenter'));
+  if(s.openingOperations&&repairOrder&&s.rigging>repairBefore&&!s.fieldRiggingOrder)awardOfficerXp(1,'carpenter');
   updateDockPrompt(v);
   updateShadowCourse(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);

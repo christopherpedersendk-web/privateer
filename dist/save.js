@@ -15,7 +15,7 @@ const GameSave = (() => {
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
-      halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
+      officerService:{},halfRations:false,seaStreak:0,prisoners:[],treasures:[],guests:[],disease:null,
       rats:0,hasCat:false,morale:75,officers:[],bounties:[],charts:[],blockades:{},weatherCells:[],masterRefit:null,
       rng:Math.floor(Math.random()*4294967295)||1,speed:1,selectedShot:0,fight:null,voyage:null,
       logs:['Commission received in Copenhagen. Deliver prizes and earn royal training grants.'],won:false};
@@ -107,19 +107,25 @@ const GameSave = (() => {
       ?{id:raw.disease.id,name:String(raw.disease.name||diseaseNames[raw.disease.id]),
         severity:Math.floor(number(raw.disease.severity,1,1,3)),days:Math.floor(number(raw.disease.days,0,0,99))}
       :null;
-    const validRoles=['surgeon','gunner','navigator','quartermaster'];
+    const allowCandidates=raw.openingOperations?.version===1&&raw.brig?.version===1;
+    const validRoles=['surgeon','gunner','navigator','quartermaster',...(allowCandidates?['carpenter']:[])];
+    value.officerService=OfficerRules.hydrateService(raw.officerService);
     const seenRoles=new Set(),seenOfficerIds=new Set();
     value.officers=[];
     for(const x of (Array.isArray(raw.officers)?raw.officers:[])){
       if(!x||typeof x!=='object'||Array.isArray(x)||!validRoles.includes(x.role))continue;
-      const id=(x.id==null||x.id==='')?('officer-'+x.role):String(x.id);
+      const individual=OfficerRules.hydrate(x,allowCandidates);
+      if(x.candidateId&&!individual)continue;
+      if(x.role==='carpenter'&&!individual)continue;
+      const id=individual?.id??((x.id==null||x.id==='')?('officer-'+x.role):String(x.id));
       if(seenRoles.has(x.role)||seenOfficerIds.has(id))continue;
       seenRoles.add(x.role);seenOfficerIds.add(id);
-      value.officers.push({
+      value.officers.push(individual??{
         id,name:String(x.name||'Ship Officer'),role:x.role,
         hireCost:Math.floor(number(x.hireCost,60,0,5000)),upkeep:Math.floor(number(x.upkeep,4,0,500)),
         xp:Math.floor(number(x.xp,0,0,100))
       });
+      if(individual)OfficerRules.remember(value,individual);
       if(value.officers.length>=3)break;
     }
     value.masterRefit=['copper','carronade','berths'].includes(raw.masterRefit)?raw.masterRefit:null;

@@ -20,7 +20,7 @@ function createFieldRiggingRules(){
     const target=order(state.fieldRiggingOrder)||passiveTarget;
     if(state.rigging>=target){state.fieldRiggingOrder=0;return;}
     const crewFactor=Math.max(.5,Math.min(1,(Number.isFinite(state.crew)?state.crew:6)/24));
-    const bonus=Number.isFinite(navigatorBonus)?Math.max(0,Math.min(.5,navigatorBonus)):0;
+    const bonus=Number.isFinite(navigatorBonus)?Math.max(0,Math.min(.8,navigatorBonus)):0;
     const rate=order(state.fieldRiggingOrder)?3.2*crewFactor*(1+bonus):1.6;
     state.rigging=Math.min(target,state.rigging+rate*Math.min(.05,dt));
     if(state.rigging>=target)state.fieldRiggingOrder=0;

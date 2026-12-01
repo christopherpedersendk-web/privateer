@@ -902,3 +902,11 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await page.reload();
  await expect(panel).toContainText('Accepted');
 });
+
+test('F2 officer candidates show contrasting traits and require an installed cabin',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ await page.getByRole('button',{name:'Ship',exact:true}).click();
+ const crew=page.locator('[data-tab="Crew"]');await crew.click();
+ const panel=page.locator('#panel');await expect(panel).toContainText('Anders Møller');await expect(panel).toContainText('Fear of fog');await expect(panel).toContainText('Fear of rats');await expect(panel).toContainText('Peter Hansen');
+ await expect(panel.locator('[data-action="hireCandidate-moller"]')).toBeDisabled();
+});
