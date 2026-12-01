@@ -586,7 +586,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('#expeditionPlan').selectOption('supply');
   await action('sail').click();
 
-  let blockadeRuns=0;
+  let blockadeRuns=0, remainingGrain=22;
   for (let i=0;i<4;i++) {
     // Courier support can legitimately bring readiness forward by one run.
     if(await page.evaluate(()=>s.warMap.ports[1].control==='liberated'))break;
@@ -601,6 +601,8 @@ test('merchant liberates Helsingør and expands the same brig through normal con
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
     await steer(450, 72);
     await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    remainingGrain-=grain;
+    expect(await page.evaluate(()=>s.cargo[0])).toBe(remainingGrain);
     if(await page.evaluate(()=>s.warMap.ports[1].control==='liberated'))await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
     await action('harbourBack').click();
   }
@@ -629,7 +631,9 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await action('brig-confirm').click();
   await page.reload();
   await expect(page.locator('#portName')).toHaveText('Helsingør');
-  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/33');
+  // Buying four crates for council relief and contributing those four leaves any unused blockade cargo intact.
+  expect(await page.evaluate(()=>s.cargo[0])).toBe(remainingGrain);
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText(remainingGrain+'/33');
   await page.getByRole('button', { name: 'Journal', exact: true }).first().click();
   await expect(page.locator('#panel')).toContainText('Øresund Star');
   await expect(page.locator('#panel')).toContainText('Helsingør is free');
