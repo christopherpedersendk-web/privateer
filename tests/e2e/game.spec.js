@@ -885,3 +885,20 @@ test('F1 charter may take one mission while captain carries the other',async({pa
   await expect(page.locator('#dest')).toHaveValue('1');
   await expect(page.locator('#panel')).toContainText('Allied voyage underway');
 });
+
+test('F1 missed opening offers leave recoverable regional missions and local campaigns',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Start commission'}).click();
+ await page.locator('#restartDialog button[value=restart]').click();
+ const action=name=>page.locator('[data-action="'+name+'"]');
+ for(let i=0;i<6;i++)await action('work').click();
+ await action('living-reports').click();
+ const panel=page.locator('#panel');
+ await expect(panel).toContainText('Rebuild the coastal landing');
+ await expect(panel).toContainText('Finance the resistance network');
+ await action('living-accept-2').click();
+ await expect(page.locator('#dest')).toHaveValue('2');
+ await expect(panel).toContainText('55 rdl. contribution');
+ await page.reload();
+ await expect(panel).toContainText('Accepted');
+});

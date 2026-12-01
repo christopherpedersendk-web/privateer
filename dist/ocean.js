@@ -268,6 +268,7 @@ function orders(){
       +act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
+      +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
       +(v.clearPort!=null?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
     +'</div>'
@@ -472,6 +473,8 @@ function updateSailingHud(){
     return;
   }
   if(!s.voyage||s.fight||s.smuggle)return;
+  const scout=el('orders').querySelector('[data-action="living-scout"]');
+  if(scout)scout.disabled=!regionalScoutTarget();
   const repair=el('riggingRepairStatus');
   if(repair)repair.textContent=FieldRiggingRules.status(s);
   for(const [action,material] of [['fieldRiggingCrew',false],['fieldRiggingCanvas',true]]){

@@ -112,7 +112,8 @@ function finishBlockadeRun(mission,success,msg){
   port.observed=s.day;
   if(!success){record(msg+' Returned to open water.');return;}
   // Early gold rendezvous is a covert landing only, never ordinary harbour access.
-  const earlyGold=mission.port===2&&!hasRegionalOperations()&&(OpeningRules.goldPass(s.openingOperations)||LivingWorldRules.permit(s.livingWorld,2));
+  // A deadline may expire during the one-day crossing. Early Aarhus never grants normal docking.
+  const earlyGold=mission.port===2&&!hasRegionalOperations()&&!!s.openingOperations&&port.control!=='liberated';
   if(earlyGold){
     settleOpeningOperation('gold',2);
     settleRegionalOperation(2);

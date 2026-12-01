@@ -14,3 +14,39 @@ function suite(r,test,check){
  test('recovery after missed openings is opt-in and legacy state unchanged',()=>{const s=make();s.openingOperations.storm={status:'missed'};s.day=9;check(r.advance(s).length===0&&r.enable(s,true)&&r.advance(s).length===2);delete s.openingOperations;s.livingWorld=null;check(r.advance(s).length===0);});
 }
 suite(r,test,v=>assert.ok(v));
+
+const {createGame}=require('./harness.cjs');
+test('regional board activation, early Aarhus handover and actual wallet settlement survive reload',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';advanceLivingWorld();
+ const id=s.livingWorld.operations.find(e=>e.port===2).id;campaignAction('living-accept-'+id);
+ s.voyage={...at(DENMARK.ports[2]),angle:0,route:[],dest:2};enterHarbour(2);
+ const launched=s.smuggle?.mission?.port===2;
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ endSmuggleRun('Reached cove',true);
+ launched&&s.cash===245&&s.livingWorld.local[2].done===1&&!s.harbour&&s.warMap.ports[2].resistance===31`));
+});
+test('regional contract expiring during early Aarhus crossing never permits docking',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';advanceLivingWorld();
+ const e=s.livingWorld.operations.find(x=>x.port===2);campaignAction('living-accept-'+e.id);
+ s.day=e.due;s.voyage={...at(DENMARK.ports[2]),angle:0,route:[],dest:2};enterHarbour(2);endSmuggleRun('Reached cove',true);
+ !s.harbour&&s.cash===300&&s.livingWorld.local[2].done===0&&s.livingWorld.history.some(x=>x.port===2&&x.status==='expired')`));
+});
+test('Anholt regional manifest does not double settle as ordinary supplies',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';strategicPort(1).control='liberated';
+ s.livingWorld.local[1].next=99;s.livingWorld.local[2].next=99;s.livingWorld.local[4].next=99;
+ advanceLivingWorld();const e=s.livingWorld.operations.find(x=>x.port===5);
+ campaignAction('living-accept-'+e.id);s.cargo[0]=4;s.voyage={...at(DENMARK.ports[5]),angle:0,route:[],dest:5};enterHarbour(5);endSmuggleRun('Reached cove',true);
+ s.cargo[0]===0&&s.cash===376&&s.livingWorld.local[5].done===1&&s.transactions.filter(t=>t.type==='BlockadeSupply').every(t=>t.quantity===0)`));
+});
+test('scouting requires nearby open-water position, and unlocked local service uses real pricing',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});s.openingOperations.storm.status='completed';s.livingWorld.local[1].done=1;advanceLivingWorld();
+ const e=s.livingWorld.operations.find(x=>x.port===1);campaignAction('living-accept-'+e.id);
+ s.voyage={...at(DENMARK.ports[0]),angle:0,route:[],dest:1};const far=!regionalScoutTarget();
+ s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1};campaignAction('living-scout');const scouted=e.intel;
+ settleRegionalOperation(1);strategicPort(1).control='liberated';s.p=1;s.voyage=null;s.rigging=50;
+ far&&scouted&&s.livingWorld.local[1].done===2&&portMod().repairRate===PORT_MODIFIERS.Liberated.repairRate*.8&&repairCost('rigging')===Math.ceil(25*PORT_MODIFIERS.Liberated.repairRate*.8)`));
+});

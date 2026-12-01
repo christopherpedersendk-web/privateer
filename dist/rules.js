@@ -12,12 +12,19 @@ const PORT_MODIFIERS = Object.freeze({
 const portInfo=DENMARK.portNames.map((name,id)=>({id,name,faction:[3,8,9].includes(id)?'Swedish':'Danish',open:true,services:['Market','Crew','Armoury','Shipyard'],approach:DENMARK.ports[id]}));
 function portMod(portId=s.p){
   const control=strategicPort(portId)?.control;
-  if(control==='liberated'&&portId===2)return {repairRate:.4,hireCost:14,rationCost:8};
-  if(control==='liberated'&&portId===5)return {repairRate:.55,hireCost:18,rationCost:6};
   const restored=restoredHarbour(portId);
-  if(restored?.hireCost)return {...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost};
   const local={blockaded:'Blockaded',contested:'Contested',liberated:'Liberated'}[control];
-  return PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
+  const base=control==='liberated'&&portId===2?{repairRate:.4,hireCost:14,rationCost:8}:
+    control==='liberated'&&portId===5?{repairRate:.55,hireCost:18,rationCost:6}:
+    restored?.hireCost?{...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost}:
+    PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
+  if(!LivingWorldRules.localComplete(s,portId))return base;
+  const mod={...base};
+  if(portId===1)mod.repairRate*=.8;
+  if(portId===2)mod.repairRate*=.85;
+  if(portId===5)mod.rationCost=Math.max(1,mod.rationCost-1);
+  if(portId===6)mod.hireCost=Math.max(1,mod.hireCost-2);
+  return mod;
 }
 const SKILL_CURVES = {
   gunnery:[.65,.72,.79,.87,.95,1.03,1.11,1.20,1.30,1.40],
