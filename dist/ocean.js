@@ -990,6 +990,7 @@ function draw(){
     if(typeof drawBlockadeBadges==='function')drawBlockadeBadges();
     drawStrategicPortMarkers();
     drawRegionalFleetRoute();
+    drawAlliedAssignmentRoutes();
     if(v)drawTraffic(v);
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});

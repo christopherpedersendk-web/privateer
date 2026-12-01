@@ -137,7 +137,7 @@ function campaignConclusion(){
     (finished?'<p>Nation Reclaimed. The fleet convened at Aarhus, and your commission remains open for free sailing.</p>':
       issued?'<p>Carry the final Admiralty colours to the liberated naval yard at Aarhus.</p>':
       result.ready?'<p>The Crown is ready to recognise the recovered fleet. Accept the final colours in Copenhagen.</p>':
-        '<p>Liberate the Danish harbours, restore stores to 300 and muster two active ships or 260 local support.</p>')+'</section>';
+        '<p>Liberate the Danish harbours, restore stores to 300 and muster two active ships or 260 local support.</p>')+'</section>'+alliedAssignmentsPanel();
 }
 function finalCampaignOrder(away){
   if(!nationalRecovery().ready||s.events.some(event=>event.id==='campaign-final-issued'))return '';

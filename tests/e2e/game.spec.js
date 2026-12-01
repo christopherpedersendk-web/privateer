@@ -910,3 +910,11 @@ test('F2 officer candidates show contrasting traits and require an installed cab
  const panel=page.locator('#panel');await expect(panel).toContainText('Anders Møller');await expect(panel).toContainText('Fear of fog');await expect(panel).toContainText('Fear of rats');await expect(panel).toContainText('Peter Hansen');
  await expect(panel.locator('[data-action="hireCandidate-moller"]')).toBeDisabled();
 });
+
+test('F2 Admiralty reports actual charter assignment after reload',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ await page.locator('[data-action="opening-gold"]').click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
+ await page.reload();await page.getByRole('button',{name:'Admiralty',exact:true}).click();
+ const assignments=page.locator('section[aria-label="Allied transport assignments"]').first();
+ await expect(assignments).toContainText('Chartered merchant');await expect(assignments).toContainText('Aarhus');await expect(assignments).toContainText('expected day 5');
+});

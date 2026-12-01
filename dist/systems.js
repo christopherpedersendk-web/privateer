@@ -192,6 +192,7 @@ function officerActiveWeakness(o){
 function officerBonus(role) {
   if (!Object.hasOwn(OfficerRules.roleNames,role)||!Array.isArray(s.officers)) return 0;
   const active=s.officers.find(o=>o&&o.role===role);
+  if(!active)return 0;
   return OfficerRules.effective(active,s,officerWeather(),OFFICER_ROLES[role]?.bonus??0);
 }
 

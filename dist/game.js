@@ -149,6 +149,7 @@ if(tab==='Journal')content+=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+co
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
+if(tab==='Crown')content+=alliedAssignmentsPanel();
 if(tab==='Crown'&&s.rank>=3){
   const prizesCount=(s.events||[]).filter(e=>e&&e.type==='Prize').length;
   const officersCount=(s.officers||[]).length;
