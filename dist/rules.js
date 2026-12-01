@@ -12,12 +12,19 @@ const PORT_MODIFIERS = Object.freeze({
 const portInfo=DENMARK.portNames.map((name,id)=>({id,name,faction:[3,8,9].includes(id)?'Swedish':'Danish',open:true,services:['Market','Crew','Armoury','Shipyard'],approach:DENMARK.ports[id]}));
 function portMod(portId=s.p){
   const control=strategicPort(portId)?.control;
-  if(control==='liberated'&&portId===2)return {repairRate:.4,hireCost:14,rationCost:8};
-  if(control==='liberated'&&portId===5)return {repairRate:.55,hireCost:18,rationCost:6};
   const restored=restoredHarbour(portId);
-  if(restored?.hireCost)return {...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost};
   const local={blockaded:'Blockaded',contested:'Contested',liberated:'Liberated'}[control];
-  return PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
+  const base=control==='liberated'&&portId===2?{repairRate:.4,hireCost:14,rationCost:8}:
+    control==='liberated'&&portId===5?{repairRate:.55,hireCost:18,rationCost:6}:
+    restored?.hireCost?{...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost}:
+    PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
+  if(!LivingWorldRules.localComplete(s,portId))return base;
+  const mod={...base};
+  if(portId===1)mod.repairRate*=.8;
+  if(portId===2)mod.repairRate*=.85;
+  if(portId===5)mod.rationCost=Math.max(1,mod.rationCost-1);
+  if(portId===6)mod.hireCost=Math.max(1,mod.hireCost-2);
+  return mod;
 }
 const SKILL_CURVES = {
   gunnery:[.65,.72,.79,.87,.95,1.03,1.11,1.20,1.30,1.40],
@@ -67,11 +74,14 @@ function royalService(id,points,reason) {
   const earned=Math.floor(s.standing/BALANCE.servicePerGrant);
   const grants=Math.max(0,earned-s.claimedService);
   s.claimedService=earned;s.grants+=grants;
-  record(reason+' · +'+points+' Crown service'+(grants?' · '+grants+' royal training grant(s)':'')+'.');
+  const summary=reason+' · +'+points+' Crown service'+(grants?' · '+grants+' royal training grant(s)':'')+'.';
+  record(summary);if(grants)setCommandReport('Royal reward granted',summary,[['Crown service','+'+points],['Training grants','+'+grants+' · spend in Campaign']]);
   return true;
 }
 function logTransaction(type,values) {
   s.transactions.push({id:'transaction-'+s.serial++,type,day:s.day,...values});
+  // One logistics experience point per actual trading day, not per button click.
+  if(s.openingOperations&&(type==='Purchase'||type==='Sale')&&s.transactions.filter(t=>t.day===s.day&&(t.type==='Purchase'||t.type==='Sale')).length===1)awardOfficerXp(1,'quartermaster');
 }
 function observeMarket() {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return;
@@ -95,7 +105,10 @@ function rememberHail(c) {
   s.reports[[location,good,s.day,c.id].join('/')]=report;
   tip=c.name+' reports '+goods[good]+' at '+report.ask+' rdl. in '+ports[location]+'. Dated report saved in Market.';
   if(c.kind!=='Neutral merchant')tip+=' Hostile contact.';
-  if(c.kind==='Neutral merchant')expeditionEvidence('intelligence');
+  if(c.kind==='Neutral merchant'){
+    expeditionEvidence('intelligence');
+    if(LivingWorldRules.intel(s,location))record('Regional intelligence obtained for '+ports[location]+'.');
+  }
   record(tip);
 }
 function crownAlerts() {
@@ -130,12 +143,31 @@ function repairCost(part) {
   const missing=part==='hull'?maxHull()-s.hull:100-s.rigging;
   return Math.ceil(Math.min(25,Math.max(0,missing))*portMod().repairRate);
 }
+function maintenanceQuote(budget=Infinity) {
+  const rate=portMod().repairRate, start=budget;
+  const allocate=(missing,unit)=>{
+    const amount=Math.max(0,missing);
+    const points=Number.isFinite(budget)?Math.min(amount,Math.max(0,Math.floor(budget/unit))):amount;
+    const cost=Math.ceil(points*unit);budget-=cost;return {points,cost};
+  };
+  const rigging=allocate(100-s.rigging,rate),hull=allocate(maxHull()-s.hull,rate),guns=allocate(s.damagedGuns,8);
+  return {rigging,hull,guns,total:rigging.cost+hull.cost+guns.cost};
+}
+function maintenancePanel(away){
+  const quote=maintenanceQuote(),partial=maintenanceQuote(s.cash);
+  const line=(name,value,max,q)=>'<li><strong>'+name+'</strong> '+Math.round(value)+'/'+max+' · '+q.cost+' rdl. to restore</li>';
+  return '<section class="ship-maintenance"><h2>Ship maintenance</h2><ul>'+line('Hull',s.hull,maxHull(),quote.hull)+line('Rigging',s.rigging,100,quote.rigging)+line('Serviceable guns',mountedGuns()-s.damagedGuns,mountedGuns(),quote.guns)+'</ul><p>Full restoration · '+quote.total+' rdl. · immediate yard service.</p>'+
+    act('repairAll','Repair ship · '+quote.total+' rdl.',away||!quote.total||s.cash<quote.total,'btn-primary')+
+    (away?'<p>Dock to repair the ship.</p>':!quote.total?'<p>Ship is fully repaired.</p>':s.cash<quote.total?'<p>Insufficient funds for full restoration.</p><details><summary>Partial repair</summary><p>Rigging first, then hull, then guns. Restore '+Math.round(partial.rigging.points)+' rigging, '+Math.round(partial.hull.points)+' hull and '+partial.guns.points+' guns for '+partial.total+' rdl.</p>'+act('repairPartial','Repair within budget · '+partial.total+' rdl.',!partial.total)+'</details>':'')+'</section>';
+}
+function partialMaintenance(){
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  const q=maintenanceQuote(s.cash);if(!q.total||q.total>s.cash)return true;
+  s.cash-=q.total;s.rigging=Math.min(100,s.rigging+q.rigging.points);s.hull=Math.min(maxHull(),s.hull+q.hull.points);s.damagedGuns=Math.max(0,s.damagedGuns-q.guns.points);
+  logTransaction('PartialRepair',{total:q.total});record('Partial ship repair · '+q.total+' rdl.');return true;
+}
 function fullRefitCost() {
-  const rate=portMod().repairRate;
-  const hullFee=Math.ceil(Math.max(0,maxHull()-s.hull)*rate);
-  const rigFee=Math.ceil(Math.max(0,100-s.rigging)*rate);
-  const gunFee=s.damagedGuns*8;
-  return hullFee+rigFee+gunFee;
+  return maintenanceQuote().total;
 }
 function fullRefit() {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
@@ -146,12 +178,15 @@ function fullRefit() {
   record('Full shipyard refit complete · '+total+' rdl.');
   return true;
 }
-function restockProvisions() {
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+function provisionRestockQuote() {
   const mod=portMod();
   const needed=Math.max(0,ration()*10-s.grain);
   const packs=Math.min(Math.ceil(needed/6),Math.floor(provisionRoom()/6));
-  const total=packs*mod.rationCost;
+  return {packs,total:packs*mod.rationCost,days:Math.floor((s.grain+packs*6)/ration())};
+}
+function restockProvisions() {
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+  const {packs,total}=provisionRestockQuote();
   if(packs<=0||s.cash<total)return true;
   s.cash-=total;s.grain+=packs*6;
   logTransaction('Restock',{packs,total});GameAudio.play('trade');
@@ -197,7 +232,9 @@ function marketQuoteText(index,count=selectedTradeQuantity(index)){
     sell+=marketBid(s.p,index,stock+sold);
     sold++;
   }
-  return 'Buy '+bought+' for '+buy+' · Sell '+sold+' for '+sell+' rdl.';
+  const basis=s.lastPaid?.[index];
+  return 'Buy '+bought+' for '+buy+' · Sell '+sold+' for '+sell+' rdl. · '+(capacity()-hold())+' hold spaces free'+
+    (basis?' · Last paid '+basis.paid+' rdl. each':'');
 }
 function marketQuantityPanel(index){
   if(!s.warMap)return '';
@@ -205,6 +242,19 @@ function marketQuantityPanel(index){
     '" type="number" min="1" max="99" inputmode="numeric" value="1">'+
     act('buyQty'+index,'Buy quantity',false,'btn-buy')+act('sellQty'+index,'Sell quantity',false,'btn-sell')+
     '<small id="tradeQuote'+index+'">'+marketQuoteText(index,1)+'</small>';
+}
+function purchaseCrates(i,targetCount){
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return;
+  let bought=0,spent=0;
+  for(let n=0;n<targetCount;n++){
+    const total=price(i);
+    if(s.cash<total||!s.stock[s.p][i]||hold()>=capacity())break;
+    rememberPurchase(i,total);s.cash-=total;s.stock[s.p][i]--;s.cargo[i]++;
+    bought++;spent+=total;
+  }
+  if(!bought)return;
+  logTransaction('Purchase',{port:s.p,good:i,quantity:bought,unitPrice:Math.round(spent/bought),total:spent});
+  GameAudio.play('trade');record('Loaded '+bought+' '+goods[i]+' · '+spent+' rdl.');
 }
 function handlePortTransaction(action) {
   const match=/^(buyQty|sellQty|buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
@@ -224,16 +274,7 @@ function handlePortTransaction(action) {
   if((kind==='buyQty'||kind==='sellQty')&&!s.warMap)return true;
   if(kind==='buy'||kind==='buy5'||kind==='buyQty') {
     const targetCount=kind==='buyQty'?selectedTradeQuantity(i):kind==='buy5'?5:1;
-    let bought=0,spent=0;
-    for(let n=0;n<targetCount;n++){
-      const total=price(i);
-      if(s.cash<total||!s.stock[s.p][i]||hold()>=capacity())break;
-      rememberPurchase(i,total);s.cash-=total;s.stock[s.p][i]--;s.cargo[i]++;
-      bought++;spent+=total;
-    }
-    if(!bought)return true;
-    logTransaction('Purchase',{port:s.p,good:i,quantity:bought,unitPrice:Math.round(spent/bought),total:spent});
-    GameAudio.play('trade');record('Loaded '+bought+' '+goods[i]+' · '+spent+' rdl.');return true;
+    purchaseCrates(i,targetCount);return true;
   } else if(kind==='sell'||kind==='sellAll'||kind==='sellQty') {
     const targetCount=kind==='sellQty'?selectedTradeQuantity(i):kind==='sellAll'?s.cargo[i]:1;
     let sold=0,earned=0;
@@ -261,10 +302,11 @@ function trackPrizes() {
     if(p.status==='In transit'&&s.day>=p.due) {
       p.status=p.lost?'Lost at sea':p.faction==='Neutral'?'Rejected':'Awaiting collection';
       record(p.name+' · '+p.status+'.');
+      setCommandReport('Prize arrival',p.name+' · '+p.status+'.',[['Vessel',p.name],['Outcome',p.status],['Next step',p.status==='Awaiting collection'?'Return to Copenhagen and settle at the prize court.':p.status==='Rejected'?'Prize rejected; crew returned where possible.':'Prize lost at sea; no payout.']]);
     }
     if(p.status==='Rejected'&&!p.returned) {s.crew=Math.min(crewCapacity(),s.crew+p.crew);p.returned=true;}
     if(p.status!=='Awaiting collection'||s.p!==0||s.voyage||s.fight)continue;
-    if(s.warMap){p.status='Adjudicated';record(p.name+' cleared by the prize court. Choose a disposition in Crown.');continue;}
+    if(s.warMap){p.status='Adjudicated';record(p.name+' cleared by the prize court. Choose a disposition in Campaign.');setCommandReport('Prize ready for settlement',p.name+' cleared by the prize court.',[['Next step','Campaign → Danish navy and prize court: sell, donate or assign'],['Estimated value',p.value+' rdl. · not yet paid']]);continue;}
     settleDeliveredPrize(p,'sell');
   }
 }
@@ -285,7 +327,8 @@ function settleDeliveredPrize(p,disposition){
     s.cash+=netPayout;
     logTransaction('Prize',{prize:p.id,total:netPayout,debtRepaid});
     if(disposition==='sell'&&(p.kind==='British warship'||p.level>=7))royalService('service-'+p.id,p.kind==='British warship'?55:40,'Qualifying prize delivered');
-    GameAudio.play('prize');record(p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.');
+    GameAudio.play('prize');const summary=p.name+' settled · '+netPayout+' rdl.'+(debtRepaid?' ('+debtRepaid+' rdl. debt repaid)':'')+' · '+p.rejoinedCrew+' sailors rejoined'+(p.dischargedCrew?' · '+p.dischargedCrew+' discharged ashore':'')+'.';
+    record(summary);setCommandReport('Prize settled',summary,[['Disposition',disposition],['Cash received',netPayout+' rdl.'],['Debt repaid',debtRepaid+' rdl.'],['Crew returned',p.rejoinedCrew],['Discharged ashore',p.dischargedCrew??0]]);
 }
 function demandSurrender() {
   const f=s.fight;if(!f||f.surrender||paused)return false;
@@ -327,7 +370,9 @@ function surrender() {
     record('English naval intelligence recovered from '+f.name+'. File within twelve days.');
   }
   if(typeof onEnemySurrender==='function')onEnemySurrender(f);
+  const moraleBefore=s.morale;
   if(typeof onSystemsVictory==='function')onSystemsVictory(f);
+  f.victoryMorale=Math.max(0,Math.round(s.morale-moraleBefore));
   tip='The enemy has struck its colours.';render();
 }
 function resolvePrize(action) {
@@ -364,6 +409,7 @@ function progressionPanel(tab,away) {
   if(tab==='Armoury'&&s.brig)return '<p>'+mountedGuns()+' mounted guns, '+effectiveGuns()+' usable per broadside. '+s.brig.layout.magazine*32+' rounds of shared storage. Visit the Shipyard to change the battery.</p>';
   if(tab==='Armoury')return '<h3>Gun deck · '+s.cannons+'/32 mounted cannons</h3><p>'+effectiveGuns()+' usable per broadside · '+s.damagedGuns+' damaged. Three sailors serve each firing gun. Shot locker capacity '+BALANCE.ammoCap+' rounds per type.</p>'+act('guns',nextGunTier()?'Fit '+nextGunTier()+' total guns · '+gunCost()+' rdl.':'Fully armed',away||!nextGunTier()||s.cash<gunCost());
   if(tab==='Shipyard'){
+    if(s.brig)return '';
     const refit=fullRefitCost();
     return '<p>Rigging '+Math.round(s.rigging)+'% · damaged guns '+s.damagedGuns+' ('+portInfo[s.p].faction+' yard rates)</p>'+act('repairRig','Repair sails · '+repairCost('rigging')+' rdl.',away||s.rigging>=100||s.cash<repairCost('rigging'))+act('repairGuns','Repair 2 guns · up to 16 rdl.',away||!s.damagedGuns||s.cash<Math.min(2,s.damagedGuns)*8)+(refit>0?act('repairAll','Full refit · '+refit+' rdl.',away||s.cash<refit):'');
   }
@@ -688,6 +734,19 @@ function updateStats() {
 }
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
+  const repairOrder=FieldRiggingRules.order(s.fieldRiggingOrder);
+  const repairBefore=s.rigging;
+  FieldRiggingRules.step(s,dt,officerBonus('navigator')+officerBonus('carpenter'));
+  if(repairOrder&&s.rigging>repairBefore&&!s.fieldRiggingOrder){
+    if(s.openingOperations)awardOfficerXp(1,'carpenter');
+    const before=Number.isFinite(s.repairStartedAt)?s.repairStartedAt:repairBefore;
+    delete s.repairStartedAt;
+    const summary='Emergency rigging repairs complete · '+Math.round(s.rigging)+'%.';
+    record(summary);setCommandReport('Emergency repairs complete',summary,[['Rigging restored',Math.floor(before)+'% → '+Math.round(s.rigging)+'%'],['Sailing condition','Full restoration still requires a harbour']]);
+  }else if(!repairOrder&&repairBefore<35&&s.rigging>=35){
+    const summary='Emergency recovery complete · rigging restored to 35%.';
+    record(summary);setCommandReport('Emergency recovery complete',summary,[['Rigging','35% · crew repairs can restore more']]);
+  }
   updateDockPrompt(v);
   updateShadowCourse(v);
   if(keys.has('ArrowLeft'))turn(-2*dt);if(keys.has('ArrowRight'))turn(2*dt);
@@ -704,6 +763,7 @@ function voyageStep(dt) {
     if((v.groundUntil||0)<=s.day+s.clock/85){s.hull=Math.max(1,s.hull-3);v.groundUntil=s.day+s.clock/85+.01;GameAudio.play('hit');}
     notify('Grounded · 3 hull damage. Turn toward open water and raise sail.');return;
   }
+  advanceEscortCredit(v,p,distance);
   Object.assign(v,p);v.stopped=false;v.sailed+=distance;s.clock+=distance;
   if(typeof checkChartCaches==='function')checkChartCaches(v);
   if(s.clock>=85){s.clock-=85;seaDay();}

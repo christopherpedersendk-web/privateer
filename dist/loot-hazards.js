@@ -57,6 +57,7 @@ function statLabel(stat) {
 function instrumentBonus(stat) {
   const target = normalizeTreasureStat(stat);
   if (!target) return 0;
+  if(EquipmentRules.active(s))return EquipmentRules.bonus(s,target);
   const list = Array.isArray(s.treasures) ? s.treasures : [];
   let sum = 0;
   for (const t of list) {
@@ -107,22 +108,46 @@ function scuttleSalvagePreview(f) {
 }
 
 function scuttleSalvage(f) {
-  const sal = scuttleSalvagePreview(f);
+  const sal = scuttleSalvagePreview(f),before=commandSnapshot(),beforeAmmo=s.ammo.slice();
   s.crew = Math.min(crewCapacity(), s.crew + sal.crewGain);
   s.hull = Math.min(maxHull(), Math.round(s.hull + sal.hullGain));
   s.rigging = Math.min(100, Math.round(s.rigging + sal.rigGain));
   s.ammo[0] = Math.min(BALANCE.ammoCap, (s.ammo[0] || 0) + sal.roundGain);
   s.ammo[1] = Math.min(BALANCE.ammoCap, (s.ammo[1] || 0) + sal.chainGain);
   s.ammo[2] = Math.min(BALANCE.ammoCap, (s.ammo[2] || 0) + sal.grapeGain);
-  const parts = [];
-  if (sal.hullGain > 0) parts.push('+' + sal.hullGain + ' hull');
-  if (sal.rigGain > 0) parts.push('+' + sal.rigGain + '% rigging');
-  if (sal.crewGain > 0) parts.push('+' + sal.crewGain + ' sailors');
-  if (sal.shotGain > 0) parts.push('+' + sal.shotGain + ' shot');
-  const summary = parts.length ? 'Salvaged ' + parts.join(', ') + '.' : 'Wreck stripped; ship already at full trim.';
+  const after=commandSnapshot(),rows=[
+    ['Hull salvaged',Math.max(0,Math.round(after.hull-before.hull)),' hull points'],
+    ['Rigging restored',Math.max(0,Math.round(after.rigging-before.rigging)),'% rigging'],
+    ['Sailors recruited',Math.max(0,after.crew-before.crew),' sailors'],
+    ...s.ammo.slice(0,3).map((n,i)=>[shots[i],Math.max(0,n-beforeAmmo[i]),' rounds'])
+  ].filter(([,n])=>n>0);
+  f.salvageRows=rows.map(([label,n,unit])=>[label,'+'+n+unit]);
+  if(!rows.length)f.salvageRows=[['Salvage result','No additional stores or repairs could be taken aboard']];
+  const summary = rows.length ? 'Salvaged '+rows.map(([label,n,unit])=>'+'+n+unit+(unit===' rounds'?' '+label.toLowerCase():'')).join(', ')+'.' : 'Wreck stripped; no additional supplies or repairs gained.';
   finish(f.name + ' scuttled. ' + summary);
 }
 
+function victoryRewardRows(f){
+  if(!f)return [];
+  const rows=[],captain=s.prisoners.find(p=>p.id==='cap-'+f.id),item=s.treasures.find(t=>t.id==='tr-'+f.id),guest=s.guests.find(g=>g.id==='guest-'+f.id);
+  if(captain)rows.push(['Captain captured',captain.name+' · aboard your brig · ransom '+captain.ransom+' rdl. or '+captain.service+' Crown service']);
+  if(item)rows.push([item.type==='book'?'Book recovered':'Equipment recovered',item.name+' · '+(item.type==='book'?'Read in port for a skill or compatible officer XP':'Equip for +'+Math.round(item.bonus*100)+'% '+statLabel(item.stat))+' · value '+item.value+' rdl.']);
+  const pending=EquipmentRules.pending(s,f);
+  if(pending)rows.push(['Cabin find — choice required',pending.name+' · not yet taken; locker full']);
+  if(f.lootDecision)rows.push(['Loot decision',f.lootDecision]);
+  if(guest)rows.push(['Passenger rescued',guest.name+' · deliver to '+ports[guest.dest]+' by day '+guest.deadline+' · '+guest.ransom+' rdl. on delivery']);
+  const dispatch=s.dispatches.find(d=>d.id==='intel-'+f.id);
+  if(dispatch)rows.push(['Naval intelligence','Recovered · file by day '+dispatch.expires]);
+  for(const bounty of f.victoryBounties??[])rows.push(['Bounty paid',bounty.name+' · +'+bounty.reward+' rdl. already received']);
+  if(Number.isFinite(f.victoryMorale)&&f.victoryMorale>0)rows.push(['Crew morale','+'+f.victoryMorale+' points']);
+  return rows;
+}
+function victoryRewardsPanel(f){
+  const rows=victoryRewardRows(f);
+  return '<section class="victory-gains" aria-label="Victory gains"><h3>Victory — rewards secured</h3>'+
+    (rows.length?'<dl class="command-readings">'+rows.map(([label,value])=>'<div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div>').join('')+'</dl>':'<p>The enemy has surrendered. No additional cabin loot or bounty was recovered.</p>')+
+    (rows.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Your gains are aboard. Manage equipment and books in Ship → Crew, officers &amp; equipment, or prisoners in Ship → Cabin &amp; prisoners.</p>':'')+'</section>';
+}
 function onEnemySurrender(f) {
   if (!f) return;
   s.prisoners ??= [];
@@ -163,8 +188,9 @@ function onEnemySurrender(f) {
           studied: false,
           equipped: false
         };
-        s.treasures.push(item);
-        record('Found ' + item.name + ' aboard ' + f.name + ' (stored in Cabin).');
+        if(EquipmentRules.admit(s,item))record('Found ' + item.name + ' aboard ' + f.name + ' (stored in Cabin).');
+        else if(EquipmentRules.active(s)&&f.surrender){f.pendingTreasure=item;record('Cabin locker full: choose whether to replace an item or leave '+item.name+' aboard the prize.');}
+        else record('Cabin locker full: '+item.name+' left aboard the prize.');
       }
     } else if (roll < treasureCut + 0.20 && s.guests.length < 3) {
       const guestId = 'guest-' + f.id;
@@ -204,6 +230,7 @@ function tickSeaHazards() {
   const surgeryMult = s.brig?.layout.surgery ? 0.75 : 1;
   const surgMult = surgeryMult * (1 - (typeof officerBonus === 'function' ? officerBonus('surgeon') : 0));
   if (s.disease && s.disease.id) {
+    if(s.openingOperations)awardOfficerXp(1,'surgeon');
     const rawDays = typeof s.disease.days === 'number' && Number.isFinite(s.disease.days) ? s.disease.days : 0;
     const rawSev = typeof s.disease.severity === 'number' && Number.isFinite(s.disease.severity) ? s.disease.severity : 1;
     s.disease.days = Math.max(0, Math.min(99, Math.floor(rawDays) + 1));
@@ -258,7 +285,7 @@ function tickSeaHazards() {
     }
   }
   // L7: Occasional Kattegat flotsam / stranded sailors salvage
-  if (s.voyage && !s.fight && random() < 0.05) {
+  if (!s.maritimeBook && s.voyage && !s.fight && random() < 0.05) {
     if (s.crew < crewCapacity() && random() < 0.5) {
       s.crew = Math.min(crewCapacity(), s.crew + 1);
       if (typeof adjustMorale === 'function') adjustMorale(3);
@@ -272,7 +299,7 @@ function tickSeaHazards() {
 
 function onHarbourArrival(portId) {
   s.seaStreak = 0;
-  if (typeof awardOfficerXp === 'function') awardOfficerXp(1);
+  if (typeof awardOfficerXp === 'function') awardOfficerXp(1,s.openingOperations?'navigator':null);
   if ((s.morale ?? 75) <= 20 && s.crew > 6) {
     s.crew = Math.max(6, s.crew - 1);
     record('Grumbling on the lower deck! Low morale caused 1 sailor to desert in ' + (ports[portId] || 'port') + '. Grant shore leave or share plunder.');
@@ -311,7 +338,8 @@ function lootHazardsPanel(tabName, away) {
     html += prisoners.length
       ? renderPrisonerList(away)
       : '<h3>Captured Enemy Captains</h3><p class="meta">No captive captains aboard. Defeat British warships or privateers to take prisoners.</p>';
-    html += '<h3>Rare Books &amp; Nautical Instruments</h3>';
+    if(EquipmentRules.active(s))html+=equipmentPanel(away);
+    else {html += '<h3>Rare Books &amp; Nautical Instruments</h3>';
     if (!treasures.length) {
       html += '<p class="meta">No rare books or nautical instruments stored in the cabin.</p>';
     } else {
@@ -330,6 +358,7 @@ function lootHazardsPanel(tabName, away) {
           + '<strong>' + escHtml(t.name) + '</strong><p class="media-desc">' + desc + '</p>'
           + '<div class="media-actions">' + primaryBtn + sellBtn + '</div></div></div>';
       }).join('') + '</div>';
+    }
     }
     html += '<h3>Noble Guests</h3>';
     if (!guests.length) {
@@ -386,6 +415,7 @@ function lootHazardsPanel(tabName, away) {
 function lootHazardsAction(a) {
   if (!a || typeof a !== 'string') return false;
 
+  if(equipmentAction(a))return true;
   // Equipping/stowing instruments is allowed even at sea
   if (a.startsWith('equip-')) {
     const id = a.slice(6);

@@ -77,7 +77,7 @@ function finishExpedition(port,lost=false){
   const outcome=lost?'lost':arrived&&(!objective||met)?'completed':'returned';
   book.history.unshift({...voyage,arrival:port,end:s.day,outcome,reward,change});
   book.history=book.history.slice(0,30);
-  if(reward)record(objective.label+' completed · '+reward+' rdl.');
+  if(reward){const summary=objective.label+' completed · '+reward+' rdl.';record(summary);setCommandReport('Commission completed',summary,[['Cash received',reward+' rdl.'],['Destination',ports[port]]]);}
 }
 function availableCommission(kind){
   return kind==='free'||(Object.hasOwn(expeditionCommissions,kind)&&s.rank>=(expeditionCommissions[kind].rank??0));

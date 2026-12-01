@@ -23,6 +23,28 @@ suite(ShipLayoutRules,CampaignFoundation,(value,message)=>assert.ok(value,messag
 
 const {createGame}=require('./harness.cjs');
 
+test('command report hydration accepts older saves and safely restores an archive',()=>{
+  const game=createGame();
+  assert.equal(game.run(`(()=>{
+    const old=fresh({modular:true});
+    delete old.commandReports;
+    return GameSave.hydrate(old,initial).commandReports.length;
+  })()`),0);
+  const result=game.run(`(()=>{
+    const save=fresh({modular:true});
+    save.commandReports=[
+      {title:'Engagement report',summary:'Captured <Lark>',day:1,rows:[['Prize crew',6],['<script>',{}]]},
+      {title:'Blockade report',summary:'Future entry',day:2,rows:[]},
+      {title:'<script>',summary:'Invalid title',day:1,rows:[]}
+    ];
+    s=GameSave.hydrate(save,initial);
+    return commandReportHistory();
+  })()`);
+  assert.match(result,/Captured &lt;Lark&gt;/);
+  assert.match(result,/Prize crew<\/dt><dd>6/);
+  assert.doesNotMatch(result,/Future entry|Invalid title|<script>/);
+});
+
 test('commission identity and guidance survive save hydration without replacing gameplay state',()=>{
   const game=createGame();
   assert.equal(game.run('s.p'),0);
@@ -119,10 +141,10 @@ test('one successful blockade run delivers its manifest and cannot settle twice'
   `),true);
 });
 
-test('merchant supplies can unlock liberation and an optional paid first expansion',()=>{
+test('legacy merchant supplies can unlock liberation and an optional paid first expansion',()=>{
   const game=createGame();
   assert.equal(game.run(`
-    s=fresh({modular:true});
+    s=fresh({modular:true});s.harbourCampaignVersion=0;
     const approach=()=>{s.harbour=null;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};enterHarbour(1);};
     for(let i=0;i<3;i++){s.cargo[0]=6;approach();endSmuggleRun('Reached the cove.',true);}
     const ready=liberationReady(strategicPort(1))&&s.brig.tier===0;
@@ -284,10 +306,10 @@ test('expedition plans retain evidence across reload and reconcile one completed
   `),true);
 });
 
-test('regional operation uses the local target and persists a second liberation',()=>{
+test('legacy regional operation uses the local target and persists a second liberation',()=>{
   const game=createGame();
   assert.equal(game.run(`
-    s=fresh({modular:true});
+    s=fresh({modular:true});s.harbourCampaignVersion=0;
     const closed=!covertApproachAvailable(6);
     strategicPort(1).control='liberated';
     Object.assign(strategicPort(2),{supplies:52,resistance:56,support:52,presence:19});
@@ -336,10 +358,10 @@ test('reborn fleet unlocks a paid 160-SSU tier and the final dispatch records a 
   `),true);
 });
 
-test('fresh commercial campaign can pay for both expansions and finish without capturing a prize',()=>{
+test('legacy commercial campaign can pay for both expansions and finish without capturing a prize',()=>{
   const game=createGame();
   assert.equal(game.run(`(()=>{
-    s=fresh({modular:true});s.rng=111;
+    s=fresh({modular:true});s.harbourCampaignVersion=0;s.rng=111;
     const departures=[1,5,4,2,7,6];
     for(const id of departures){
       const good=recoveryCargo(id);
@@ -505,3 +527,22 @@ test('restored regional ports specialise through normal stock and recruitment ru
       s.stock[7][2]===initial[7][2]+8&&s.stock[3].join()===initial[3].join()
   `),true);
 });
+
+test('capacity-aware refit reserves cargo without exceeding the occupied manifest',()=>{const game=createGame();assert.equal(game.run(`s=fresh({modular:true});refitDraft=null;refitAuto=true;refitReserve='cargo';refitLocks.clear();s.cargo[0]=29;brigAction('brig-more-guns');const blocked=!currentRefit().ok&&s.brig.layout.guns===8;brigAction('brig-reset');s.cargo[0]=0;brigAction('brig-more-guns');const p=currentRefit();blocked&&p.ok&&p.proposed.guns===10&&p.proposed.cargo===28&&s.brig.layout.cargo===32`),true);});
+test('unified repair and legal donation settle actual resources once',()=>{const game=createGame();assert.equal(game.run(`s=fresh({modular:true});s.hull=75;s.rigging=50;s.damagedGuns=2;const quote=fullRefitCost();campaignAction('repairAll');campaignAction('repairAll');const repaired=s.hull===100&&s.rigging===100&&s.damagedGuns===0&&s.cash===300-quote;s.p=1;strategicPort(1).control='liberated';strategicPort(1).supplies=90;s.cargo[0]=6;harbourGoalAction('goal-donate-1');harbourGoalAction('goal-donate-1');repaired&&s.cargo[0]===3&&strategicPort(1).supplies===100&&s.cash===300-quote`),true);});
+
+test('tracked harbour survives reload and never reroutes the brig without a legal plan',()=>{const game=createGame();assert.equal(game.run(`s=fresh({modular:true});dest=1;expeditionBook().destination=1;harbourGoalAction('goal-track-2');const tracked=harbourGoalTarget()===2&&dest===1;harbourGoalAction('goal-plan-2');const denied=dest===1;harbourGoalAction('goal-opening-gold');harbourGoalAction('goal-plan-2');s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);tracked&&denied&&s.trackedHarbour===2&&s.expeditionBook.destination===2&&s.openingOperations.gold.status==='accepted'`),true);});
+
+test('F4 exact whole mission cargo quote preserves funds and hold when not affordable',()=>{const g=createGame();assert.ok(g.run(`s=fresh({modular:true});initialiseCampaign();dest=1;f4Action('f4-accept-storm');const q=f4PurchaseQuote(f4Goal());const cash=s.cash;s.cash=q.total-1;f4Action('f4-buy-goal');const denied=s.cargo[0]===0&&s.cargo[1]===0&&s.cash===q.total-1;s.cash=cash;f4Action('f4-buy-goal');const bought=s.cargo[0]===4&&s.cargo[1]===2&&s.cash===cash-q.total;f4Action('f4-buy-goal');denied&&bought&&s.cash===cash-q.total`));});
+test('F4 quoted preparation and repeat click conserve actual stores and money',()=>{const g=createGame();assert.ok(g.run(`s=fresh({modular:true});initialiseCampaign();dest=1;s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;const q=f4PreparationQuote();const cash=s.cash;f4Action('f4-prepare');const ok=s.cash===cash-q.total&&s.hull===100&&s.rigging===100&&s.damagedGuns===0&&s.grain===q.packs*6;f4Action('f4-prepare');ok&&s.cash===cash-q.total`));});
+
+test('victory gains report actual prisoner, equipment, bounty and prize without another award on reload',()=>{const g=createGame();assert.ok(g.run(`s=fresh({modular:true});initialiseCampaign();dest=1;const f={...newBattle(),id:77,name:'Prize test',kind:'British warship',level:4,surrender:true,h:45};s.fight=f;s.prisoners.push({id:'cap-77',name:'Captain Finch',shipName:f.name,kind:f.kind,level:4,ransom:220,service:33,capturedDay:s.day});EquipmentRules.admit(s,{id:'tr-77',type:'book',name:'Atlas',stat:'sailing',bonus:.05,value:75});f.victoryBounties=[{name:'Prize test',reward:45}];const rows=victoryRewardRows(f);const before=s.cash;s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);const persisted=victoryRewardRows(s.fight);resolvePrize('take');const report=s.commandReports[0];rows.some(r=>r[0]==='Captain captured')&&persisted.some(r=>r[0]==='Book recovered')&&persisted.some(r=>r[0]==='Bounty paid')&&report.rows.some(r=>r[0]==='Prize dispatched')&&s.prizes.length===1&&s.cash===before`));});
+test('recent result receipts survive reload and dismiss without changing earned rewards',()=>{const g=createGame();assert.ok(g.run(`s=fresh({modular:true});const cash=s.cash;setCommandReport('Emergency repairs started','Started',[['Canvas used','1 crate']]);setCommandReport('Emergency repairs complete','Completed',[['Rigging restored','20% → 80%']]);s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);const visible=commandReportPanel().includes('Other recent results (1)')&&commandReportPanel().includes('Emergency repairs started')&&s.unreadCommandReports===2;commandAction('dismissCommandReport');visible&&commandReportPanel()===''&&s.commandReports.length===2&&s.cash===cash`));});
+
+test('F4 contextual receipt actions preserve goal, cash and unread history',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});dest=1;const cash=s.cash;setCommandReport('Engagement report','Victory',[['Book recovered','Atlas']]);const next=commandReportNext(s.commandReports[0]);commandAction('report-open-'+next[0]);next[0]==='Crew'&&tab==='Crew'&&s.cash===cash&&dest===1&&s.unreadCommandReports===1`));});
+
+test('F4 Aarhus-first guidance recognises ordinary timber alternative after gold delivery',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});s.trackedHarbour=2;s.openingOperations.gold.status='completed';const goal=f4Goal(),q=f4PurchaseQuote(goal);const html=f4ObjectiveTracker();goal.alternate===4&&goal.needs[0][0]===1&&goal.needs[0][1]>=4&&html.includes('Acquire required supplies')&&q.count>=4`));});
+test('F4 national recovery has actionable store and support objectives before colours, then free sailing',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});for(const id of [1,2,4,5,6,7])Object.assign(strategicPort(id),{control:'liberated',supplies:40,support:30});const stores=f4Goal();const needsStores=stores.kind==='national-stores'&&stores.needs[0][1]>0;s.p=stores.port;s.cargo[recoveryCargo(s.p)]=6;const html=f4ObjectiveTracker();const donation=html.includes('goal-donate-');for(const id of [1,2,4,5,6,7])strategicPort(id).supplies=60;const support=f4Goal().kind==='national-support';for(const id of [1,2,4,5,6,7])strategicPort(id).support=60;const collect=f4Goal().port===0;s.p=0;f4Action('f4-final');const deliver=f4Goal().port===2;completeNationalCampaign(2);needsStores&&donation&&support&&collect&&deliver&&f4Goal().kind==='free'`));});
+test('F4 ammunition preparation accounts for guns that will be restored by same transaction',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});s.damagedGuns=8;s.ammo[0]=0;dest=1;const quote=f4PreparationQuote(),cash=s.cash;f4Prepare();quote.ammoP>0&&s.damagedGuns===0&&s.ammo[0]>=effectiveGuns()&&s.cash===cash-quote.total&&f4PreparationQuote().ammoP===0`));});
+
+test('expired regional contract displays a recoverable outcome and preserves the report on reload',()=>{const game=createGame();assert.ok(game.run(`s=fresh({modular:true});s.day=7;campaignAction('living-reports');const e=s.livingWorld.operations[0];LivingWorldRules.accept(s,e.id);s.trackedHarbour=e.port;advance(e.due-s.day+1);const expired=s.livingWorld.history.find(h=>h.id===e.id)?.status==='expired';const next=s.livingWorld.local[e.port].next;const notice=s.commandReports.some(r=>r.title==='Regional mission expired');s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);const saved=s.commandReports.some(r=>r.title==='Regional mission expired');advance(Math.max(0,next-s.day));const retry=s.livingWorld.operations.find(x=>x.port===e.port)??LivingWorldRules.request(s,e.port);expired&&notice&&saved&&!!retry&&retry.id!==e.id&&retry.step===e.step`));});

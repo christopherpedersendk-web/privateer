@@ -176,25 +176,24 @@ function isMajorOfficerPort(portId = s.p) {
   return MAJOR_OFFICER_PORTS.includes(portId);
 }
 
-function awardOfficerXp(amount = 1) {
+function awardOfficerXp(amount = 1, role = null) {
   if (!Array.isArray(s.officers)) return;
-  for (const o of s.officers) {
-    if (!o) continue;
-    const prev = o.xp || 0;
-    o.xp = prev + amount;
-    if (prev < 3 && o.xp >= 3 && typeof record === 'function') {
-      record(o.name + ' (' + (OFFICER_ROLES[o.role]?.title || o.role) + ') reached Veteran rank (+25% bonus)!');
-    }
+  for(const change of OfficerRules.award(s,role,amount)){
+    record(change.name+' ('+(OfficerRules.roleNames[change.role]||change.role)+') reached '+change.level+' experience.');
   }
+}
+function officerWeather(){
+  return s.voyage?localWeather(s.voyage):seaWeather();
+}
+function officerActiveWeakness(o){
+  return OfficerRules.triggered(OfficerRules.profile(o),s,officerWeather());
 }
 
 function officerBonus(role) {
-  if (!Object.prototype.hasOwnProperty.call(OFFICER_ROLES, role)) return 0;
-  const spec = OFFICER_ROLES[role];
-  if (!spec || !Array.isArray(s.officers)) return 0;
-  const active = s.officers.find(o => o && o.role === role);
-  if (!active) return 0;
-  return (active.xp || 0) >= 3 ? spec.bonus * 1.25 : spec.bonus;
+  if (!Object.hasOwn(OfficerRules.roleNames,role)||!Array.isArray(s.officers)) return 0;
+  const active=s.officers.find(o=>o&&o.role===role);
+  if(!active)return 0;
+  return OfficerRules.effective(active,s,officerWeather(),OFFICER_ROLES[role]?.bonus??0);
 }
 
 // === System 5: Dynamic British Blockades & Wartime Shortages ===
@@ -365,6 +364,7 @@ function onSystemsVictory(f) {
     if (match) {
       b.claimed = true;
       s.cash += b.reward;
+      (f.victoryBounties??=[]).push({name:b.captainName,reward:b.reward});
       adjustMorale(6);
       record('Bounty claimed for ' + b.captainName + ' (+' + b.reward + ' rdl., +6 morale)!');
     }
@@ -379,6 +379,7 @@ function tickSeaSystems() {
   if (s.grain === 0) dm -= 5;
   if (s.disease) dm -= 3 * Math.max(1, Math.min(3, Math.floor(s.disease.severity || 1)));
   if ((s.rats || 0) > 0) dm -= Math.min(3, Math.floor(s.rats));
+  if(s.officers.some(o=>OfficerRules.profile(o)?.trigger==='rats'&&officerActiveWeakness(o)))dm-=2;
   if ((s.seaStreak || 0) >= 6) dm -= 2;
   if (dm === 0 && (s.morale ?? 75) < 70) dm = 1;
   adjustMorale(dm);
@@ -399,9 +400,11 @@ function tickSeaSystems() {
   if (totalUpkeep > 0) {
     if (s.cash >= totalUpkeep) {
       s.cash -= totalUpkeep;
+      OfficerRules.adjust(s,1);
     } else {
       s.cash = 0;
       adjustMorale(-4);
+      OfficerRules.adjust(s,-8);
       record('Unable to pay officer wages (' + totalUpkeep + ' rdl.)! Crew morale drops.');
     }
   }
@@ -433,6 +436,26 @@ function systemsPanel(tabName, away) {
       html += '<p><em>Officers can only be hired in major ports (Copenhagen, Helsingør, Aarhus, Gothenburg).</em></p>';
     }
     html += '<div class="media-grid">';
+    if(s.openingOperations){
+      const applicants=[];
+      for(const [role,title] of Object.entries(OfficerRules.roleNames)){
+        const active=hired.find(o=>o.role===role);
+        const candidates=active?[OfficerRules.profile(active)??{...OFFICER_ROLES[role],tier:'Legacy officer',trait:'Established service',weakness:'None recorded'}]:OfficerRules.roster.filter(c=>c.role===role);
+        for(const candidate of candidates){
+          const person=active??candidate;
+          const relationship=active?OfficerRules.relation(s,active):null;
+          const story=OfficerRules.stories[person.candidateId??candidate.id];
+          const promise=relationship?'<p>Loyalty '+relationship.trust+'/100 · '+(relationship.fulfilled?'Personal promise fulfilled':relationship.pledged?'Personal promise: '+Math.min(3,Math.max(0,(active.xp??0)-relationship.baseline))+'/3 relevant XP':'Personal ambition: '+sysEsc(story??'Serve the brig'))+'</p>'+(!relationship.pledged&&!relationship.fulfilled?act('officerPromise-'+active.candidateId,'Support personal ambition',away||relationship.trust<40||(active.xp??0)>97):''):story?'<p>'+sysEsc(story)+'</p>':'';
+          const current=active?officerBonus(role):candidate.bonus;
+          const info=active?' · '+(active.xp||0)+' XP · '+Math.round(current*1000)/10+'% effective bonus'+(officerActiveWeakness(active)?' · Weakness active':''):' · '+Math.round(current*1000)/10+'% base bonus';
+          const equipped=active?EquipmentRules.assigned(s,active.id):[];
+          const slot=active?'<p>Equipment: '+(equipped.map(t=>sysEsc(t.name)).join(', ')||'Empty slot')+' · '+equipped.length+'/1</p>':'';
+          const card='<div class="media-card'+(active?' hired':'')+'"><div class="media-info"><strong>'+sysEsc(person.name)+' · '+sysEsc(title)+'</strong><p>'+sysEsc(candidate.tier)+info+' · '+person.upkeep+' rdl./sea day · 1 cabin</p><p>'+sysEsc(candidate.desc)+' · Perk: '+sysEsc(candidate.trait)+' · Drawback: '+sysEsc(candidate.weakness)+'</p>'+slot+promise+'<div class="media-actions">'+(active?act('dismissOfficer-'+role,'Dismiss',away,'btn-danger'):act('hireCandidate-'+candidate.id,'Hire · '+candidate.hireCost+' rdl.',away||!majorPort||hired.length>=officerCapacity()||s.cash<candidate.hireCost,'btn-buy'))+'</div></div></div>';
+          if(active)html+=card;else applicants.push(card);
+        }
+      }
+      html+='</div>';return html+f4Details('Hire officers ('+applicants.length+' candidates)','<div class="media-grid">'+applicants.join('')+'</div>','f4-officer-hiring');
+    }
     for (const spec of Object.values(OFFICER_ROLES)) {
       const active = hired.find(o => o.role === spec.role);
       const img = 'assets/portrait-' + sysEsc(spec.role) + '.webp';
@@ -523,7 +546,7 @@ function systemsAction(a) {
     if (s.cash < cost || (s.morale ?? 75) >= 100) return false;
     s.cash -= cost;
     advance(1);
-    adjustMorale(15);
+    adjustMorale(15);OfficerRules.adjust(s,5);
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');
     record('Granted shore leave in ' + ports[s.p] + ' (-' + cost + ' rdl., +15 morale).');
     return true;
@@ -534,12 +557,20 @@ function systemsAction(a) {
     const cost = sharePlunderCost();
     if (s.cash < cost || (s.morale ?? 75) >= 100) return false;
     s.cash -= cost;
-    adjustMorale(12);
+    adjustMorale(12);OfficerRules.adjust(s,4);
     if (typeof GameAudio !== 'undefined' && GameAudio.play) GameAudio.play('trade');
     record('Shared a purse of ' + cost + ' rdl. with the crew (+12 morale).');
     return true;
   }
 
+  if(a.startsWith('officerPromise-')){const officer=s.officers.find(o=>o.candidateId===a.slice('officerPromise-'.length));if(officer&&OfficerRules.pledge(s,officer))record('Promised to support '+officer.name+' in their personal ambition.');return true;}
+  if(a.startsWith('hireCandidate-')||(s.openingOperations&&a.startsWith('hireOfficer-'))){
+    const id=a.startsWith('hireCandidate-')?a.slice('hireCandidate-'.length):OfficerRules.candidate(a.slice('hireOfficer-'.length))?.id;
+    const o=OfficerRules.hire(s,id,officerCapacity(),isMajorOfficerPort(s.p));
+    if(!o)return false;
+    logTransaction('OfficerService',{officerAction:'hire',name:o.name,role:o.role,total:o.hireCost});
+    GameAudio.play('trade');record('Hired '+o.name+' · '+o.upkeep+' rdl./sea day.');return true;
+  }
   if (a.startsWith('hireOfficer-')) {
     if (away || !isMajorOfficerPort(s.p)) return false;
     const role = a.slice('hireOfficer-'.length);
@@ -562,7 +593,9 @@ function systemsAction(a) {
     if (!Array.isArray(s.officers)) return false;
     const idx = s.officers.findIndex(o => o && o.role === role);
     if (idx < 0) return false;
+    if(!EquipmentRules.dismiss(s,s.officers[idx])){notify('Make a free cabin locker slot before dismissing this officer.');return true;}
     const [removed] = s.officers.splice(idx, 1);
+    OfficerRules.remember(s,removed);
     if(s.warMap)logTransaction('OfficerService',{officerAction:'dismiss',name:removed.name,role,total:0});
     record('Dismissed ' + removed.name + ' from ship’s company.');
     return true;

@@ -23,10 +23,8 @@ function supplyDays(){return Math.floor(s.grain/ration())}
 function campaignPanel(name,away){
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   if(name==='Crew'){
-    const neededSacks=Math.max(0,ration()*10-s.grain);
-    const packs=Math.min(Math.ceil(neededSacks/6),Math.floor(provisionRoom()/6));
-    const topUpCost=packs*mod.rationCost;
-    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost||provisionRoom()<6)+(packs>0?act('restock','Stock '+Math.floor((s.grain+packs*6)/ration())+' days of provisions · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0]||provisionRoom()<6)+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
+    const {packs,total:topUpCost,days}=provisionRestockQuote();
+    let html='<h2>Crew & provisions</h2><p>'+s.crew+'/'+crewCapacity()+' sailors aboard (six required). Your brig consumes '+ration()+' sacks per sea day. Stores cover '+supplyDays()+' full days.'+(s.debt?' Admiralty debt: '+s.debt+' rdl.':'')+'</p>'+act('hire','Recruit 4 sailors · '+mod.hireCost+' rdl.',away||s.cash<mod.hireCost||s.crew+4>crewCapacity())+act('ration','Buy 6 sacks · '+mod.rationCost+' rdl.',away||s.cash<mod.rationCost||provisionRoom()<6)+(packs>0?act('restock','Stock '+days+' days of provisions · '+topUpCost+' rdl.',away||s.cash<topUpCost):'')+act('convert','Move grain crate to stores · 6 sacks',away||!s.cargo[0]||provisionRoom()<6)+act('halfRations',s.halfRations?'Restore full rations':'Switch to half rations',false);
     if(!away&&portInfo[s.p]?.faction==='Danish'&&s.cash<25&&(s.debt||0)<120){
       html+=act('advance','Admiralty advance · +40 rdl., +6 sacks (55 rdl. debt)');
     }
@@ -34,7 +32,7 @@ function campaignPanel(name,away){
       const payAmt=Math.min(s.cash,s.debt);
       html+=act('payDebt','Repay Admiralty debt · '+payAmt+' rdl.');
     }
-    return html;
+    return (s.brig?crewReadiness():'')+html;
   }
   if(name==='Shipyard'){
     if(s.brig)return brigPanel(away);
@@ -57,6 +55,18 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
+  if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
+    const material=a==='fieldRiggingCanvas';
+    const before=s.rigging;
+    if(FieldRiggingRules.start(s,material)){
+      s.repairStartedAt=before;
+      const summary=material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.';
+      record(summary);
+      setCommandReport('Emergency repairs started',summary,[['Rigging',Math.floor(before)+'% → target '+s.fieldRiggingOrder+'%'],['Canvas used',material?'1 crate':'None'],['Status','Repairs continue while sailing; not yet complete']]);
+    }
+    return true;
+  }
   if(s.brig&&brigAction(a))return true;
   if(a.startsWith('masterRefit-')&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
     const id=a.slice(12);
@@ -98,6 +108,7 @@ function campaignAction(a){
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
   if(a==='repairAll')return fullRefit();
+  if(a==='repairPartial')return partialMaintenance();
   if(a==='restock')return restockProvisions();
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   let i=+a.slice(-1);
@@ -124,6 +135,9 @@ function newApproach(){
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
   if(blockadeEntry(port))return;
+  if(s.openingOperations&&!hasRegionalOperations()&&((port===2&&strategicPort(port)?.control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(strategicPort(port)?.control)))){
+    notify('An authorised local commission is required for this early covert landing.');return;
+  }
   beginHarbourApproach(port);
 }
 function beginHarbourApproach(port){
