@@ -1189,3 +1189,11 @@ test('F4 contextual sailing and combat actions appear when relevant without remo
  await page.evaluate(()=>{const contact=s.traffic.find(c=>c.kind==='British merchant');engage(contact);});await expect(orders.locator('[data-action=parley]')).toBeHidden();
  await page.evaluate(()=>{s.fight.h=30;updateCombatHud();});await expect(orders.locator('[data-action=parley]')).toBeEnabled();await expect(orders.locator('[data-action=battleDisengage]')).toBeVisible();
 });
+
+test('F4 keyboard navigation retains focus and primary names with unread prize badges',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.evaluate(()=>{s.prisoners.push({id:'cap-a11y',name:'Captain Finch',shipName:'Prize',kind:'British warship',level:4,ransom:220,service:33,capturedDay:s.day});render();});
+ const campaign=page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true});await campaign.focus();await page.keyboard.press('Enter');await expect(campaign).toBeFocused();await expect(campaign).toHaveAttribute('aria-current','true');
+ await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement!==document.body)).toBe(true);
+ await page.setViewportSize({width:390,height:844});await expect(campaign).toBeVisible();expect(await page.locator('.command-nav').evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+});

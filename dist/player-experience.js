@@ -25,13 +25,19 @@ function f4Goal(){
  if(options.length&&s.trackedHarbour==null)return options[0];
  if(s.f4Independent&&s.trackedHarbour==null&&!options.length){const active=s.expeditionBook?.active;return {key:'free',port:s.voyage?.dest??dest,title:active?expeditionCommissions[active.kind]?.label??'Free adventure':'Free adventure',needs:[],kind:'free'};}
  const recovered=nationalRecovery();
+ if(s.events.some(e=>e.id==='campaign-final-delivered'))return {key:'free',port:s.voyage?.dest??dest,title:'Free adventure — Denmark recovered',needs:[],kind:'free'};
  if(recovered.ready&&!s.events.some(e=>e.id==='campaign-final-delivered'))return {key:'final',port:s.events.some(e=>e.id==='campaign-final-issued')?2:0,title:'Complete the national recovery',needs:[],kind:'final'};
+ if(recovered.recovered.length===6){
+  if(recovered.stores<300){const port=[...recovered.recovered].sort((a,b)=>strategicPort(a).supplies-strategicPort(b).supplies)[0];return {key:'national-stores',port,title:'Restore national stores',kind:'national-stores',needs:[[recoveryCargo(port),Math.min(6,Math.ceil((300-recovered.stores)/4),Math.ceil((100-strategicPort(port).supplies)/4))]]};}
+  return {key:'national-support',port:0,title:'Muster national naval support',kind:'national-support',needs:[]};
+ }
  const candidates=Object.keys(harbourProfiles).map(Number);
  const id=Object.hasOwn(harbourProfiles,s.trackedHarbour)?s.trackedHarbour:!recovered.recovered.includes(tracked)?tracked:candidates.find(p=>!recovered.recovered.includes(p))??tracked;
  const p=strategicPort(id),ready=liberationReady(p,id),local=HarbourCampaignRules.status(s,id);
  if(p.control==='liberated')return {key:'harbour-'+id,port:id,title:'Support '+ports[id],kind:'recovered',needs:[]};
- const q=harbourProfiles[id],good=recoveryCargo(id),need=ready?q.finalCargo:Math.min(6,Math.max(1,Math.ceil(Math.max((q.supplies-p.supplies)/5,(q.resistance-p.resistance)/4,(q.support-p.support)/2,(p.presence-q.presence)/3))));
- return {key:'harbour-'+id,port:id,title:ready?'Liberate '+ports[id]:'Help recover '+ports[id],kind:'harbour',needs:[[good,need]],ready,local};
+ const q=harbourProfiles[id],good=recoveryCargo(id),goldDelivered=id===2&&['completed','late'].includes(book?.gold?.status),timberDelivered=(s.transactions??[]).filter(t=>t.type==='BlockadeSupply'&&t.port===2&&t.good===1).reduce((n,t)=>n+(Number.isSafeInteger(t.quantity)?t.quantity:0),0),alternate=goldDelivered?Math.max(0,4-timberDelivered):0;
+ const need=ready?q.finalCargo:Math.min(6,Math.max(1,alternate,Math.ceil(Math.max((q.supplies-p.supplies)/5,(q.resistance-p.resistance)/4,(q.support-p.support)/2,(p.presence-q.presence)/3))));
+ return {key:'harbour-'+id,port:id,title:ready?'Liberate '+ports[id]:'Help recover '+ports[id],kind:'harbour',needs:[[good,need]],ready,local,alternate};
 }
 function f4Missing(goal){return goal.needs.map(([i,n])=>[i,Math.max(0,n-s.cargo[i])]).filter(([,n])=>n>0);}
 function f4PurchaseQuote(goal){
@@ -57,7 +63,7 @@ function f4PreparationQuote(id=dest){
  const days=f4RouteDays(id)+2,repair=fullRefitCost();
  const packs=Math.max(0,Math.min(Math.ceil(Math.max(0,days*ration()-s.grain)/6),Math.floor(provisionRoom()/6)));
  const stores=packs*portMod().rationCost;
- const rounds=effectiveGuns(),ammoP=rounds>0&&s.ammo[0]<rounds&&ammoRoom(0)>=ammoPacks[0]?1:0;
+ const rounds=Math.min(Math.floor(mountedGuns()/2),Math.floor(s.crew/3)),ammoP=Math.max(0,Math.min(Math.ceil(Math.max(0,rounds-s.ammo[0])/ammoPacks[0]),Math.floor(ammoRoom(0)/ammoPacks[0])));
  const ammo=ammoP*packPrices[0],disease=diseaseTreatCost(),rats=fumigateCost();
  return {days,repair,packs,stores,ammoP,ammo,disease,rats,total:repair+stores+ammo+disease+rats,afterDays:Math.floor((s.grain+packs*6)/ration())};
 }
@@ -66,7 +72,7 @@ function f4Prepare(){
  if(!q.total||q.total>s.cash)return true;
  if(q.repair)fullRefit();
  if(q.packs){s.cash-=q.stores;s.grain+=q.packs*6;logTransaction('Restock',{packs:q.packs,total:q.stores});}
- if(q.ammoP)handlePortTransaction('ammo0');
+ for(let i=0;i<q.ammoP;i++)handlePortTransaction('ammo0');
  if(q.disease)lootHazardsAction('treatDisease');
  if(q.rats)lootHazardsAction('fumigate');
  record('Voyage preparation completed · '+q.total+' rdl. · '+supplyDays()+' days of stores.');return true;
@@ -83,7 +89,7 @@ function f4PrepPanel(){
 }
 function f4National(){
  const n=nationalRecovery(),finished=s.events.some(e=>e.id==='campaign-final-delivered');
- return {n,finished,next:finished?'Nation reclaimed · free adventure':n.ready?'Deliver the final Admiralty colours to Aarhus':!n.recovered.length?'Liberate your first harbour':!n.reborn?'Rebuild the Danish fleet (3 harbours + 2 ships or 180 support)':n.recovered.length<6?'Liberate the remaining Danish harbours':'Restore national stores (300) and naval support (2 ships or 260 support)'};
+ return {n,finished,next:finished?'Nation reclaimed · free adventure':n.ready?(s.events.some(e=>e.id==='campaign-final-issued')?'Deliver the final Admiralty colours to Aarhus':'Collect the final Admiralty colours in Copenhagen'):!n.recovered.length?'Liberate your first harbour':!n.reborn?'Rebuild the Danish fleet (3 harbours + 2 ships or 180 support)':n.recovered.length<6?'Liberate the remaining Danish harbours':'Restore national stores (300) and naval support (2 ships or 260 support)'};
 }
 function f4ObjectiveTracker(){
  if(!s.brig||!s.warMap)return '';
@@ -97,10 +103,12 @@ function f4ObjectiveTracker(){
  const manifest=goal.needs.map(([i,qty])=>goods[i]+' '+Math.min(qty,s.cargo[i])+'/'+qty).join(' · ');
  let step='',action='';
  if(!docked){step=s.voyage?.dest===goal.port?'Sail to '+ports[goal.port]+' and complete the landing.':'Current voyage to '+ports[s.voyage?.dest??dest]+'. Tracked goal: '+ports[goal.port]+'.';}
- else if(goal.kind==='free'){step='Choose a destination or trade at the current harbour. The national campaign remains optional.';action=act('f4-market','Trade and prepare');}
+ else if(goal.kind==='free'){step=n.recovered.length===6?'Continue your career on the recovered seas.':'Choose a destination or trade at the current harbour. The national campaign remains optional.';action=act('f4-market','Trade and prepare');}
  else if(goal.kind==='final'){if(!s.events.some(e=>e.id==='campaign-final-issued')&&s.p===0){step='Accept the final colours in Copenhagen.';action=act('f4-final','Accept final colours',false,'btn-primary');}else{step='Sail to '+ports[goal.port]+(goal.port===0?' to collect the final colours.':' to complete national recovery.');action=act('f4-depart','Set sail to '+ports[goal.port],s.p===goal.port,'btn-primary');}}
+ else if(goal.kind==='national-support'){step='National support '+n.support+'/260 or fleet '+n.ships+'/2. Donate an adjudicated prize or complete support contracts at recovered harbours.';action=act('f4-campaign','View naval support and contracts',false,'btn-primary');}
+ else if(goal.kind==='national-stores'&&s.p===goal.port&&!missing.length){step='Contribute supplies here to restore national stores ('+n.stores+'/300).';action=act('goal-donate-'+goal.port,'Donate supplies',false,'btn-primary');}
  else if(goal.kind==='recovered'){step='Harbour recovered. Choose another objective or contribute local relief.';action=act('f4-next-harbour','Choose next harbour');}
- else if(goal.kind==='harbour'&&!goal.ready&&goal.local&&!goal.local.ready&&!(goal.port===1&&helsingorDispatchStatus()==='aboard')){step='Establish local support: '+goal.local.description;action=act('f4-goals','View local actions',false,'btn-primary');}
+ else if(goal.kind==='harbour'&&!goal.ready&&goal.local&&!goal.local.ready&&!(goal.port===1&&helsingorDispatchStatus()==='aboard')&&!goal.alternate){step='Establish local support: '+goal.local.description;action=act('f4-goals','View local actions',false,'btn-primary');}
  else if(!legal){step='Obtain an authorised local commission.';action=act('f4-goals','View harbour actions',false,'btn-primary');}
  else if(missing.length){step='Acquire '+missing.map(([i,n])=>n+' '+goods[i].toLowerCase()).join(' + ')+'.';action=act('f4-buy-goal','Acquire required supplies · '+q.total+' rdl.',!!q.reason,'btn-primary')+(q.reason?'<span>'+commandText(q.reason)+'</span>':'');}
  else if(goal.kind==='fund'&&s.cash<goal.amount){step='Raise '+(goal.amount-s.cash)+' more rdl. for the contribution.';action=act('f4-market','Trade or work');}
@@ -119,7 +127,7 @@ function f4Action(a){
  if(a==='f4-campaign'){tab='Crown';return true;}
  if(a==='f4-goals'||a==='f4-change'){tab='Chart';return true;}
  if(a==='f4-final'){if(f4Docked())acceptFinalColours();return true;}
- if(a==='f4-next-harbour'){const next=Object.keys(harbourProfiles).map(Number).find(p=>strategicPort(p)?.control!=='liberated');if(next!=null)s.trackedHarbour=next;tab='Chart';return true;}
+ if(a==='f4-next-harbour'){const next=Object.keys(harbourProfiles).map(Number).find(p=>strategicPort(p)?.control!=='liberated');if(next!=null)s.trackedHarbour=next;else s.trackedHarbour=null;tab=next!=null?'Chart':'Crown';return true;}
  if(a==='f4-market'){tab='Market';return true;}
  if(a==='f4-independent'){s.f4Independent=true;return true;}
  const accepted=/^f4-accept-(storm|gold)$/.exec(a);
