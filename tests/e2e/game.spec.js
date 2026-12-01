@@ -771,6 +771,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   await expect(page.locator('#panel')).toContainText('Øresund Star');
   await expect(page.locator('#panel')).toContainText('Helsingør is free');
+  await page.locator('#f4-career-history > summary').click();
   const summary=page.locator('summary').filter({ hasText: /Copenhagen → Helsingør · completed/ });
   await summary.click();
   await expect(page.locator('#panel')).toContainText('Commission payment 32 rdl.');

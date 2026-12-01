@@ -27,7 +27,7 @@ test('local report request cannot displace accepted or delegated commitments',()
  preserved&&r.port===6&&!LivingWorldRules.request(s,7)&&s.livingWorld.operations.length===2`));
 });
 
-test('fresh noncombat campaign earns local prerequisites and liberates all six through actual mission and port transactions',()=>{
+for(const first of [1,2])test('fresh noncombat campaign completes all six, first liberated '+(first===1?'Helsingør':'Aarhus'),()=>{
  const g=createGame();
  const result=g.run(`(()=>{
   s=fresh({modular:true});s.rng=111;
@@ -52,12 +52,19 @@ test('fresh noncombat campaign earns local prerequisites and liberates all six t
     if(!buy(recoveryCargo(id),6)||!landing(id))return false;
    }return strategicPort(id).control==='liberated';
   };
-  acceptHelsingorDispatch();
-  if(!supply(1))return fail('Helsingor supply/courier');
+  if(${first}===1){acceptHelsingorDispatch();if(!supply(1))return fail('Helsingor supply/courier');}
+  else{
+   f4Action('f4-accept-gold');if(s.openingOperations.gold.status!=='accepted')return fail('gold acceptance');
+   dest=2;travel(true);enterHarbour(2);if(!s.smuggle)return fail('gold landing');endSmuggleRun('Reached cove',true);
+   if(!['completed','late'].includes(s.openingOperations.gold.status)||s.harbour)return fail('gold handover');
+   dest=0;Object.assign(s.voyage,at(DENMARK.ports[0]));enterHarbour(0);if(!s.harbour)return fail('return after gold');arrive(0);
+   if(!supply(2)||strategicPort(1).control==='liberated')return fail('Aarhus first');
+   acceptHelsingorDispatch();
+  }
   if(s.day<=6)advance(7-s.day);
   campaignAction('living-reports');
   if(!s.livingWorld.enabled)return fail('board activation');
-  for(const id of [2,4,5,6,7]){
+  for(const id of (${first}===1?[2,4,5,6,7]:[1,5,4,7,6])){
    for(let step=0;step<2;step++){
     if(s.day<s.livingWorld.local[id].next)advance(s.livingWorld.local[id].next-s.day);
     let e=s.livingWorld.operations.find(x=>x.port===id);
@@ -74,8 +81,9 @@ test('fresh noncombat campaign earns local prerequisites and liberates all six t
   if(!nationalRecovery().ready||s.prizes.length)return fail('national readiness');
   acceptFinalColours();dest=2;travel(true);enterHarbour(2);arrive(2);
   s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
-  return {ok:s.events.some(e=>e.id==='campaign-final-delivered')&&s.harbourCampaignVersion===2&&s.prizes.length===0,day:s.day,cash:s.cash,recovered:nationalRecovery().recovered};
+  return {ok:s.events.some(e=>e.id==='campaign-final-delivered')&&s.harbourCampaignVersion===2&&s.prizes.length===0&&s.cash>=0&&s.campaignLegacy?.recovered===6,day:s.day,cash:s.cash,recovered:nationalRecovery().recovered,legacy:s.campaignLegacy?.style,crew:s.crew};
  })()`);
+ console.log('F4 complete campaign engine benchmark',JSON.stringify({first,...result}));
  assert.equal(result.ok,true,JSON.stringify(result));
 });
 

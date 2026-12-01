@@ -38,3 +38,25 @@ test('Economy benchmark compares peaceful, mixed and aggressive commissions',()=
  assert.equal(results[0].service,0);
  assert.ok(results[1].grants>0&&results[2].grants>0);
 });
+
+test('modular first-expedition economics remain viable across opening choices and seeded hazards',()=>{
+ const results=[];
+ for(const mission of ['storm','gold'])for(const seed of [45,111,2026]){
+  const game=createGame();const result=game.run(`(()=>{
+    s=fresh({modular:true});s.rng=${seed};const start=s.cash;f4Action('f4-accept-${mission}');const goal=f4Goal();
+    const q=f4PurchaseQuote(goal);if(q.reason)return {ok:false,reason:q.reason};
+    f4Action('f4-buy-goal');dest=goal.port;const prep=f4PreparationQuote(),before=s.cash;f4Prepare();
+    if(s.cash!==before-prep.total||f4Missing(goal).length)return {ok:false,reason:'manifest/quote'};
+    const days=f4RouteDays(dest),id=dest;travel(true);
+    // Calendar, stores, hazards and wages advance through seaDay. Continuous steering and cove navigation are bypassed.
+    for(let i=0;i<days;i++)seaDay();
+    Object.assign(s.voyage,at(DENMARK.ports[id]));enterHarbour(id);if(!s.smuggle)return {ok:false,reason:'covert access'};
+    endSmuggleRun('Reached cove',true);
+    if(s.harbour)arrive(id);
+    const status=s.openingOperations['${mission}'].status;
+    const final=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    return {ok:['completed','late'].includes(status)&&s.cash>=0&&s.crew>=6&&!!final.brig&&final.openingOperations['${mission}'].status===status,mission:'${mission}',seed:${seed},days,status,cash:s.cash,net:s.cash-start,crew:s.crew,stores:s.grain,preparation:prep.total,manifest:q.total};
+  })()`);results.push(result);assert.ok(result.ok,JSON.stringify({mission,seed,...result}));
+ }
+ console.log('F4 modular opening economics',JSON.stringify(results));
+});
