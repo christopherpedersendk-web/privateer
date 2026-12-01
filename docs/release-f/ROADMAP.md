@@ -126,3 +126,6 @@ Initial P1 Node runs 46639301882 and 46639655818 failed two equipment tests (lat
 
 ### F3.2 inventory choice and crisis follow-up coverage
 When surrender loot cannot fit in a modular cabin, the item remains on the struck prize, outside inventory. The captain can explicitly replace an unequipped stored item (no sale proceeds), take it if space is available, or leave it; ending the encounter leaves any unclaimed item. Save hydration validates pending loot against the active surrendered vessel and unique item history. Added actual replacement/reload and blockade-intelligence clearance tests. No extra permanent inventory or item benefits are created.
+
+### F3.2 blockade test correction
+61eb83d passed 196/197 Node tests, including the new full-locker replacement. The remaining test attempted naval reconnaissance with zero standing and zero local favour, correctly denied by the existing naval eligibility rules. Set the test captain's standing to the established 35-point entitlement, as in the earlier reconnaissance test. No gameplay requirement relaxed. Re-run final CI.
