@@ -136,7 +136,7 @@ function updateCommandSettings(){
   el('settingsToggle').hidden=!s.brig;
   el('newGame').textContent=firstCommission?'Start commission':'New game';
 }
-function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();renderCommandContext();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
+function render(){const openDetails=typeof document.querySelectorAll==='function'?[...document.querySelectorAll('#panel details[id][open]')].map(e=>e.id):[];observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();renderCommandContext();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
 if(tab==='Credits'){el('panel').replaceChildren(el('credits').content.cloneNode(true));GameAudio.syncControls();return}
 let content=(s.brig?f4WorkspaceLinks():'')+tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
 if(tab==='Market'&&!f)content+=(s.brig?f4PrepPanel()+harbourReliefPanel()+portConditionStrip():harbourGoalsPanel(false)+openingOperationsPanel(false)+livingWorldPanel(false)+harbourReliefPanel()+portConditionStrip()+quickPrepStrip())+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
@@ -156,7 +156,7 @@ if(tab==='Crown'&&s.rank>=3){
   const officersCount=(s.officers||[]).length;
   content+='<div class="event-strip"><img src="assets/banner-victory.webp" alt="Order of the Dannebrog" loading="lazy"><div><strong>Order of the Dannebrog · Voyage Summary</strong><span>Day '+s.day+' · Purse '+s.cash+' rdl. · Royal Service '+(s.service||0)+' · Crew '+s.crew+' · Officers '+officersCount+' · Prizes '+prizesCount+'</span></div></div>';
 }
-el('panel').innerHTML=(f?'<p>Port services resume when you dock.</p>':'')+content}
+el('panel').innerHTML=(f?'<p>Port services resume when you dock.</p>':'')+content;for(const id of openDetails){const d=el(id);if(d)d.open=true;}}
 function advance(n){
   s.day+=n;
   s.stock.forEach((row,port)=>{

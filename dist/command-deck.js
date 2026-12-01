@@ -205,7 +205,7 @@ function renderCommandContext() {
   document.body.dataset.chartLayer = chartLayer;
   document.body.dataset.ordersCollapsed = String(ordersCollapsed);
   updateCommandWarning();
-  const tracker=el('objectiveTracker');tracker.hidden=!s.brig;tracker.innerHTML=f4ObjectiveTracker();
+  updateF4Tracker();
   el('commandReport').innerHTML = commandReportPanel();
   el('commandReport').hidden = !s.brig || !commandReport || !!(s.fight || s.smuggle || s.harbour);
   const layer = el('chartLayer');

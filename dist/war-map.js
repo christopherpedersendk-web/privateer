@@ -91,11 +91,13 @@ function harbourGoalsPanel(away){
   const canOpening=openingId&&OpeningRules.canAccept(s,openingId);
   const canLocal=operation?.status==='offered'&&LivingWorldRules.canAccept(s,operation.id);
   const canRequest=!!s.livingWorld&&LivingWorldRules.canRequest(s,id);
+  const courier=id===1&&helsingorDispatchStatus()==='available'&&s.p===0&&p.control==='blockaded'?act('goal-courier','Accept Admiralty courier · 24 rdl.',away):'';
+  const reports=!s.livingWorld?.enabled&&s.day>6?act('goal-reports','Request regional reports',away):'';
   const localControls=canOpening?act('goal-opening-'+openingId,'Accept '+(openingId==='storm'?'storm relief':'resistance gold dispatch'),away):canLocal?act('goal-local-'+operation.id,'Accept: '+LivingWorldRules.spec(operation).name,away):canRequest?act('goal-report-'+id,'Request local report',away):'';
   const recommendation=free?'Harbour liberated. Local contracts and voluntary relief remain available.':ready?'Final liberation: carry at least '+goal.finalCargo+' '+goods[good].toLowerCase()+' crates and complete the blockade landing.':!covertApproachAvailable(id)?'Obtain a local commission or other authorised access first.': 'Carry '+goods[good].toLowerCase()+' to the covert landing; paid supply deliveries improve readiness.';
   return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),false)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><p><strong>'+(free?'Harbour recovered':ready?'Ready for final liberation':local&&!local.ready?'Establish local support':'Prepare liberation')+'</strong> · '+met+'/4 readiness requirements met.</p>'+f4Details('Detailed harbour ratings','<ul>'+rows+'</ul>')+
    (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
-   '<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
+   '<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+courier+reports+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
    (free?act('goal-donate-'+id,'Donate '+quantity+' '+goods[good].toLowerCase()+' · no payment',!canDonate,'btn-primary')+
     (canDonate?'<p>Improves supplies by up to '+quantity*4+'.</p>':'<p>Donate only while berthed here with cargo and unmet supply needs.</p>'):
     act('goal-plan-'+id,ready?'Plan final liberation':'Contribute supplies · plan delivery',away||s.p===id||!allowed,'btn-primary')+
@@ -103,6 +105,8 @@ function harbourGoalsPanel(away){
    act('goal-market','Acquire supplies',away)+act('goal-journal','Local missions and alternatives',false)+act('goal-admiralty','Prize donation and naval assistance',false)+'</section>';
 }
 function harbourGoalAction(a){
+  if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
+  if(a==='goal-reports')return livingWorldAction('living-reports');
   const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
   const open=/^goal-opening-(storm|gold)$/.exec(a);if(open)return openingAction('opening-'+open[1]);
   const local=/^goal-(local|report)-(\d+)$/.exec(a);if(local)return livingWorldAction('living-'+(local[1]==='local'?'accept':'request')+'-'+local[2]);

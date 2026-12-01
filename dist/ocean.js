@@ -1284,6 +1284,7 @@ function frame(now){
     else if(s.fight)battleStep(dt);
     else if(s.voyage)stepSailingClock(dt);
   }
+  if(s.brig&&now-(frame.objectiveTime??0)>500){updateF4Tracker();frame.objectiveTime=now;}
   if(s.smuggle)updateSmuggleHud();
   else if(s.fight&&!s.fight.surrender){updateCombatHud();updateSpeedReadout();}
   else if(s.voyage||s.harbour)updateSailingHud();

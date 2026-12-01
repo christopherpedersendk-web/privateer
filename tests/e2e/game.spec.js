@@ -457,7 +457,7 @@ test.describe('Kattegat Privateer browser E2E', () => {
 
 test('commissioned command deck connects readiness, chart layers and transactional refits', async ({ page }, testInfo) => {
   const action = name => page.locator('[data-action="' + name + '"]');
-  const selectArea = name => page.locator('.command-nav').getByRole('button', { name, exact: true }).click();
+  const selectArea = async name => {await page.locator('.command-nav').getByRole('button',{name:['Admiralty','Journal'].includes(name)?'Campaign':name,exact:true}).click();if(name==='Journal')await page.locator('#panel [data-tab=Journal]').click();};
   const capture = name => page.screenshot({path:testInfo.outputPath(name + '.png')});
   await page.goto('/');
   await page.locator('#newGame').click();
@@ -554,14 +554,14 @@ test('commissioned encounter and combat result expose actual state', async ({ pa
   await page.screenshot({path:testInfo.outputPath('19-combat-result.png')});
   await page.reload();
   await page.locator('#ledgerToggle').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   const archived = page.locator('.command-report-history summary', {hasText:'Engagement report'});
   await expect(archived).toHaveCount(1);
   await archived.click();
   await expect(archived.locator('..')).toContainText('Prize crew');
   await page.locator('#newGame').click();
   await page.locator('#restartDialog button[value=restart]').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Journal',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   await expect(page.locator('.command-report-history')).toHaveCount(0);
 });
 
@@ -584,7 +584,7 @@ test('commissioned layouts keep chart and actions usable at required viewport si
   }
 });
 
-test('stacks harbour submenus below the command menu on desktop and mobile', async ({ page }) => {
+test('four primary workspaces fit desktop and mobile without a persistent submenu', async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
@@ -592,16 +592,13 @@ test('stacks harbour submenus below the command menu on desktop and mobile', asy
       await page.locator('#newGame').click();
       await page.locator('#restartDialog button[value=restart]').click();
     }
-    for (const section of ['Harbour', 'Ship', 'Journal']) {
+    for (const section of ['Chart','Harbour', 'Ship', 'Campaign']) {
       await page.locator('.command-nav').getByRole('button', { name: section, exact: true }).click();
       const bounds = await page.locator('#tabs').evaluate(tabs => {
-        const primary = tabs.querySelector('.command-nav').getBoundingClientRect();
-        const submenu = tabs.querySelector('.command-subnav').getBoundingClientRect();
-        return { primaryBottom: primary.bottom, submenuTop: submenu.top,
-          aligned: primary.left === submenu.left, width: tabs.clientWidth, contentWidth: tabs.scrollWidth };
+        return { count:tabs.querySelectorAll('.command-nav button').length, submenu:!!tabs.querySelector('.command-subnav'), width: tabs.clientWidth, contentWidth: tabs.scrollWidth };
       });
-      expect(bounds.submenuTop).toBeGreaterThanOrEqual(bounds.primaryBottom);
-      expect(bounds.aligned).toBe(true);
+      expect(bounds.count).toBe(4);
+      expect(bounds.submenu).toBe(false);
       expect(bounds.contentWidth).toBeLessThanOrEqual(bounds.width);
     }
   }
@@ -700,7 +697,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('#newGame').click();
   await page.locator('#brigName').fill('Øresund Star');
   await page.locator('#restartDialog button[value=restart]').click();
-  await page.getByRole('button',{name:'Admiralty',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
   await action('acceptHelsingorDispatch').click();
   await page.getByRole('button',{name:'Harbour',exact:true}).click();
   for (let i = 0; i < 10; i++) await action('work').click();
@@ -765,7 +762,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   // Buying four crates for council relief and contributing those four leaves any unused blockade cargo intact.
   expect(await page.evaluate(()=>s.cargo[0])).toBe(remainingGrain);
   await expect(page.locator('#status [data-gauge=hold]')).toContainText(remainingGrain+'/33');
-  await page.getByRole('button', { name: 'Journal', exact: true }).first().click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   await expect(page.locator('#panel')).toContainText('Øresund Star');
   await expect(page.locator('#panel')).toContainText('Helsingør is free');
   const summary=page.locator('summary').filter({ hasText: /Copenhagen → Helsingør · completed/ });
@@ -958,7 +955,7 @@ test('Release E recovered fleet can commission a 160-SSU hull and conclude the c
   await page.getByRole('button', { name: 'Ship', exact: true }).click();
   await action('brig-expand').click();
   await expect(page.locator('#panel')).toContainText('100/160 SSU allocated');
-  await page.getByRole('button', { name: 'Admiralty', exact: true }).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
   await action('acceptFinalColours').click();
   await expect(page.locator('#panel')).toContainText('Carry the final Admiralty colours');
   await page.locator('#dest').selectOption('2');
@@ -976,7 +973,7 @@ test('Release E recovered fleet can commission a 160-SSU hull and conclude the c
   await expect(page.locator('body')).toHaveAttribute('data-mode','port',{timeout:15000});
   await expect(page.locator('#portName')).toHaveText('Aarhus');
   await page.reload();
-  await page.locator('[data-tab=Journal]').first().click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Journal]').click();
   await expect(page.locator('#panel')).toContainText('Nation Reclaimed. The fleet convened at Aarhus');
   await page.locator('#dest').selectOption('0');
   await action('sail').click();
@@ -987,15 +984,15 @@ test('F1 fresh commission offers competing missions and sealed gold reserves hol
   await page.goto('/');
   await page.getByRole('button',{name:'Start commission'}).click();
   await page.locator('#restartDialog button[value=restart]').click();
-  const panel=page.locator('#panel');
-  await expect(panel).toContainText('Helsingør — Storm relief');
-  await expect(panel).toContainText('Aarhus — Gold for the resistance');
-  await panel.locator('[data-action="opening-gold"]').click();
+  const panel=page.locator('#objectiveTracker');
+  await expect(panel).toContainText('Helsingør · storm relief');
+  await expect(panel).toContainText('Aarhus · resistance gold');
+  await panel.locator('[data-action="f4-accept-gold"]').click();
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('2/32');
   await expect(page.locator('#dest')).toHaveValue('2');
   await page.reload();
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('2/32');
-  await expect(panel).toContainText('Accepted');
+  await expect(panel).toContainText('Deliver resistance gold');
 });
 test('F1 Helsingør relief uses normal sailing and consumes distinct supplies once',async({page})=>{
   test.setTimeout(80000);
@@ -1003,7 +1000,7 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await page.goto('/');
   await page.getByRole('button',{name:'Start commission'}).click();
   await page.locator('#restartDialog button[value=restart]').click();
-  await action('opening-storm').click();
+  await action('f4-accept-storm').click();
   for(let i=0;i<4;i++)await action('buy0').click();
   for(let i=0;i<2;i++)await action('buy1').click();
   await action('sail').click();
@@ -1024,7 +1021,8 @@ test('F1 charter may take one mission while captain carries the other',async({pa
   await page.getByRole('button',{name:'Start commission'}).click();
   await page.locator('#restartDialog button[value=restart]').click();
   const action=name=>page.locator('[data-action="'+name+'"]');
-  await action('opening-gold').click();
+  await action('f4-accept-gold').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
   await action('opening-delegate-gold-charter').click();
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
   await expect(page.locator('#status [data-gauge=purse]')).toContainText('150');
@@ -1039,6 +1037,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
  for(let i=0;i<6;i++)await action('work').click();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
  await action('living-reports').click();
  const panel=page.locator('#panel');
  await expect(panel).toContainText('Rebuild the coastal landing');
@@ -1047,6 +1046,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await expect(page.locator('#dest')).toHaveValue('2');
  await expect(panel).toContainText('55 rdl. contribution');
  await page.reload();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
  await expect(panel).toContainText('Accepted');
 });
 
@@ -1060,8 +1060,8 @@ test('F2 officer candidates show contrasting traits and require an installed cab
 
 test('F2 Admiralty reports actual charter assignment after reload',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
- await page.locator('[data-action="opening-gold"]').click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
- await page.reload();await page.getByRole('button',{name:'Admiralty',exact:true}).click();
+ await page.locator('[data-action="f4-accept-gold"]').click();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
+ await page.reload();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
  const assignments=page.locator('section[aria-label="Allied transport assignments"]').first();
  await expect(assignments).toContainText('Chartered merchant');await expect(assignments).toContainText('Aarhus');await expect(assignments).toContainText('expected day 5');
 });
@@ -1070,7 +1070,7 @@ test('F2 distress boat is encountered and assisted using normal sailing controls
  test.setTimeout(80000);
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
- await action('buy2').click();await action('opening-storm').click();await action('sail').click();
+ await action('buy2').click();await action('f4-accept-storm').click();await action('sail').click();
  await expect(action('maritime-assist-1')).toBeVisible({timeout:20000});
  await page.locator('#sailGauge button[data-action="trim1"]').click();
  await expect(action('maritime-assist-1')).toBeEnabled({timeout:20000});
@@ -1099,6 +1099,7 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
 });
 test('F3.1 harbour goals guide a fresh captain to a real supply route and show required cargo',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
+ await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
  const goals=page.locator('[aria-label="Harbour goals"]');
  await goals.locator('[data-action="goal-track-2"]').click();
  await expect(goals).toContainText('Aarhus');await expect(goals).toContainText('timber');await expect(goals).toContainText('Local prerequisite');
@@ -1115,13 +1116,34 @@ test('F3.2 cabin equips a real instrument and consumes a book once through the U
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
  // Seed only acquired loot; use the actual UI for assigning, reading and saving.
  await page.evaluate(()=>{EquipmentRules.admit(s,{id:'book-test',type:'book',name:'Soundings Atlas',stat:'sailing',value:75,bonus:.05});EquipmentRules.admit(s,{id:'tool-test',type:'instrument',name:'Brass Sextant',stat:'sailing',value:110,bonus:.08});render();});
- await page.getByRole('button',{name:'Ship',exact:true}).click();await page.getByRole('button',{name:'Cabin',exact:true}).click();
+ await page.getByRole('button',{name:'Ship',exact:true}).click();await page.locator('#panel [data-tab=Cabin]').click();
  const panel=page.locator('[aria-label="Personal equipment"]');
+ await expect(panel).toBeVisible();await expect(panel).toContainText('Brass Sextant');
  await panel.locator('[data-action="gear-assign-captain|tool-test"]').click();
  expect(await page.evaluate(()=>instrumentBonus('sailing'))).toBe(.08);
  await panel.locator('[data-action="gear-study-captain|book-test"]').click();
  await expect(panel.locator('[data-action="gear-study-captain|book-test"]')).toHaveCount(0);
  expect(await page.evaluate(()=>s.skills[1])).toBe(2);
- await page.reload();await page.getByRole('button',{name:'Ship',exact:true}).click();await page.getByRole('button',{name:'Cabin',exact:true}).click();
+ await page.reload();await page.getByRole('button',{name:'Ship',exact:true}).click();await page.locator('#panel [data-tab=Cabin]').click();
  expect(await page.evaluate(()=>({read:s.readHistory.length,book:s.treasures.some(t=>t.id==='book-test'),bonus:instrumentBonus('sailing')}))).toEqual({read:1,book:false,bonus:.08});
+});
+
+test('F4 opening objective leads to exact manifest and voyage without submenu navigation',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
+ const tracker=page.locator('#objectiveTracker');await expect(tracker).toContainText('0/6 harbours liberated');
+ await tracker.locator('[data-action=f4-accept-storm]').click();await expect(tracker).toContainText('Grain 0/4');
+ const before=await page.evaluate(()=>({cash:s.cash,total:f4PurchaseQuote(f4Goal()).total}));
+ await tracker.locator('[data-action=f4-buy-goal]').click();
+ expect(await page.evaluate(()=>({grain:s.cargo[0],timber:s.cargo[1],cash:s.cash}))).toEqual({grain:4,timber:2,cash:before.cash-before.total});
+ await expect(tracker).toContainText('Grain 4/4');await expect(tracker).toContainText('Timber 2/2');
+ await expect(page.locator('.command-nav button')).toHaveCount(4);await expect(page.locator('.command-subnav')).toHaveCount(0);
+ await tracker.locator('[data-action=f4-depart]').click();await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');await expect(tracker).toContainText('Helsingør');
+});
+test('F4 voyage preparation shows exact quote and executes once from the harbour',async({page})=>{
+ await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
+ await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;render();});
+ const before=await page.evaluate(()=>({cash:s.cash,quote:f4PreparationQuote()}));const prep=page.locator('[aria-label="Voyage preparation"]');
+ await expect(prep).toContainText('All repairs');await prep.locator('[data-action=f4-prepare]').click();
+ expect(await page.evaluate(()=>({cash:s.cash,hull:s.hull,rigging:s.rigging,guns:s.damagedGuns}))).toEqual({cash:before.cash-before.quote.total,hull:100,rigging:100,guns:0});
+ await expect(prep.locator('[data-action=f4-prepare]')).toBeDisabled();
 });

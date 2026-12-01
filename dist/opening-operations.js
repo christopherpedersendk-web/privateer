@@ -160,6 +160,7 @@ function openingAction(action){
   const id=match[1];
   if(OpeningRules.accept(s,id)){
     dest=OpeningRules.specs[id].port;
+    if(s.brig)s.trackedHarbour=dest;
     expeditionBook().destination=dest;
     record(id==='gold'?'A sealed Aarhus gold consignment is aboard (2 hold spaces).':'Accepted Helsingør storm relief: load four grain and two timber crates.');
   }

@@ -203,7 +203,7 @@ function livingWorldAction(a){
  const match=/^living-(accept|navy|charter)-(\d+)$/.exec(a);if(!match)return false;
  const id=Number(match[2]),kind=match[1];
  if(kind==='accept'){
-  if(LivingWorldRules.accept(s,id)){const e=s.livingWorld.operations.find(x=>x.id===id);if(e.port!==s.p){dest=e.port;expeditionBook().destination=dest;}record('Accepted '+LivingWorldRules.spec(e).name+' at '+ports[e.port]+'.');}
+  if(LivingWorldRules.accept(s,id)){const e=s.livingWorld.operations.find(x=>x.id===id);if(s.brig)s.trackedHarbour=e.port;if(e.port!==s.p){dest=e.port;expeditionBook().destination=dest;}record('Accepted '+LivingWorldRules.spec(e).name+' at '+ports[e.port]+'.');}
  }else if(LivingWorldRules.delegationPreview(s,id,kind)){
   const plan=LivingWorldRules.dispatch(s,id,kind,random());if(plan){logTransaction('RegionalDelegation',{operation:id,vesselId:plan.vesselId,total:-plan.cost});record('Regional transport dispatched · day '+plan.arrival+' · '+plan.cost+' rdl.');}
  }

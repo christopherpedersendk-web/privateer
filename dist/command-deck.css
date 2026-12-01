@@ -154,3 +154,5 @@ body[data-mode="port"][data-planning-chart="true"] .deck {
 .f4-task-links button{font-size:.8rem;white-space:normal}.f4-prep{margin:.5rem 0;padding:.6rem;border:1px solid var(--border-subtle);border-radius:.4rem}
 .f4-detail{margin:.5rem 0}.f4-detail summary{cursor:pointer;font-weight:650;padding:.3rem 0}.f4-milestones{display:grid;gap:.2rem;padding-left:1rem;list-style:none}
 @media(max-width:700px){#objectiveTracker{grid-template-columns:1fr;padding:.3rem .45rem;gap:.25rem;max-height:24dvh;overflow:auto}.f4-objective,.f4-long{font-size:.75rem;gap:.15rem .35rem}.f4-long>span{font-size:.7rem;flex-basis:auto}.f4-choices>div{min-width:0}.f4-actions button,.f4-choices button,.f4-task-links button{min-height:36px;font-size:.75rem}.f4-long button{min-height:32px}}
+
+@media(max-width:700px){#objectiveTracker{max-height:none;overflow:visible}.f4-long{order:-1}.f4-long>span{flex-basis:auto}.f4-choices>div{flex-basis:45%}.f4-choices{gap:.3rem}.f4-long progress{width:3.2rem}.f4-task-links button,#objectiveTracker button{min-height:40px}}
