@@ -77,30 +77,42 @@ function warMapJournal(){
     s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
       ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
 }
-function harbourGoalTarget(){return harbourProfiles[dest]?dest:harbourProfiles[s.p]?s.p:liberationPort;}
+function harbourGoalTarget(){return Object.hasOwn(harbourProfiles,s.trackedHarbour)?s.trackedHarbour:Object.hasOwn(harbourProfiles,dest)?dest:Object.hasOwn(harbourProfiles,s.p)?s.p:liberationPort;}
 function harbourGoalsPanel(away){
   if(!s.warMap)return '';
   const id=harbourGoalTarget(),p=strategicPort(id),goal=harbourProfiles[id],good=recoveryCargo(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id),free=p.control==='liberated';
   const measures=[['Supplies',p.supplies,goal.supplies,false],['Resistance',p.resistance,goal.resistance,false],['Danish support',p.support,goal.support,false],['British presence',p.presence,goal.presence,true]];
   const rows=measures.map(([label,value,target,lower])=>'<li><strong>'+label+'</strong> '+value+' / '+(lower?'maximum ':'')+target+' · '+((lower?value<=target:value>=target)?'Ready':lower?'Reduce by '+(value-target):'Need '+(target-value))+'</li>').join('');
   const quantity=Math.min(6,s.cargo[good],Math.max(0,Math.ceil((100-p.supplies)/4))),canDonate=!away&&s.p===id&&free&&quantity>0&&p.supplies<100;
+  const allowed=covertApproachAvailable(id),manifest=Math.min(6,s.cargo[good]);
+  const operation=s.livingWorld?.operations?.find(e=>e.port===id);
+  const openingId=id===1?'storm':id===2?'gold':null;
+  const canOpening=openingId&&OpeningRules.canAccept(s,openingId);
+  const canLocal=operation?.status==='offered'&&LivingWorldRules.canAccept(s,operation.id);
+  const canRequest=!!s.livingWorld&&LivingWorldRules.canRequest(s,id);
+  const localControls=canOpening?act('goal-opening-'+openingId,'Accept '+(openingId==='storm'?'storm relief':'resistance gold dispatch'),away):canLocal?act('goal-local-'+operation.id,'Accept: '+LivingWorldRules.spec(operation).name,away):canRequest?act('goal-report-'+id,'Request local report',away):'';
   const recommendation=free?'Harbour liberated. Local contracts and voluntary relief remain available.':ready?'Final liberation: carry at least '+goal.finalCargo+' '+goods[good].toLowerCase()+' crates and complete the blockade landing.':!covertApproachAvailable(id)?'Obtain a local commission or other authorised access first.': 'Carry '+goods[good].toLowerCase()+' to the covert landing; paid supply deliveries improve readiness.';
-  return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),away)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><ul>'+rows+'</ul>'+
+  return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),false)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><ul>'+rows+'</ul>'+
    (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
-   '<h3>Next action</h3><p>'+recommendation+'</p><p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
+   '<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
    (free?act('goal-donate-'+id,'Donate '+quantity+' '+goods[good].toLowerCase()+' · no payment',!canDonate,'btn-primary')+
     (canDonate?'<p>Improves supplies by up to '+quantity*4+'.</p>':'<p>Donate only while berthed here with cargo and unmet supply needs.</p>'):
-    act('goal-plan-'+id,ready?'Plan final liberation':'Plan supply delivery',away||s.p===id,'btn-primary'))+
+    act('goal-plan-'+id,ready?'Plan final liberation':'Contribute supplies · plan delivery',away||s.p===id||!allowed,'btn-primary')+
+      (!allowed?'<p>Covert access requires an authorised commission or local contribution first.</p>':'<p>Up to '+manifest+' '+goods[good].toLowerCase()+' can be delivered on this run. Ordinary supplies add up to '+manifest*5+' supplies, '+manifest*4+' resistance and '+manifest*2+' support, and reduce British presence by up to '+manifest*3+'. Any accepted contract uses its manifest first; no double credit.</p>'))+
    act('goal-market','Acquire supplies',away)+act('goal-journal','Local missions and alternatives',false)+act('goal-admiralty','Prize donation and naval assistance',false)+'</section>';
 }
 function harbourGoalAction(a){
   const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
+  const open=/^goal-opening-(storm|gold)$/.exec(a);if(open)return openingAction('opening-'+open[1]);
+  const local=/^goal-(local|report)-(\d+)$/.exec(a);if(local)return livingWorldAction('living-'+(local[1]==='local'?'accept':'request')+'-'+local[2]);
   if(a==='goal-market'){tab='Market';return true;}
   if(a==='goal-journal'){tab='Journal';return true;}
   if(a==='goal-admiralty'){tab='Crown';return true;}
   if(!match)return false;
-  const id=Number(match[2]);if(!s.warMap||!harbourProfiles[id]||s.voyage||s.fight||s.smuggle||s.harbour)return true;
-  if(match[1]==='track'||match[1]==='plan'){dest=id;expeditionBook().destination=id;if(match[1]==='plan')tab='Chart';return true;}
+  const id=Number(match[2]);if(!s.warMap||!Object.hasOwn(harbourProfiles,id))return true;
+  if(match[1]==='track'){s.trackedHarbour=id;return true;}
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(match[1]==='plan'){if(id===s.p||!covertApproachAvailable(id))return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
   const p=strategicPort(id),good=recoveryCargo(id);
   if(s.p!==id||p.control!=='liberated'||p.supplies>=100)return true;
   const count=Math.min(6,s.cargo[good],Math.ceil((100-p.supplies)/4));if(!count)return true;

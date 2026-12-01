@@ -55,7 +55,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
-  if(openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a))return true;
+  if(openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
     if(FieldRiggingRules.start(s,material))record(material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.');
@@ -103,7 +103,6 @@ function campaignAction(a){
   if(a==='payDebt')return payAdmiraltyDebt();
   if(a==='repairAll')return fullRefit();
   if(a==='repairPartial')return partialMaintenance();
-  if(harbourGoalAction(a))return true;
   if(a==='restock')return restockProvisions();
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   let i=+a.slice(-1);

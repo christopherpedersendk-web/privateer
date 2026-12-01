@@ -5,8 +5,9 @@ const refitModules={
 };
 let refitDraft=null;
 let refitAuto=true,refitReserve='cargo',refitLocks=new Set(),refitAdjustment=null;
+function explainRebalance(balance){return [balance.adjustment?'Automatically freed '+balance.adjustment.space+' SSU from '+refitModules[balance.adjustment.module]+'. Review before confirming.':'',balance.deficit?'Need '+balance.deficit+' more SSU: reduce a module or select an unlocked reserve.':''].filter(Boolean).join(' ');}
 function refitSpace(layout){return Object.entries(ShipLayoutRules.costs).reduce((sum,[key,cost])=>sum+layout[key]*cost,0);}
-function refitSettings(){return '<div class="refit-tools"><strong>Space allocation</strong> '+act('brig-auto','Auto-balance: '+(refitAuto?'ON':'OFF'))+'<span> Reserve: </span>'+['cargo','berths','provisions','magazine','officerCabins'].map(key=>act('brig-reserve-'+key,refitModules[key]+(refitReserve===key?' ✓':''),false,refitReserve===key?'active':'')).join('')+'</div>';}
+function refitSettings(){return '<div class="refit-tools"><strong>Space allocation</strong> '+act('brig-auto','Auto-balance: '+(refitAuto?'ON':'OFF'))+'<span> Reserve: </span>'+['cargo','berths','provisions','magazine','officerCabins'].map(key=>act('brig-reserve-'+key,refitModules[key]+(refitReserve===key?' ✓':''),false,refitReserve===key?'active':'')).join('')+act('brig-balance','Balance proposal',!refitAuto)+'</div>';}
 function newBrig(){
   return {version:1,tier:0,layout:ShipLayoutRules.preset('merchant')};
 }
@@ -108,6 +109,7 @@ schematic+'<p class="refit-status" role="status">Proposed '+allocated+'/'+curren
 function brigAction(action){
   if(!action.startsWith('brig-'))return action==='guns'||/^fit[0-2]$/.test(action)||action.startsWith('masterRefit-');
   if(action==='brig-auto'){refitAuto=!refitAuto;return true;}
+  if(action==='brig-balance'){if(refitAuto){const balance=ShipLayoutRules.rebalance(s.brig.tier,currentRefit().proposed,shipLoad(s),refitReserve,[...refitLocks]);refitDraft={base:s.brig,layout:balance.layout};refitAdjustment=explainRebalance(balance);}return true;}
   const reserve=/^brig-reserve-(cargo|berths|provisions|magazine|officerCabins)$/.exec(action);
   if(reserve){refitReserve=reserve[1];return true;}
   const lock=/^brig-lock-([a-zA-Z]+)$/.exec(action);
@@ -120,7 +122,7 @@ function brigAction(action){
     s.cash-=expansion.cash;
     s.cargo[1]-=expansion.timber;
     s.brig={...s.brig,tier:expansion.tier};
-    refitDraft=null;
+    refitDraft=null;refitAdjustment=null;
     advance(expansion.days);
     logTransaction('HullExpansion',{total:expansion.cash,days:expansion.days});
     record('The shipyard expanded your brig to '+expansion.space+' SSU.');
@@ -132,7 +134,7 @@ function brigAction(action){
     s.cash-=fee;
     s.brig={...s.brig,layout};
     s.hull=Math.min(s.hull,maxHull());
-    refitDraft=null;
+    refitDraft=null;refitAdjustment=null;
     advance(days);
     logTransaction('BrigRefit',{total:fee,days});
     record('Brig refitted for '+fee+' rdl. · '+days+' days in port.');
@@ -142,7 +144,7 @@ function brigAction(action){
   if(preset){
     const layout=ShipLayoutRules.preset(preset[1]);for(const key of refitLocks)layout[key]=currentRefit().proposed[key];
     const balanced=refitAuto?ShipLayoutRules.rebalance(s.brig.tier,layout,shipLoad(s),refitReserve,[...refitLocks]):{layout};
-    refitDraft={base:s.brig,layout:balanced.layout};refitAdjustment=balanced.adjustment?'Reserve adjusted: '+refitModules[balanced.adjustment.module]+' −'+balanced.adjustment.quantity+'.':null;
+    refitDraft={base:s.brig,layout:balanced.layout};refitAdjustment=explainRebalance(balanced);
     return true;
   }
   if(action==='brig-reset'){refitDraft=null;refitAdjustment=null;return true;}
@@ -163,7 +165,7 @@ function brigAction(action){
     layout[key]=Math.max(0,Math.min(ShipLayoutRules.tiers[s.brig.tier],layout[key]+(direction==='more'?amount:-amount)));
     const balanced=refitAuto?ShipLayoutRules.rebalance(s.brig.tier,layout,shipLoad(s),refitReserve,[...refitLocks],key):{layout};
     refitDraft={base:s.brig,layout:balanced.layout};
-    refitAdjustment=balanced.adjustment?'Automatically freed '+balanced.adjustment.space+' SSU from '+refitModules[balanced.adjustment.module]+'. Review before confirming.':balanced.deficit?'Need '+balanced.deficit+' more SSU: reduce a module or select an unlocked reserve.':null;
+    refitAdjustment=explainRebalance(balanced);
   }
   return true;
 }

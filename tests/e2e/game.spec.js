@@ -1102,6 +1102,8 @@ test('F3.1 harbour goals guide a fresh captain to a real supply route and show r
  const goals=page.locator('[aria-label="Harbour goals"]');
  await goals.locator('[data-action="goal-track-2"]').click();
  await expect(goals).toContainText('Aarhus');await expect(goals).toContainText('timber');await expect(goals).toContainText('Local prerequisite');
+ await expect(goals.locator('[data-action="goal-plan-2"]')).toBeDisabled();
+ await goals.locator('[data-action="goal-opening-gold"]').click();
  await goals.locator('[data-action="goal-plan-2"]').click();
  await expect(page.locator('#dest')).toHaveValue('2');
  await expect(goals).toContainText('paid blockade delivery');
