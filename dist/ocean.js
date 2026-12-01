@@ -127,7 +127,7 @@ function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);
     ...(prize?[['Prize crew',prize.crew],['Estimated prize value',prize.value+' rdl.'],['Disposition',prize.status]]:[])
   ]);
   s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.escortTarget=null;if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
-function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
+function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[v.routeOrigin??s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
@@ -293,7 +293,7 @@ function orders(){
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
       +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
-      +(v.clearPort!=null?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
+      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
     +'</div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
@@ -405,9 +405,9 @@ function updateDockPrompt(v){
   const key=v.nearPort+'|'+control+'|'+(covert?s.cargo[recoveryCargo(near.i)]:'');
   if(slot&&slot.dataset.port!==key){
     slot.dataset.port=key;
-    const earlyClosed=!!near&&s.openingOperations&&!hasRegionalOperations()&&!covert&&((near.i===2&&control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(control)));
-    const label=covert?'Run blockade at ':control==='military'||earlyClosed?'Closed: ':'Enter ';
-    slot.innerHTML=near?act('dock',label+ports[near.i],(control==='military'&&!covert)||earlyClosed,'btn-primary')+
+    const closed=near&&!covert&&!ordinaryHarbourAccess(near.i);
+    const label=covert?'Run blockade at ':closed?'Closed: ':'Enter ';
+    slot.innerHTML=near?act('dock',label+ports[near.i],closed,'btn-primary')+
       (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+blockadeBriefing(near.i):''):'';
   }
 }

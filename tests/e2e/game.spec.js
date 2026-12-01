@@ -467,10 +467,11 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await capture('02-naming');
   await page.locator('#restartDialog button[value=restart]').click();
   await capture('03-harbour');
-  await page.getByText('Prepare for departure', { exact:true }).click();
-  await expect(page.locator('#voyagePrep')).toContainText('24/24 sailors');
+  await page.getByText('Prepare next voyage', { exact:true }).click();
+  await expect(page.locator('#f4-voyage-preparation')).toContainText('24 sailors');
   await capture('04-preparation');
-  await page.locator('#voyagePrep').getByRole('button', { name:/Crew and stores/ }).click();
+  await selectArea('Ship');
+  await page.getByRole('button', { name:'Crew, officers & equipment',exact:true }).click();
   await expect(page.locator('#panel')).toContainText('Officer cabins');
   await capture('05-crew');
   await selectArea('Harbour');
@@ -731,11 +732,17 @@ test('merchant liberates Helsingør and expands the same brig through normal con
     // Read the same ship position drawn by the canvas to time pointer input.
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
     await steer(450, 72);
-    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    await expect(page.locator('body')).not.toHaveAttribute('data-submode', 'smuggle', { timeout: 10000 });
     remainingGrain-=grain;
     expect(await page.evaluate(()=>s.cargo[0])).toBe(remainingGrain);
-    if(await page.evaluate(()=>s.warMap.ports[1].control==='liberated'))await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
-    await action('harbourBack').click();
+    if(await page.evaluate(()=>s.warMap.ports[1].control==='liberated')){
+      await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour');
+      await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
+      await action('harbourBack').click();
+    }else{
+      await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+      await expect(action('enterAgain')).toHaveCount(0);
+    }
   }
 
   expect(blockadeRuns).toBeGreaterThanOrEqual(1);
@@ -855,7 +862,7 @@ for (const career of [
     await steer(100, 72);
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
     await steer(450, 72);
-    await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour', { timeout: 10000 });
+    await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing', { timeout: 10000 });
     const crossingTimeMs = Date.now() - crossingStarted;
     const delivery = await readShip();
     expect(delivery).toMatchObject({ cargo: 0, cash: start.cash + 108, hull: 100 });
@@ -1019,10 +1026,19 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await steer(100,72);
   await page.waitForFunction(()=>s.smuggle?.y<98,null,{timeout:14000});
   await steer(450,72);
-  await expect(page.locator('body')).toHaveAttribute('data-submode','harbour',{timeout:10000});
+  await expect(page.locator('body')).toHaveAttribute('data-mode','sailing',{timeout:10000});
+  await expect(action('enterAgain')).toHaveCount(0);
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
   const result=await page.evaluate(()=>({status:s.openingOperations.storm.status,transactions:s.transactions.filter(t=>t.type==='OpeningOperation').length,supplies:s.warMap.ports[1].supplies}));
   expect(['completed','late']).toContain(result.status);expect(result.transactions).toBe(1);expect(result.supplies).toBeGreaterThan(20);
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');
+  await expect(action('buy0')).toHaveCount(0);
+  await expect(action('f4-buy-goal')).toHaveCount(0);
+  await expect(action('f4-source-0')).toBeVisible();
+  await action('f4-source-0').click();
+  await expect.poll(()=>page.evaluate(()=>s.voyage?.dest)).toBe(0);
+  await expect(page.getByRole('button',{name:'Enter Copenhagen',exact:true})).toBeVisible({timeout:20000});
 });
 test('F1 charter may take one mission while captain carries the other',async({page})=>{
   await page.goto('/');
@@ -1100,11 +1116,14 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
  expect(await page.evaluate(()=>s.brig.layout.guns)).toBe(10);
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;render();});
  const before=await page.evaluate(()=>({cash:s.cash,total:fullRefitCost()}));
+ await expect(action('repairAll')).toHaveCount(0);
+ await page.getByRole('button',{name:'Harbour',exact:true}).click();
  await expect(action('repairAll')).toHaveCount(1);
  await expect(action('repairRig')).toHaveCount(0);await expect(action('repairGuns')).toHaveCount(0);
  await action('repairAll').click();
  expect(await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,damage:s.damagedGuns,cash:s.cash}))).toEqual({hull:100,rigging:100,damage:0,cash:before.cash-before.total});
  await expect(action('repairAll')).toBeDisabled();
+ await expect(panel.getByRole('heading',{name:'Ship maintenance'})).toBeFocused();
 });
 test('F3.1 harbour goals guide a fresh captain to a real supply route and show required cargo',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
@@ -1148,12 +1167,14 @@ test('F4 opening objective leads to exact manifest and voyage without submenu na
  await expect(tracker).toContainText('Grain 4/4');await expect(tracker).toContainText('Timber 2/2');
  await expect(page.locator('.command-nav button')).toHaveCount(4);await expect(page.locator('.command-subnav')).toHaveCount(0);
  await tracker.locator('[data-action=f4-depart]').click();await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');await expect(tracker).toContainText('Helsingør');
+ await expect(tracker.locator('[data-objective-heading]')).toBeFocused();
 });
 test('F4 voyage preparation shows exact quote and executes once from the harbour',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();
  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;render();});
  const before=await page.evaluate(()=>({cash:s.cash,quote:f4PreparationQuote()}));const prep=page.locator('[aria-label="Voyage preparation"]');
+ await page.getByText('Prepare next voyage',{exact:true}).click();
  await expect(prep).toContainText('All repairs');await prep.locator('[data-action=f4-prepare]').click();
  expect(await page.evaluate(()=>({cash:s.cash,hull:s.hull,rigging:s.rigging,guns:s.damagedGuns}))).toEqual({cash:before.cash-before.quote.total,hull:100,rigging:100,guns:0});
  await expect(prep.locator('[data-action=f4-prepare]')).toBeDisabled();

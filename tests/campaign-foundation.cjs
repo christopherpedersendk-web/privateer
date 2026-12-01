@@ -129,15 +129,31 @@ test('blockade entry and retreat preserve the voyage and manifest across a reloa
 test('one successful blockade run delivers its manifest and cannot settle twice',()=>{
   const game=createGame();
   assert.equal(game.run(`
-    s=fresh({modular:true});s.cargo[0]=8;
+    s=fresh({modular:true});s.cargo[0]=8;expeditionBook().plan='supply';dest=1;startExpedition(true);
     s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
     enterHarbour(1);
     endSmuggleRun('Reached the cove.',true);
     endSmuggleRun('Reached the cove.',true);
     s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
-    s.p===0&&s.harbour.port===1&&s.cargo[0]===2&&s.cash===408&&s.day===2&&
+    s.p===0&&!s.harbour&&s.voyage.clearPort===1&&s.cargo[0]===2&&s.cash===440&&s.day===2&&
       strategicPort(1).supplies===50&&strategicPort(1).resistance===49&&
-      s.transactions.filter(entry=>entry.type==='BlockadeSupply').length===1
+      s.transactions.filter(entry=>entry.type==='BlockadeSupply').length===1&&
+      s.transactions.filter(entry=>entry.type==='ExpeditionCommission').length===1
+  `),true);
+});
+
+test('old restricted approaches recover to open water and saved berth cannot trade',()=>{
+  const game=createGame();
+  assert.equal(game.run(`
+    s=fresh({modular:true});s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1,nearPort:1};
+    const layout=newApproach();
+    s.harbour={port:1,layout,x:layout.start,y:570,angle:0};
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    const recovered=!s.harbour&&s.voyage.stopped&&!s.voyage.route.length;
+    s.p=1;s.voyage=null;s.cargo[0]=1;
+    const before=[s.cash,s.cargo[0],s.stock[1][0]].join('/');
+    purchaseCrates(0,5);handlePortTransaction('buy5'+0);handlePortTransaction('sellAll'+0);
+    recovered&&before===[s.cash,s.cargo[0],s.stock[1][0]].join('/')
   `),true);
 });
 

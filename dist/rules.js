@@ -84,7 +84,7 @@ function logTransaction(type,values) {
   if(s.openingOperations&&(type==='Purchase'||type==='Sale')&&s.transactions.filter(t=>t.day===s.day&&(t.type==='Purchase'||t.type==='Sale')).length===1)awardOfficerXp(1,'quartermaster');
 }
 function observeMarket() {
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return;
   for(let i=0;i<goods.length;i++)s.observations[s.p+'/'+i]={port:s.p,good:i,ask:price(i),stock:s.stock[s.p][i],day:s.day,source:'Dockside exchange',confidence:'Observed'};
 }
 function portRumour() {
@@ -156,12 +156,12 @@ function maintenanceQuote(budget=Infinity) {
 function maintenancePanel(away){
   const quote=maintenanceQuote(),partial=maintenanceQuote(s.cash);
   const line=(name,value,max,q)=>'<li><strong>'+name+'</strong> '+Math.round(value)+'/'+max+' · '+q.cost+' rdl. to restore</li>';
-  return '<section class="ship-maintenance"><h2>Ship maintenance</h2><ul>'+line('Hull',s.hull,maxHull(),quote.hull)+line('Rigging',s.rigging,100,quote.rigging)+line('Serviceable guns',mountedGuns()-s.damagedGuns,mountedGuns(),quote.guns)+'</ul><p>Full restoration · '+quote.total+' rdl. · immediate yard service.</p>'+
+  return '<section class="ship-maintenance"><h2 tabindex="-1">Ship maintenance</h2><ul>'+line('Hull',s.hull,maxHull(),quote.hull)+line('Rigging',s.rigging,100,quote.rigging)+line('Serviceable guns',mountedGuns()-s.damagedGuns,mountedGuns(),quote.guns)+'</ul><p>Full restoration · '+quote.total+' rdl. · immediate yard service.</p>'+
     act('repairAll','Repair ship · '+quote.total+' rdl.',away||!quote.total||s.cash<quote.total,'btn-primary')+
     (away?'<p>Dock to repair the ship.</p>':!quote.total?'<p>Ship is fully repaired.</p>':s.cash<quote.total?'<p>Insufficient funds for full restoration.</p><details><summary>Partial repair</summary><p>Rigging first, then hull, then guns. Restore '+Math.round(partial.rigging.points)+' rigging, '+Math.round(partial.hull.points)+' hull and '+partial.guns.points+' guns for '+partial.total+' rdl.</p>'+act('repairPartial','Repair within budget · '+partial.total+' rdl.',!partial.total)+'</details>':'')+'</section>';
 }
 function partialMaintenance(){
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return true;
   const q=maintenanceQuote(s.cash);if(!q.total||q.total>s.cash)return true;
   s.cash-=q.total;s.rigging=Math.min(100,s.rigging+q.rigging.points);s.hull=Math.min(maxHull(),s.hull+q.hull.points);s.damagedGuns=Math.max(0,s.damagedGuns-q.guns.points);
   logTransaction('PartialRepair',{total:q.total});record('Partial ship repair · '+q.total+' rdl.');return true;
@@ -170,7 +170,7 @@ function fullRefitCost() {
   return maintenanceQuote().total;
 }
 function fullRefit() {
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return false;
   const total=fullRefitCost();
   if(total<=0||s.cash<total)return true;
   s.cash-=total;s.hull=maxHull();s.rigging=100;s.damagedGuns=0;
@@ -244,7 +244,7 @@ function marketQuantityPanel(index){
     '<small id="tradeQuote'+index+'">'+marketQuoteText(index,1)+'</small>';
 }
 function purchaseCrates(i,targetCount){
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return;
   let bought=0,spent=0;
   for(let n=0;n<targetCount;n++){
     const total=price(i);
@@ -271,6 +271,7 @@ function handlePortTransaction(action) {
     logTransaction('Repair',{part:key,amount,total:fee});GameAudio.play('trade');record('Repaired '+amount+' '+key+' · '+fee+' rdl.');return true;
   }
   const kind=match[1],i=+match[2];
+  if(!ordinaryHarbourAccess(s.p))return true;
   if((kind==='buyQty'||kind==='sellQty')&&!s.warMap)return true;
   if(kind==='buy'||kind==='buy5'||kind==='buyQty') {
     const targetCount=kind==='buyQty'?selectedTradeQuantity(i):kind==='buy5'?5:1;

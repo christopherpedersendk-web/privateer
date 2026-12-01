@@ -171,7 +171,10 @@ const GameSave = (() => {
     }));
     value.traffic=undefined; // Routes are reconstructed using current chart geometry.
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
-    if(value.voyage)delete value.voyage.shadow; // Contact identities are rebuilt on load.
+    if(value.voyage){
+      if(!Number.isInteger(value.voyage.routeOrigin)||!stock[value.voyage.routeOrigin])delete value.voyage.routeOrigin;
+      delete value.voyage.shadow;
+    } // Contact identities are rebuilt on load.
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
     value.openingOperations=OpeningRules.hydrate(raw.openingOperations);
@@ -187,6 +190,11 @@ const GameSave = (() => {
     LivingWorldRules.validateAssignments(value);
     // Existing saves keep their original liberation contract; no retroactive prerequisite.
     value.harbourCampaignVersion=value.livingWorld&&[1,2].includes(raw.harbourCampaignVersion)?raw.harbourCampaignVersion:0;
+    if(value.harbour&&!ordinaryHarbourAccess(value.harbour.port,value.warMap)){
+      value.voyage.route=[];
+      value.voyage.stopped=true;
+      value.harbour=null;
+    }
     value.trackedHarbour=value.warMap&&Number.isInteger(raw.trackedHarbour)&&Object.hasOwn(harbourProfiles,raw.trackedHarbour)?raw.trackedHarbour:null;
     value.f4Independent=raw.f4Independent===true;
     value.maritimeBook=value.openingOperations?MaritimeRules.hydrate(raw.maritimeBook,value.day):null;

@@ -51,6 +51,12 @@ function expeditionEvidence(kind,quantity=1,port=null){
   const voyage=s.expeditionBook?.active;
   if(voyage?.kind===kind&&(port===null||voyage.to===port))voyage.evidence+=quantity;
 }
+function finishCovertExpedition(port){
+  const voyage=s.expeditionBook?.active;
+  const objective=expeditionCommissions[voyage?.kind];
+  if(voyage?.to!==port||!objective||objective.onArrival||voyage.evidence<(voyage.kind==='supply'?4:1))return 0;
+  return finishExpedition(port);
+}
 function finishExpedition(port,lost=false){
   const book=s.expeditionBook;
   const voyage=book?.active;
@@ -78,6 +84,7 @@ function finishExpedition(port,lost=false){
   book.history.unshift({...voyage,arrival:port,end:s.day,outcome,reward,change});
   book.history=book.history.slice(0,30);
   if(reward){const summary=objective.label+' completed · '+reward+' rdl.';record(summary);setCommandReport('Commission completed',summary,[['Cash received',reward+' rdl.'],['Destination',ports[port]]]);}
+  return reward;
 }
 function availableCommission(kind){
   return kind==='free'||(Object.hasOwn(expeditionCommissions,kind)&&s.rank>=(expeditionCommissions[kind].rank??0));

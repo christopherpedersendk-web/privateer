@@ -43,9 +43,11 @@ for(const first of [1,2])test('fresh noncombat campaign completes all six, first
    // Continuous steering is intentionally bypassed in this engine simulation.
    Object.assign(s.voyage,at(DENMARK.ports[id]));
    if(scout)campaignAction('living-scout');
-   enterHarbour(id);if(s.smuggle)endSmuggleRun('Reached the rendezvous',true);
-   if(!s.harbour)return false;
-   arrive(id);dest=0;travel(true);enterHarbour(0);if(!s.harbour)return false;arrive(0);return true;
+   enterHarbour(id);if(!s.smuggle&&!s.harbour)return false;
+   if(s.smuggle)endSmuggleRun('Reached the rendezvous',true);
+   if(s.harbour){arrive(id);dest=0;travel(true);}
+   else f4LeaveCoast(0);
+   Object.assign(s.voyage,at(DENMARK.ports[0]));enterHarbour(0);if(!s.harbour)return false;arrive(0);return true;
   };
   const supply=id=>{
    for(let i=0;strategicPort(id).control!=='liberated'&&i<12;i++){
@@ -116,9 +118,13 @@ test('fresh captain liberates Aarhus before Helsingør using resistance gold and
    for(let i=0;i<40&&s.cargo[1]<6;i++){const before=s.cargo[1];handlePortTransaction('buy1');if(before===s.cargo[1])advance(1);}
    if(s.cargo[1]<6)return fail('timber');
    dest=2;travel(true);enterHarbour(2);if(!s.smuggle)return fail('timber approach');endSmuggleRun('Reached cove',true);
-   if(!s.harbour)return fail('landing');arrive(2);
-   if(strategicPort(2).control==='liberated')break;
-   dest=0;travel(true);enterHarbour(0);arrive(0);
+   if(strategicPort(2).control==='liberated'){
+    if(!s.harbour)return fail('liberated harbour should allow berthing');
+    arrive(2);break;
+   }
+   if(s.harbour||ordinaryHarbourAccess(2))return fail('restricted landing opened the market');
+   f4LeaveCoast(0);if(s.voyage.dest!==0)return fail('return route');
+   Object.assign(s.voyage,at(DENMARK.ports[0]));enterHarbour(0);arrive(0);
   }
   if(strategicPort(2).control!=='liberated'||strategicPort(1).control==='liberated'||!hasRegionalOperations())return fail('first free harbour');
   const first=s.events.filter(e=>e.id==='first-harbour-liberated');

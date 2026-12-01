@@ -25,29 +25,12 @@ function commandDay() {
 function harbourCommand() {
   if (!s.brig) return '';
   const port = strategicPort(s.p);
-  const mod = portMod();
-  const shortages = s.blockades?.[s.p];
-  const availableBerths = crewCapacity() - s.crew;
   const tracked=harbourGoalTarget(),target=strategicPort(tracked);
   const opportunity=target&&target.control!=='liberated'
     ? '<p class="harbour-opportunity">Tracked harbour: '+ports[tracked]+' · '+act('command-open-Chart','View harbour goal')+'</p>':'';
-  const readiness = [
-    {target:'Shipyard', label:'Ship maintenance', detail:Math.round(s.hull) + '/' + maxHull() + ' hull · ' + Math.round(s.rigging) + '% rigging'},
-    {target:'Crew', label:'Crew and stores', detail:s.crew + '/' + crewCapacity() + ' sailors · ' + supplyDays() + ' days of provisions'},
-    {target:'Armoury', label:'Gun deck', detail:effectiveGuns() + ' guns per broadside · ' + s.ammo.reduce((sum, n) => sum + n, 0) + ' rounds'},
-    {target:'Market', label:'Cargo', detail:(capacity() - hold()) + ' of ' + capacity() + ' crates free'}
-  ];
-  const repair = fullRefitCost();
-  const stores = provisionRestockQuote();
-  const prepActions = act('f4-market','Open harbour preparation');
-  return '<section class="harbour-command"><p class="command-kicker">' + commandDay() + '</p><h2>' + ports[s.p] + '</h2><p>' +
-    portInfo[s.p].faction + (port ? ' · ' + campaignPortLabels[port.control] : '') +
-    (shortages?.kind === 'shortage' && goods[shortages.good] ? ' · Shortage of ' + goods[shortages.good].toLowerCase() : '') +
-    '</p>'+opportunity+'<details id="voyagePrep" class="voyage-prep"><summary>Prepare for departure</summary><ul class="readiness-list">' +
-    readiness.map(item => '<li><button data-action="command-open-' + item.target + '"><strong>' + item.label +
-      '</strong><span>' + item.detail + '</span></button></li>').join('') +
-    '</ul><p>Recruitment ' + mod.hireCost + ' rdl. per four sailors · ' + availableBerths + ' spare berths.</p>' +
-    (prepActions?'<div class="readiness-actions">'+prepActions+'</div>':'') + '</details></section>';
+  return '<section class="harbour-command"><p class="command-kicker">'+commandDay()+'</p><h2>'+ports[s.p]+'</h2><p>'+
+    portInfo[s.p].faction+(port?' · '+campaignPortLabels[port.control]:'')+
+    '</p>'+opportunity+'</section>';
 }
 
 function commandWarning() {
@@ -55,7 +38,7 @@ function commandWarning() {
   const docked = !s.voyage;
   const link = (tab, text) => docked ? ' ' + act('command-open-' + tab,text) : '';
   if (s.hull <= maxHull() * .3) return 'Hull critically damaged. ' +
-    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Shipyard', 'Repairs');
+    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Market', 'Repairs');
   if (supplyDays() <= 2) return 'Provisions cover ' + supplyDays() + ' more days. ' +
     (docked ? 'Buy stores before sailing.' : 'Seek a harbour or order half rations with R.') + link('Crew', 'Stores');
   if (s.crew < Math.floor(Math.max(0, mountedGuns() - s.damagedGuns) / 2) * 3)

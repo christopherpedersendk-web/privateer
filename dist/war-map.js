@@ -37,6 +37,9 @@ function hasRegionalOperations(map=s.warMap,version=s.harbourCampaignVersion){
 function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld,version=s.harbourCampaignVersion){
   return map?.ports[id]?.control==='blockaded'||HarbourCampaignRules.access(map,version,opening,living,id);
 }
+function ordinaryHarbourAccess(id,map=s.warMap){
+  return !!portInfo[id]?.open&&!['blockaded','contested','military'].includes(map?.ports[id]?.control);
+}
 function newWarMap(){
   const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
   return {
@@ -162,7 +165,8 @@ function finishBlockadeRun(mission,success,msg){
   s.voyage.clearPort=mission.port;
   port.observed=s.day;
   if(!success){
-    setCommandReport('Blockade report',msg+' Returned to open water.',[['Harbour',ports[mission.port]],['Crates delivered',0]]);
+    tip=msg+' Returned to open water.';
+    setCommandReport('Blockade report',tip,[['Harbour',ports[mission.port]],['Crates delivered',0]]);
     record(msg+' Returned to open water.');return;
   }
   const before={...port};
@@ -172,8 +176,10 @@ function finishBlockadeRun(mission,success,msg){
   if(earlyGold){
     const gold=settleOpeningOperation('gold',2);
     const regional=settleRegionalOperation(2);
-    setCommandReport('Blockade report','Resistance rendezvous at Aarhus; returned to open water.',[['Gold delivered',gold?'Yes':'No'],['Regional contract',regional?.status??'Not settled'],['Resistance',before.resistance+' → '+port.resistance],['Danish support',before.support+' → '+port.support],['British presence',before.presence+' → '+port.presence]]);
-    record('Resistance rendezvous complete. Return to open water; Aarhus remains isolated.');return;
+    const commission=finishCovertExpedition(2);
+    setCommandReport('Blockade report','Resistance rendezvous at Aarhus; returned to open water.',[['Gold delivered',gold?'Yes':'No'],['Regional contract',regional?.status??'Not settled'],...(commission?[['Commission payment',commission+' rdl.']]:[]),['Resistance',before.resistance+' → '+port.resistance],['Danish support',before.support+' → '+port.support],['British presence',before.presence+' → '+port.presence]]);
+    tip='Resistance rendezvous complete. Aarhus remains isolated.';
+    record(tip);return;
   }
   const relief=mission.port===1?settleOpeningOperation('storm',1):null;
   if(mission.port===2)settleOpeningOperation('gold',2);
@@ -202,13 +208,16 @@ function finishBlockadeRun(mission,success,msg){
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
+  const commission=finishCovertExpedition(mission.port);
   setCommandReport('Blockade report',ports[mission.port]+(liberates?' is free.':' landing completed.'),[
     ['Ordinary supply delivery',grain+' '+goods[good].toLowerCase()+' crates'],['Supply payment',payment+' rdl.'],
+    ...(commission?[['Commission payment',commission+' rdl.']]:[]),
     ...(relief?[['Storm relief','4 grain + 2 timber; '+relief.reward+' rdl.']]:[]),...(regional?[['Local contract',regional.status+' · '+regional.reward+' rdl.']]:[]),
     ['Local supplies',before.supplies+' → '+port.supplies],['Resistance',before.resistance+' → '+port.resistance],
     ['British presence',before.presence+' → '+port.presence],['Danish support',before.support+' → '+port.support]
   ]);
-  beginHarbourApproach(mission.port);
+  if(liberates)beginHarbourApproach(mission.port);
+  else tip='Delivery settled. You are back in open water.';
 }
 
 function expansionOffer(){

@@ -135,12 +135,13 @@ function newApproach(){
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
   if(blockadeEntry(port))return;
-  if(s.openingOperations&&!hasRegionalOperations()&&((port===2&&strategicPort(port)?.control!=='liberated')||(s.harbourCampaignVersion===2&&['contested','military'].includes(strategicPort(port)?.control)))){
+  if(!ordinaryHarbourAccess(port)){
     notify('An authorised local commission is required for this early covert landing.');return;
   }
   beginHarbourApproach(port);
 }
 function beginHarbourApproach(port){
+  if(!ordinaryHarbourAccess(port))return;
   const layout=newApproach();
   s.harbour={port,layout,x:layout.start,y:570,angle:-Math.PI/2,time:0,passed:false,bumps:0};
   s.speed=.5;tip='Pass between the breakwaters. Berth at the gold ring under reduced sail.';render();
