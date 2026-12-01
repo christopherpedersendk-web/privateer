@@ -101,6 +101,7 @@ function f4ObjectiveTracker(){
  }
  const missing=f4Missing(goal),q=f4PurchaseQuote(goal),legal=covertApproachAvailable(goal.port)||strategicPort(goal.port)?.control==='liberated';
  const manifest=goal.needs.map(([i,qty])=>goods[i]+' '+Math.min(qty,s.cargo[i])+'/'+qty).join(' · ');
+ const deadlineWarning=goal.due&&docked&&s.day+f4RouteDays(goal.port)+(covertApproachAvailable(goal.port)?1:0)>goal.due?'Departure estimate exceeds the deadline. Opening relief can arrive late; expired regional contracts can be requested again after their cooldown.':'';
  let step='',action='';
  if(!docked){step=s.voyage?.dest===goal.port?'Sail to '+ports[goal.port]+' and complete the landing.':'Current voyage to '+ports[s.voyage?.dest??dest]+'. Tracked goal: '+ports[goal.port]+'.';}
  else if(goal.kind==='free'){step=n.recovered.length===6?'Continue your career on the recovered seas.':'Choose a destination or trade at the current harbour. The national campaign remains optional.';action=act('f4-market','Trade and prepare');}
@@ -116,7 +117,7 @@ function f4ObjectiveTracker(){
  else if(dest!==goal.port){step='Set the course to '+ports[goal.port]+'.';action=act('f4-plot','Plot course',false,'btn-primary');}
  else if(supplyDays()<f4RouteDays(dest)||s.hull<maxHull()*.3||s.rigging<35){step='Prepare the ship before departure.';action=act('f4-market','Prepare ship',false,'btn-primary');}
  else{step=goal.kind==='intel'&&!goal.intel?'Sail to '+ports[goal.port]+' and scout its approaches.':'Sail to '+ports[goal.port]+'.';action=act('f4-depart','Set sail',false,'btn-primary');}
- return '<div class="f4-objective"><strong>'+commandText(goal.title)+' · '+ports[goal.port]+'</strong><span>'+commandText([manifest,goal.due?'Due day '+goal.due+(s.day>goal.due?' (late)':''):''].filter(Boolean).join(' · '))+'</span><span class="f4-next">'+commandText(step)+'</span><div class="f4-actions">' +action+act('f4-change','Change / inspect goal')+'</div></div>'+long;
+ return '<div class="f4-objective"><strong>'+commandText(goal.title)+' · '+ports[goal.port]+'</strong><span>'+commandText([manifest,goal.due?'Due day '+goal.due+(s.day>goal.due?' (late)':''):''].filter(Boolean).join(' · '))+'</span><span class="f4-next">'+commandText(step)+'</span>'+(deadlineWarning?'<span class="f4-deadline">'+commandText(deadlineWarning)+'</span>':'')+'<div class="f4-actions">' +action+act('f4-change','Change / inspect goal')+'</div></div>'+long;
 }
 function f4CampaignSummary(){
  const {n,next}=f4National(),milestones=[['First harbour',n.recovered.length>0],['Reborn fleet',n.reborn],['All six harbours',n.recovered.length===6],['National supplies and support',n.ready],['Final colours',s.events.some(e=>e.id==='campaign-final-delivered')]];

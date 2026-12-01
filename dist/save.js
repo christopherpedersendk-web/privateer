@@ -24,7 +24,7 @@ const GameSave = (() => {
   function hydrateCommandReports(reports) {
     if(!Array.isArray(reports))return [];
     return reports.slice(0,50).flatMap(report=>{
-      if(!['Engagement report','Blockade report','Salvage recovered','Rescue successful','Emergency repairs started','Emergency repairs complete','Emergency recovery complete','Prize arrival','Prize ready for settlement','Prize settled','Royal reward granted','Commission completed','Mission completed','Regional mission completed','Regional mission late','Regional mission lost','Regional mission missed'].includes(report?.title)||
+      if(!['Engagement report','Blockade report','Salvage recovered','Rescue successful','Emergency repairs started','Emergency repairs complete','Emergency recovery complete','Prize arrival','Prize ready for settlement','Prize settled','Royal reward granted','Commission completed','Mission completed','Regional mission completed','Regional mission late','Regional mission lost','Regional mission missed','Regional mission expired'].includes(report?.title)||
         typeof report.summary!=='string'||!Number.isSafeInteger(report.day)||report.day<1||
         !Array.isArray(report.rows))return [];
       const rows=report.rows.slice(0,24).filter(row=>Array.isArray(row)&&row.length===2&&

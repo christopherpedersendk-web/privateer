@@ -66,15 +66,25 @@ for(const first of [1,2])test('fresh noncombat campaign completes all six, first
   if(!s.livingWorld.enabled)return fail('board activation');
   for(const id of (${first}===1?[2,4,5,6,7]:[1,5,4,7,6])){
    for(let step=0;step<2;step++){
-    if(s.day<s.livingWorld.local[id].next)advance(s.livingWorld.local[id].next-s.day);
-    let e=s.livingWorld.operations.find(x=>x.port===id);
-    if(!e)e=LivingWorldRules.request(s,id);
-    if(!e||e.step!==step)return fail('local report '+id+'/'+step);
-    const t=LivingWorldRules.spec(e);
-    if(t.kind==='cargo'&&!buy(t.good,t.qty))return fail('contract cargo '+id);
-    e=s.livingWorld.operations.find(x=>x.port===id);
-    if(!e||!LivingWorldRules.accept(s,e.id))return fail('accept '+id+'/'+step);
-    if(!landing(id,t.kind==='intel')||s.livingWorld.local[id].done!==step+1)return fail('settle '+id+'/'+step);
+    // Offers can expire while loading cargo or during the one-day crossing. Follow the
+    // normal cooldown/request recovery path instead of editing deadlines or mission state.
+    for(let attempt=0;s.livingWorld.local[id].done===step&&attempt<5;attempt++){
+     if(s.day<s.livingWorld.local[id].next)advance(s.livingWorld.local[id].next-s.day);
+     let e=s.livingWorld.operations.find(x=>x.port===id);
+     if(!e)e=LivingWorldRules.request(s,id);
+     if(!e||e.step!==step)return fail('local report '+id+'/'+step);
+     const t=LivingWorldRules.spec(e);
+     if(t.kind==='cargo'&&!buy(t.good,t.qty))return fail('contract cargo '+id);
+     e=s.livingWorld.operations.find(x=>x.port===id);
+     if(!e)continue;
+     if(!LivingWorldRules.accept(s,e.id))return fail('accept '+id+'/'+step);
+     if(!landing(id,t.kind==='intel'))return fail('landing '+id+'/'+step);
+     if(s.livingWorld.local[id].done===step){
+      const ended=s.livingWorld.history.find(x=>x.id===e.id);
+      if(ended?.status!=='expired')return {...fail('settle '+id+'/'+step),contract:e,ended,local:s.livingWorld.local[id],cargo:s.cargo};
+     }
+    }
+    if(s.livingWorld.local[id].done!==step+1)return fail('retry limit '+id+'/'+step);
    }
    if(!HarbourCampaignRules.ready(s,id)||!supply(id))return fail('liberate '+id);
   }
