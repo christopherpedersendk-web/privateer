@@ -180,13 +180,16 @@ function orders(){
   if(s.smuggle){
     el('chartTitle').textContent='Smuggler’s Night Run';
     o.innerHTML=
-      '<div class="mode-head"><small>NIGHT CONTRABAND</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
+      '<div class="mode-head"><small>'+(s.smuggle.mission?'COVERT LANDING':'NIGHT CONTRABAND')+'</small><h2>'+ports[s.smuggle.mission?.port??s.p]+' Shoals</h2></div>'
       +'<p id="smuggleMeta" class="smuggle-meta"></p>'
-      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'Dodge reefs and patrol lanterns. ')+'Reach the cove with '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates before dawn.</p>':'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
+      +(s.smuggle.mission?'<p>'+ (s.smuggle.mission.liberation?'Support the liberation landing. ':'')+
+        'Avoid reefs and patrol lanterns. Reach the hidden cove before dawn.</p>'+
+        (s.smuggle.mission.grain?'<p>Already aboard: '+s.smuggle.mission.grain+' '+goods[recoveryCargo(s.smuggle.mission.port)].toLowerCase()+' crates.</p>':'')
+        :'<p>Dodge reefs and patrol lanterns. Collect gold crates and reach the Hidden Cove before dawn.</p>')
       +(s.smuggle.mission?.port===2&&OpeningRules.goldPass(s.openingOperations)?'<p>Sealed resistance gold aboard · covert handover while the harbour is isolated.</p>':'')
       +(s.smuggle.mission&&LivingWorldRules.permit(s.livingWorld,s.smuggle.mission.port)?'<p>Accepted regional contract will be checked at the landing before ordinary cargo delivery.</p>':'')
       +(s.smuggle.mission?.port===1&&s.openingOperations?.storm.status==='accepted'?'<p>Storm relief requires four grain and two timber crates; the relief manifest is settled before ordinary supplies.</p>':'')
-      +(s.smuggle.mission?.grain?'<p>Supply payment on success: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
+      +(s.smuggle.mission?.grain?'<p>Maximum ordinary supply payment: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
       +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
@@ -293,7 +296,7 @@ function orders(){
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
       +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
-      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)?act('enterAgain','Re-enter harbour',false,'btn-primary'):'')
+      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
       +'<span id="dockPrompt"></span>'
     +'</div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
@@ -574,10 +577,12 @@ function updateSmuggleHud(){
   const sm=s.smuggle;if(!sm)return;
   const elMeta=el('smuggleMeta');if(!elMeta)return;
   const detPct=Math.min(100,Math.round((sm.caught/.55)*100));
-  const key=[Math.ceil(sm.time),sm.cratesTaken,sm.loot,detPct].join('|');
+  const key=[Math.ceil(sm.time),sm.mission?'landing':sm.cratesTaken,sm.loot,detPct].join('|');
   if(key===lastSmuggleKey)return;
   lastSmuggleKey=key;
-  elMeta.innerHTML='<span>Dawn <b>'+Math.ceil(sm.time)+'s</b></span><span>Crates <b>'+sm.cratesTaken+'/5</b></span><span>Loot <b>+'+sm.loot+' rdl.</b></span>'+(detPct>0?'<span class="smuggle-alert">Spotted '+detPct+'%</span>':'');
+  elMeta.innerHTML='<span>Dawn <b>'+Math.ceil(sm.time)+'s</b></span>'+
+    (sm.mission?'':'<span>Crates <b>'+sm.cratesTaken+'/'+sm.crates.length+'</b></span><span>Loot <b>+'+sm.loot+' rdl.</b></span>')+
+    (detPct>0?'<span class="smuggle-alert">Spotted '+detPct+'%</span>':'');
 }
 
 function setCombatBar(id,pct,text){
@@ -906,13 +911,15 @@ function drawWindCompass(x,y,r=46){
 function drawSmuggleOverlay(){
   const sm=s.smuggle;if(!sm)return;
   ctx.save();
-  // Crates hauled pill (top-right, clear of left NIGHT RUN timer)
-  const cx=W-148;
-  drawRoundRect(ctx,cx,14,134,30,5);
-  ctx.fillStyle='rgba(10,24,32,.84)';ctx.fill();
-  ctx.strokeStyle='rgba(212,175,94,.62)';ctx.lineWidth=1.2;ctx.stroke();
-  ctx.fillStyle='#f6dfb2';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('CRATES '+sm.cratesTaken+'/5',cx+67,29);
+  if(!sm.mission){
+    // Crates hauled pill (top-right, clear of left NIGHT RUN timer)
+    const cx=W-148;
+    drawRoundRect(ctx,cx,14,134,30,5);
+    ctx.fillStyle='rgba(10,24,32,.84)';ctx.fill();
+    ctx.strokeStyle='rgba(212,175,94,.62)';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.fillStyle='#f6dfb2';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('CRATES '+sm.cratesTaken+'/'+sm.crates.length,cx+67,29);
+  }
   // Patrol detection meter whenever caught > 0
   if(sm.caught>0){
     const pct=Math.max(0,Math.min(1,sm.caught/.55));

@@ -44,7 +44,11 @@ for(const first of [1,2])test('fresh noncombat campaign completes all six, first
    Object.assign(s.voyage,at(DENMARK.ports[id]));
    if(scout)campaignAction('living-scout');
    enterHarbour(id);if(!s.smuggle&&!s.harbour)return false;
-   if(s.smuggle)endSmuggleRun('Reached the rendezvous',true);
+   if(s.smuggle){
+    endSmuggleRun('Reached the rendezvous',true);
+    if(s.harbour)return false;
+    if(ordinaryHarbourAccess(id))enterHarbour(id);
+   }
    if(s.harbour){arrive(id);dest=0;travel(true);}
    else f4LeaveCoast(0);
    Object.assign(s.voyage,at(DENMARK.ports[0]));enterHarbour(0);if(!s.harbour)return false;arrive(0);return true;
@@ -119,7 +123,9 @@ test('fresh captain liberates Aarhus before Helsingør using resistance gold and
    if(s.cargo[1]<6)return fail('timber');
    dest=2;travel(true);enterHarbour(2);if(!s.smuggle)return fail('timber approach');endSmuggleRun('Reached cove',true);
    if(strategicPort(2).control==='liberated'){
-    if(!s.harbour)return fail('liberated harbour should allow berthing');
+    if(s.harbour)return fail('liberation automatically opened the berthing minigame');
+    enterHarbour(2);
+    if(!s.harbour)return fail('liberated harbour should allow optional berthing');
     arrive(2);break;
    }
    if(s.harbour||ordinaryHarbourAccess(2))return fail('restricted landing opened the market');

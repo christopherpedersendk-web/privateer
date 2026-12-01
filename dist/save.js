@@ -191,7 +191,7 @@ const GameSave = (() => {
     LivingWorldRules.validateAssignments(value);
     // Existing saves keep their original liberation contract; no retroactive prerequisite.
     value.harbourCampaignVersion=value.livingWorld&&[1,2].includes(raw.harbourCampaignVersion)?raw.harbourCampaignVersion:0;
-    if(value.harbour&&!ordinaryHarbourAccess(value.harbour.port,value.warMap)){
+    if(value.harbour&&restrictedHarbourControl(value.harbour.port,value.warMap)){
       value.voyage.route=[];
       value.voyage.stopped=true;
       value.harbour=null;
@@ -210,8 +210,16 @@ const GameSave = (() => {
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
       covertApproachAvailable(mission.port,value.warMap,value.openingOperations,value.livingWorld,value.harbourCampaignVersion)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
     const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
-    if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:!!harbourProfiles[mission.port]&&mission.liberation===true};
+    if(smuggle&&validMission){
+      smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:!!harbourProfiles[mission.port]&&mission.liberation===true};
+      smuggle.crates=[];smuggle.cratesTaken=0;smuggle.loot=0;
+    }
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;
+    // Earlier campaigns could save an ordinary berth after a covert crossing.
+    if(value.warMap&&!value.voyage&&!value.fight&&!smuggle&&restrictedHarbourControl(value.p,value.warMap)){
+      const [x,y]=DENMARK.ports[value.p];
+      value.voyage={x,y,angle:-Math.PI/2,dest:value.p,clearPort:value.p,route:[],stopped:true,sailed:0};
+    }
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
     if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);
     value.schemaVersion=schemaVersion;value.progressionEdition=1;

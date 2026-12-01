@@ -259,7 +259,7 @@ function purchaseCrates(i,targetCount){
 function handlePortTransaction(action) {
   const match=/^(buyQty|sellQty|buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
   if(!match&&!['repair','repairRig','repairGuns'].includes(action))return false;
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return true;
   if(action==='repair'||action==='repairRig'||action==='repairGuns') {
     const key={repair:'hull',repairRig:'rigging',repairGuns:'damagedGuns'}[action];
     const limit=key==='hull'?maxHull():100;
@@ -271,7 +271,6 @@ function handlePortTransaction(action) {
     logTransaction('Repair',{part:key,amount,total:fee});GameAudio.play('trade');record('Repaired '+amount+' '+key+' · '+fee+' rdl.');return true;
   }
   const kind=match[1],i=+match[2];
-  if(!ordinaryHarbourAccess(s.p))return true;
   if((kind==='buyQty'||kind==='sellQty')&&!s.warMap)return true;
   if(kind==='buy'||kind==='buy5'||kind==='buyQty') {
     const targetCount=kind==='buyQty'?selectedTradeQuantity(i):kind==='buy5'?5:1;

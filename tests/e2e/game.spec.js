@@ -727,7 +727,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
     await expect(action('blockadeShore')).toBeVisible({ timeout: 20000 });
     blockadeRuns++;
     await action('blockadeShore').click();
-    await expect(page.locator('#orders')).toContainText('with ' + grain + ' grain crates');
+    await expect(page.locator('#orders')).toContainText('Already aboard: ' + grain + ' grain crates');
     await steer(100, 72);
     // Read the same ship position drawn by the canvas to time pointer input.
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
@@ -736,9 +736,9 @@ test('merchant liberates Helsingør and expands the same brig through normal con
     remainingGrain-=grain;
     expect(await page.evaluate(()=>s.cargo[0])).toBe(remainingGrain);
     if(await page.evaluate(()=>s.warMap.ports[1].control==='liberated')){
-      await expect(page.locator('body')).toHaveAttribute('data-submode', 'harbour');
-      await testInfo.attach('Helsingor liberation approach',{body:await page.screenshot(),contentType:'image/png'});
-      await action('harbourBack').click();
+      await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+      await expect(action('repairAll')).toHaveCount(0);
+      await testInfo.attach('Helsingor liberation offshore',{body:await page.screenshot(),contentType:'image/png'});
     }else{
       await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
       await expect(action('enterAgain')).toHaveCount(0);
@@ -1021,6 +1021,8 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await action('sail').click();
   await expect(action('blockadeShore')).toBeVisible({timeout:20000});
   await action('blockadeShore').click();
+  await expect(page.locator('#orders')).toContainText('Reach the hidden cove before dawn');
+  await expect(page.locator('#smuggleMeta')).not.toContainText(/Crates|Loot/);
   const chart=page.locator('#sea');
   const steer=async(x,y)=>{const b=await chart.boundingBox();await chart.click({position:{x:x*b.width/900,y:y*b.height/630}});};
   await steer(100,72);

@@ -404,31 +404,63 @@ function drawTraffic(v){
 
 
 // === Smuggler's Night Run Mini-Game (v15) ===
+function nightRunLayout(approach,blockaded){
+  const shore=approach==='shore';
+  const startX=shore?100:450;
+  const cove={x:450,y:72,r:40};
+  const roll=(min,max)=>min+random()*(max-min);
+  const reefs=[],patrols=[],crates=[];
+  const reefCount=approach?7+Math.floor(random()*3):7;
+  // Leave room to steer along the selected approach and around the final turn.
+  for(let i=0;i<reefCount;i++){
+    const band=Math.floor(i*4/reefCount);
+    for(let attempt=0;attempt<40;attempt++){
+      const reef={x:roll(65,835),y:roll(145+band*97,238+band*97),r:roll(21,40)};
+      if(Math.abs(reef.x-startX)<reef.r+29||
+        reefs.some(other=>gap(reef,other)<reef.r+other.r+18))continue;
+      reefs.push(reef);
+      break;
+    }
+  }
+  const patrolCount=approach?(shore?2:3):(blockaded?3:2);
+  for(let i=0;i<patrolCount;i++){
+    for(let attempt=0;attempt<40;attempt++){
+      const patrol={x:roll(shore?215:135,770),y:roll(shore?265:210,455),angle:roll(-Math.PI,Math.PI),
+        speed:(i%2?-1:1)*roll(.63,.98),range:roll(125,155),arc:roll(.27,.34)};
+      if(gap(patrol,{x:startX,y:580})<patrol.range+24||
+        gap(patrol,cove)<patrol.range+cove.r||
+        reefs.some(reef=>gap(patrol,reef)<reef.r+20)||
+        patrols.some(other=>gap(patrol,other)<95))continue;
+      patrols.push(patrol);
+      break;
+    }
+  }
+  if(!approach){
+    for(let i=0;i<5;i++){
+      for(let attempt=0;attempt<40;attempt++){
+        const crate={x:roll(140,760),y:roll(140,490),taken:false,val:Math.floor(roll(18,34))};
+        if(reefs.some(reef=>gap(crate,reef)<reef.r+24)||crates.some(other=>gap(crate,other)<48))continue;
+        crates.push(crate);
+        break;
+      }
+    }
+  }
+  return {x:startX,time:approach?(shore?24:20):32,reefs,patrols,crates,cove};
+}
+
 function startSmuggleRun(mission=null){
   if((s.voyage&&!mission)||s.fight||s.smuggle)return;
-  const reefs=[];
-  for(let i=0;i<7;i++){
-    reefs.push({x:150+random()*600,y:170+random()*310,r:20+random()*18});
-  }
-  const crates=[];
-  for(let i=0;i<5;i++){
-    crates.push({x:140+random()*620,y:140+random()*350,taken:false,val:18+Math.floor(random()*16)});
-  }
-  const blockaded=!!mission||!!(s.blockades&&s.blockades[s.p]&&s.blockades[s.p].kind==='blockade'&&s.blockades[s.p].untilDay>=s.day);
-  const patrols=[
-    {x:260,y:240,angle:0,speed:.75,range:155,arc:.32},
-    {x:640,y:340,angle:Math.PI,speed:-.85,range:155,arc:.32}
-  ];
-  if(blockaded)patrols.push({x:450,y:200,angle:Math.PI/2,speed:.95,range:145,arc:.30});
-  s.smuggle={x:450,y:580,angle:-Math.PI/2,time:32,caught:0,loot:0,cratesTaken:0,mission,blockaded,reefs,crates:mission?[]:crates,patrols,target:null,cove:{x:450,y:72,r:40}};
-  if(mission)Object.assign(s.smuggle,blockadeShoals(mission.approach));
+  const blockade=s.blockades?.[s.p];
+  const blockaded=!!mission||(blockade?.kind==='blockade'&&blockade.untilDay>=s.day);
+  const layout=nightRunLayout(mission?.approach,blockaded);
+  s.smuggle={y:580,angle:-Math.PI/2,caught:0,loot:0,cratesTaken:0,mission,blockaded,target:null,...layout};
   paused=false;
   tip=mission
     ?mission.approach==='shore'
       ?'Follow the western shallows. Turn east once clear of the reefs to reach the cove.'
       :'Thread the channel between the reefs and reach the cove before dawn.'
     :'Steer through the reefs, collect contraband crates, avoid patrol lanterns, and reach the cove!';
-  if(mission)record('Approached the blockade at '+ports[mission.port]+' carrying '+mission.grain+' '+goods[recoveryCargo(mission.port)].toLowerCase()+' crates.');
+  if(mission)record('Approached the blockade at '+ports[mission.port]+'. Make for the hidden cove.');
   else record('Launched a Smuggler’s Night Run from '+ports[s.p]+(blockaded?' under British blockade!':'.'));
   render();
 }
@@ -496,7 +528,7 @@ function smuggleStep(dt){
     }
   }
   if(gap(sm,sm.cove)<sm.cove.r){
-    endSmuggleRun('Slipped into the hidden cove with '+sm.cratesTaken+' crate(s)!',true);
+    endSmuggleRun(sm.mission?'Reached the hidden cove.':'Slipped into the hidden cove with '+sm.cratesTaken+' crate(s)!',true);
   }
 }
 function smuggleDraw(){
@@ -554,5 +586,5 @@ function smuggleDraw(){
   // HUD timer overlay
   ctx.fillStyle='rgba(10,24,32,.75)';ctx.fillRect(14,14,220,30);
   ctx.fillStyle='#ffe8a8';ctx.font='bold 14px monospace';ctx.textAlign='left';
-  ctx.fillText('NIGHT RUN · '+Math.ceil(sm.time)+'s · +'+sm.loot+' rdl.',24,34);
+  ctx.fillText(sm.mission?'DAWN · '+Math.ceil(sm.time)+'s':'NIGHT RUN · '+Math.ceil(sm.time)+'s · +'+sm.loot+' rdl.',24,34);
 }

@@ -151,9 +151,13 @@ test('old restricted approaches recover to open water and saved berth cannot tra
     s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
     const recovered=!s.harbour&&s.voyage.stopped&&!s.voyage.route.length;
     s.p=1;s.voyage=null;s.cargo[0]=1;
-    const before=[s.cash,s.cargo[0],s.stock[1][0]].join('/');
-    purchaseCrates(0,5);handlePortTransaction('buy5'+0);handlePortTransaction('sellAll'+0);
-    recovered&&before===[s.cash,s.cargo[0],s.stock[1][0]].join('/')
+    const oldBerth=JSON.parse(JSON.stringify(s));
+    s.hull=75;
+    const before=[s.cash,s.cargo[0],s.stock[1][0],s.hull].join('/');
+    purchaseCrates(0,5);handlePortTransaction('buy5'+0);handlePortTransaction('sellAll'+0);handlePortTransaction('repair');fullRefit();
+    const unchanged=before===[s.cash,s.cargo[0],s.stock[1][0],s.hull].join('/');
+    s=GameSave.hydrate(oldBerth,initial);
+    recovered&&unchanged&&s.voyage?.stopped&&s.voyage.clearPort===1&&s.cargo[0]===1
   `),true);
 });
 
@@ -337,7 +341,7 @@ test('legacy regional operation uses the local target and persists a second libe
     const mission=s.smuggle?.mission?.liberation;
     endSmuggleRun('Reached the rendezvous',true);
     s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
-    closed&&distinct&&mission&&s.harbour.port===2&&strategicPort(2).control==='liberated'&&
+    closed&&distinct&&mission&&!s.harbour&&s.voyage.clearPort===2&&strategicPort(2).control==='liberated'&&
       !covertApproachAvailable(2)&&strategicPort(3).control==='neutral'&&s.cargo[0]===4&&s.cargo[1]===0
   `),true);
 });
@@ -589,4 +593,32 @@ test('Aarhus daylight hunters can intercept and Danish patrols ease the passage'
   assert.ok(results.dark.day<6);
   assert.equal(results.patrolled.reached,true);
   assert.ok(results.patrolled.pressure>0&&results.patrolled.pressure<results.daylight.pressure);
+});
+
+
+test('covert layouts vary while keeping a reef-free approach and surviving reload',()=>{
+  const game=createGame();
+  const result=game.run(`
+    s=fresh({modular:true});
+    const signatures=new Set();
+    let valid=true;
+    for(const approach of ['shore','channel']){
+      for(let seed=1;seed<=32;seed++){
+        s.rng=seed*100003;
+        const layout=nightRunLayout(approach,true);
+        signatures.add(JSON.stringify([layout.reefs,layout.patrols]));
+        valid&&=layout.crates.length===0&&layout.reefs.length>=7&&layout.reefs.length<=9;
+        valid&&=layout.patrols.length===(approach==='shore'?2:3);
+        valid&&=layout.reefs.every(reef=>Math.abs(reef.x-layout.x)>reef.r+12);
+        valid&&=layout.patrols.every(patrol=>gap(patrol,layout.cove)>patrol.range+layout.cove.r);
+      }
+    }
+    dest=1;travel(true);
+    Object.assign(s.voyage,at(DENMARK.ports[1]));
+    enterHarbour(1);
+    const signature=JSON.stringify([s.smuggle.reefs,s.smuggle.patrols]);
+    s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+    valid&&signatures.size===64&&signature===JSON.stringify([s.smuggle.reefs,s.smuggle.patrols])
+  `);
+  assert.equal(result,true);
 });

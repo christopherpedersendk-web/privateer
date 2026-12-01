@@ -129,7 +129,10 @@ function f4ObjectiveTracker(){
  const nextReport=regional?.local[goal.port]?.next;
  const sourceLabel=docked&&dest===source?'Set sail to ':'Plot course to ';
  const findSupplies=source==null?act('f4-goals','Inspect harbour options'):act('f4-source-'+source,sourceLabel+ports[source],false,'btn-primary');
- if(coast===goal.port&&s.voyage.stopped&&!ordinaryHarbourAccess(coast)){
+ if(coast===goal.port&&s.voyage.stopped&&goal.kind==='recovered'){
+  step=ports[coast]+' is open. Enter the harbour to trade or repair, or continue sailing.';
+ }
+ else if(coast===goal.port&&s.voyage.stopped&&!ordinaryHarbourAccess(coast)){
   if(expired&&nextReport>s.day){step='The local contract expired. Another report can be requested on day '+nextReport+'.';action=act('f4-source-0','Plot course to Copenhagen');}
   else if(missing.length){step='Bring '+missing.map(([i,n])=>n+' '+goods[i].toLowerCase()).join(' + ')+' from an open harbour.';action=findSupplies;}
   else if(covertApproachAvailable(coast)){step='Offshore at '+ports[coast]+'. Choose whether to attempt another coastal landing.';action=act('f4-coastal','Retry coastal approach at '+ports[coast],s.voyage.nearPort!==coast,'btn-primary')+act('f4-source-0','Plot course to Copenhagen');}
