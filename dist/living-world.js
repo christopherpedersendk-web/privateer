@@ -1,0 +1,155 @@
+// F1/F2: bounded regional operations, local progress and stakeholder trust.
+function createLivingWorldRules(){
+ 'use strict';
+ const profiles=Object.freeze({
+  1:[{name:'Rebuild the coastal landing',stakeholder:'Civilian council',kind:'cargo',good:1,qty:3,reward:112,effects:{supplies:12,support:8}},{name:'Chart the patrol passage',stakeholder:'Local pilots',kind:'intel',reward:45,effects:{presence:-9,resistance:5}}],
+  2:[{name:'Finance the resistance network',stakeholder:'Resistance council',kind:'fund',amount:55,reward:0,effects:{resistance:16,presence:-5}},{name:'Equip the naval repair yard',stakeholder:'Shipwrights',kind:'cargo',good:1,qty:3,reward:110,effects:{support:14,supplies:7}}],
+  4:[{name:'Restore merchant exchange',stakeholder:'Merchant guild',kind:'cargo',good:3,qty:2,reward:105,effects:{supplies:14,support:4}},{name:'Survey the merchant route',stakeholder:'Merchant guild',kind:'intel',reward:42,effects:{presence:-8,resistance:5}}],
+  5:[{name:'Provision the isolated anchorage',stakeholder:'Coastal community',kind:'cargo',good:0,qty:4,reward:76,effects:{supplies:20,resistance:4}},{name:'Fund a rescue station',stakeholder:'Coastal community',kind:'fund',amount:40,reward:0,effects:{supplies:8,support:12}}],
+  6:[{name:'Locate British reinforcements',stakeholder:'Naval liaison',kind:'intel',reward:60,effects:{presence:-14,resistance:7}},{name:'Equip the Danish landing force',stakeholder:'Naval liaison',kind:'cargo',good:2,qty:3,reward:140,effects:{support:15,presence:-6}}],
+  7:[{name:'Establish coastal observation',stakeholder:'Local informants',kind:'intel',reward:52,effects:{resistance:14,presence:-7}},{name:'Fund the courier network',stakeholder:'Local informants',kind:'fund',amount:45,reward:0,effects:{resistance:10,support:8}}]
+ });
+ const ports=Object.keys(profiles).map(Number),live=['offered','accepted','delegated'],terminal=['completed','late','expired','lost'];
+ const day=n=>Number.isSafeInteger(n)&&n>=1&&n<=100000;
+ const bounded=(n,min,max)=>Math.max(min,Math.min(max,Number.isSafeInteger(n)?n:0));
+ const spec=e=>ports.includes(e?.port)&&Number.isSafeInteger(e.step)?profiles[e.port][e.step]:undefined;
+ const docked=s=>!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour;
+ function fresh(){return {version:1,enabled:false,serial:0,operations:[],history:[],local:Object.fromEntries(ports.map(p=>[p,{done:0,favour:0,next:1}]))};}
+ function hydrate(raw){
+  const b=fresh();if(raw?.version!==1)return b;
+  b.enabled=raw.enabled===true;b.serial=bounded(raw.serial,0,100000000);
+  for(const p of ports){const l=raw.local?.[p];b.local[p]={done:bounded(l?.done,0,100000),favour:bounded(l?.favour,-40,40),next:day(l?.next)?l.next:1};}
+  const seen=new Set(),places=new Set(),vessels=new Set();
+  function read(e,active){
+   if(!spec(e)||!Number.isSafeInteger(e.id)||e.id<1||e.id>100000000||seen.has(e.id)||!day(e.start)||e.due!==e.start+7||!(active?live:terminal).includes(e.status)||(active&&places.has(e.port)))return null;
+   const out={id:e.id,port:e.port,step:e.step,start:e.start,due:e.due,status:e.status,intel:e.intel===true};
+   if(e.status==='delegated'){
+    const a=e.assignment;
+    if(!a||!['charter','navy'].includes(a.kind)||!day(a.departed)||a.departed<e.start||a.arrival!==a.departed+3||typeof a.success!=='boolean'||(a.kind==='navy'&&(typeof a.vesselId!=='string'||vessels.has(a.vesselId))))return null;
+    out.assignment={kind:a.kind,vesselId:a.kind==='navy'?a.vesselId:null,departed:a.departed,arrival:a.arrival,success:a.success};
+    if(out.assignment.vesselId)vessels.add(out.assignment.vesselId);
+   }
+   if(!active){out.end=day(e.end)?e.end:e.due;out.method=e.method==='delegated'?'delegated':'personal';}
+   seen.add(e.id);if(active)places.add(e.port);b.serial=Math.max(b.serial,e.id);return out;
+  }
+  for(const e of (Array.isArray(raw.operations)?raw.operations:[]).slice(0,12)){const v=read(e,true);if(v&&b.operations.length<2)b.operations.push(v);}
+  for(const e of (Array.isArray(raw.history)?raw.history:[]).slice(0,24)){const v=read(e,false);if(v)b.history.push(v);}
+  return b;
+ }
+ function openingSuccess(s,p){return (p===1||p===2)&&['completed','late'].includes(s.openingOperations?.[p===1?'storm':'gold']?.status);}
+ function openingFavour(s,p){
+  if(p!==1&&p!==2)return 0;const e=s.openingOperations?.[p===1?'storm':'gold'];
+  if(e?.status==='completed')return e.method==='delegated'?12:20;
+  if(e?.status==='late')return e.method==='delegated'?5:8;
+  if(e?.status==='lost')return -8;return e?.status==='accepted'&&e.notified?-3:0;
+ }
+ function favour(s,p){return bounded((s.livingWorld?.local[p]?.favour??0)+openingFavour(s,p),-40,60);}
+ function enable(s,manual=false){
+  if(!s.livingWorld||!s.openingOperations||!s.warMap||s.livingWorld.enabled)return false;
+  if(!openingSuccess(s,1)&&!openingSuccess(s,2)&&!(manual&&docked(s)&&s.day>6))return false;
+  s.livingWorld.enabled=true;return true;
+ }
+ function find(s,id){return s.livingWorld?.operations.find(e=>e.id===id);}
+ function permit(book,p){return !!book?.enabled&&book.operations.some(e=>e.port===p&&e.status==='accepted');}
+ function busy(book,id){return !!book?.operations.some(e=>e.status==='delegated'&&e.assignment?.vesselId===id);}
+ function openingBusy(s,id){return ['storm','gold'].some(k=>s.openingOperations?.[k]?.status==='delegated'&&s.openingOperations[k].assignment?.vesselId===id);}
+ function canAccept(s,id){const e=find(s,id);return !!e&&e.status==='offered'&&docked(s)&&s.day<=e.due;}
+ function accept(s,id){if(!canAccept(s,id))return false;find(s,id).status='accepted';return true;}
+ function intel(s,p){const e=s.livingWorld?.operations.find(e=>e.port===p&&e.status==='accepted'&&spec(e).kind==='intel');if(!s.voyage||!e||e.intel||s.day>e.due)return false;e.intel=true;return true;}
+ function personalReward(s,e){const t=spec(e);return t.reward?t.reward+(favour(s,e.port)>=12?10:0):0;}
+ function requirements(s,e){const t=spec(e);return t.kind==='cargo'?s.cargo[t.good]>=t.qty:t.kind==='fund'?s.cash>=t.amount:e.intel;}
+ function settle(s,e,status,method,end){
+  const b=s.livingWorld,t=spec(e),l=b.local[e.port],p=s.warMap.ports[e.port];
+  if(status==='completed'||status==='late'){
+   const factor=status==='late'?.5:1;
+   for(const [k,v] of Object.entries(t.effects))p[k]=Math.max(0,Math.min(100,p[k]+Math.trunc(v*factor)));
+   p.observed=s.day;l.done=Math.min(100000,l.done+1);l.favour=bounded(l.favour+(status==='late'?4:method==='delegated'?7:12),-40,40);
+  }else if(e.status!=='offered')l.favour=bounded(l.favour-3,-40,40);
+  l.next=Math.min(99990,s.day+3);b.operations=b.operations.filter(x=>x.id!==e.id);
+  const h={id:e.id,port:e.port,step:e.step,start:e.start,due:e.due,status,intel:e.intel,end,method};b.history.unshift(h);b.history=b.history.slice(0,24);return h;
+ }
+ function deliver(s,p){
+  const e=s.livingWorld?.operations.find(e=>e.port===p&&e.status==='accepted');
+  if(!e||s.day>e.due||!requirements(s,e))return null;
+  const t=spec(e),reward=personalReward(s,e);
+  if(t.kind==='cargo')s.cargo[t.good]-=t.qty;if(t.kind==='fund')s.cash-=t.amount;s.cash+=reward;
+  return {...settle(s,e,'completed','personal',s.day),reward,cost:t.kind==='fund'?t.amount:0,good:t.kind==='cargo'?t.good:null,qty:t.kind==='cargo'?t.qty:0};
+ }
+ function delegationPreview(s,id,kind){
+  const e=find(s,id);
+  if(!e||e.status!=='accepted'||s.day>e.due||!docked(s)||s.p!==0||!['navy','charter'].includes(kind))return null;
+  const t=spec(e);if(t.kind==='intel'||!requirements(s,e))return null;
+  const f=favour(s,e.port),fee=kind==='navy'?(f>=20?15:30):150,cost=fee+(t.kind==='fund'?t.amount:0);
+  if(s.cash<cost)return null;
+  const vessel=kind==='navy'&&(f>=12||s.standing>=35)?(s.prizes||[]).find(p=>p.status==='Settled'&&p.kind==='British merchant'&&['donate','supply'].includes(p.disposition)&&Number.isFinite(p.refitUntil)&&p.refitUntil<=s.day&&!openingBusy(s,p.id)&&!busy(s.livingWorld,p.id)):null;
+  if(kind==='navy'&&!vessel)return null;
+  return {kind,fee,cost,vesselId:vessel?.id??null,departed:s.day,arrival:s.day+3,risk:kind==='navy'?.1:.15};
+ }
+ function dispatch(s,id,kind,roll){
+  const a=delegationPreview(s,id,kind);if(!a||!Number.isFinite(roll)||roll<0||roll>=1)return null;
+  const e=find(s,id),t=spec(e);s.cash-=a.cost;if(t.kind==='cargo')s.cargo[t.good]-=t.qty;
+  e.status='delegated';e.assignment={kind,vesselId:a.vesselId,departed:a.departed,arrival:a.arrival,success:roll>=a.risk};return a;
+ }
+ function validateAssignments(s){
+  const b=s.livingWorld;if(!b)return;
+  for(const e of [...b.operations]){
+   if(e.status!=='delegated')continue;const a=e.assignment;
+   if(a.departed>s.day||(a.kind==='navy'&&(openingBusy(s,a.vesselId)||!(s.prizes||[]).some(p=>p.id===a.vesselId&&p.status==='Settled'&&p.kind==='British merchant'&&['donate','supply'].includes(p.disposition)&&Number.isFinite(p.refitUntil)&&p.refitUntil<=a.departed))))settle(s,e,'lost','delegated',s.day);
+  }
+ }
+ function advance(s){
+  const b=s.livingWorld,results=[];if(!b||!s.warMap)return results;enable(s);if(!b.enabled)return results;
+  for(const e of [...b.operations]){
+   if(e.status==='delegated'&&s.day>=e.assignment.arrival){const a=e.assignment,status=a.success?(a.arrival>e.due?'late':'completed'):'lost';results.push(settle(s,e,status,'delegated',a.arrival));}
+   else if(e.status!=='delegated'&&s.day>e.due)results.push(settle(s,e,'expired','personal',s.day));
+  }
+  const available=s.warMap.ports[1].control==='liberated'?ports:[1,2];
+  const candidates=available.filter(p=>b.local[p].next<=s.day&&!b.operations.some(e=>e.port===p)).sort((a,c)=>b.local[a].done-b.local[c].done||Number(openingSuccess(s,c))-Number(openingSuccess(s,a))||b.local[a].next-b.local[c].next||a-c);
+  for(const p of candidates){
+   if(b.operations.length>=2||s.day>99990||b.serial>=100000000)break;
+   const step=b.local[p].done%profiles[p].length,e={id:++b.serial,port:p,step,start:s.day,due:s.day+7,status:'offered',intel:false};
+   b.operations.push(e);results.push({...e,created:true});
+  }
+  return results;
+ }
+ return Object.freeze({profiles,fresh,hydrate,spec,favour,enable,permit,busy,canAccept,accept,intel,personalReward,requirements,deliver,delegationPreview,dispatch,validateAssignments,advance});
+}
+const LivingWorldRules=createLivingWorldRules();
+if(typeof module!=='undefined'&&module.exports)module.exports=LivingWorldRules;
+function recordRegionalOperation(result){
+ if(result.created){record('New regional report: '+ports[result.port]+' · '+LivingWorldRules.spec(result).name+' · due day '+result.due+'.');return;}
+ eventOnce('regional-operation-'+result.id,'Regional operation '+result.status,0);
+ logTransaction('RegionalOperation',{port:result.port,operation:result.id,outcome:result.status,method:result.method,total:(result.reward??0)-(result.cost??0)});
+ record(ports[result.port]+' · '+LivingWorldRules.spec(result).name+' · '+result.status+'.'+(result.reward?' Earned '+result.reward+' rdl.':''));
+}
+function advanceLivingWorld(){for(const result of LivingWorldRules.advance(s))recordRegionalOperation(result);}
+function settleRegionalOperation(port){const result=LivingWorldRules.deliver(s,port);if(result){recordRegionalOperation(result);advanceLivingWorld();}return result;}
+function livingWorldAction(a){
+ if(a==='living-reports'){if(LivingWorldRules.enable(s,true))advanceLivingWorld();return true;}
+ const match=/^living-(accept|navy|charter)-(\d+)$/.exec(a);if(!match)return false;
+ const id=Number(match[2]),kind=match[1];
+ if(kind==='accept'){
+  if(LivingWorldRules.accept(s,id)){const e=s.livingWorld.operations.find(x=>x.id===id);if(e.port!==s.p){dest=e.port;expeditionBook().destination=dest;}record('Accepted '+LivingWorldRules.spec(e).name+' at '+ports[e.port]+'.');}
+ }else if(LivingWorldRules.delegationPreview(s,id,kind)){
+  const plan=LivingWorldRules.dispatch(s,id,kind,random());if(plan){logTransaction('RegionalDelegation',{operation:id,vesselId:plan.vesselId,total:-plan.cost});record('Regional transport dispatched · day '+plan.arrival+' · '+plan.cost+' rdl.');}
+ }
+ return true;
+}
+function livingWorldPanel(away){
+ const b=s.livingWorld;if(!b)return '';
+ if(!b.enabled)return s.day>6?'<section><h2>Regional reports</h2>'+act('living-reports','Request new regional assignments',away,'btn-secondary')+'</section>':'';
+ const cards=b.operations.map(e=>{
+  const t=LivingWorldRules.spec(e),f=LivingWorldRules.favour(s,e.port),reward=LivingWorldRules.personalReward(s,e);
+  const req=t.kind==='cargo'?t.qty+' '+goods[t.good]+' crates':t.kind==='fund'?t.amount+' rdl. contribution':'Hail a neutral merchant reporting on '+ports[e.port]+' while at sea, then deliver the report';
+  const progress=e.status==='delegated'?'Allied transport due day '+e.assignment.arrival:e.status==='accepted'?'Accepted'+(t.kind==='intel'?(e.intel?' · report aboard':' · report needed'):''):'Available';
+  const controls=e.status==='offered'?act('living-accept-'+e.id,'Accept opportunity',away||!LivingWorldRules.canAccept(s,e.id),'btn-secondary'):
+   e.status==='accepted'&&t.kind!=='intel'?['navy','charter'].map(kind=>{
+    const plan=LivingWorldRules.delegationPreview(s,e.id,kind),fee=kind==='navy'?(f>=20?15:30):150;
+    return act('living-'+kind+'-'+e.id,(kind==='navy'?'Request navy':'Charter transport')+' · '+(fee+(t.kind==='fund'?t.amount:0))+' rdl.',away||!plan,'btn-secondary');
+   }).join(''):'';
+  return '<article class="event-strip"><div><strong>'+ports[e.port]+' — '+t.name+'</strong><p>'+t.stakeholder+' · favour '+f+' · '+progress+' · due day '+e.due+'</p><p>'+req+' · '+(reward?'Personal payment '+reward+' rdl.':'No personal payout')+'. '+(t.kind==='intel'?'Personal intelligence mission.':'Delegation takes 3 days; committed resources at risk, no personal payout.')+'</p>'+controls+'</div></article>';
+ });
+ const local=Object.keys(LivingWorldRules.profiles).map(p=>{const n=Number(p),templates=LivingWorldRules.profiles[p],done=b.local[p].done;return '<li><strong>'+ports[n]+'</strong> · '+Math.min(done,templates.length)+'/'+templates.length+' local objectives · favour '+LivingWorldRules.favour(s,n)+' · '+templates.map((t,i)=>(done>i?'✓ ':'○ ')+t.name).join(' → ')+'</li>';}).join('');
+ const history=b.history.slice(0,5).map(e=>'<li>Day '+e.end+' · '+ports[e.port]+' · '+LivingWorldRules.spec(e).name+' · '+e.status+' ('+e.method+')</li>').join('');
+ return '<section aria-label="Living world"><h2>Regional opportunities</h2><p>Trusted captains (favour 12+) receive 10 rdl. extra on paid contracts and can request available donated merchant support; favour 20+ reduces naval fees. Requests depart Copenhagen. Crown standing 35 also unlocks naval requests.</p>'+cards.join('')+'<details><summary>Local harbour campaigns</summary><ul>'+local+'</ul></details><details><summary>Recent regional outcomes</summary><ul>'+history+'</ul></details></section>';
+}

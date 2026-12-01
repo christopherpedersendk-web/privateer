@@ -80,7 +80,7 @@ function advanceNationalCampaign(){
   }
   if(s.day>=war.nextSupport){
     war.nextSupport=s.day+fleetSupportInterval;
-    const fleet=regionalFleet().filter(p=>!OpeningRules.vesselBusy(s.openingOperations,p.id));
+    const fleet=regionalFleet().filter(p=>!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
     if(fleet.length){
       const target=Object.keys(harbourProfiles).map(Number)
         .filter(id=>strategicPort(id).control!=='liberated')
@@ -97,7 +97,7 @@ function advanceNationalCampaign(){
   }
   if(war.threat&&s.day>=war.threat.due){
     const target=strategicPort(war.threat.port);
-    const defended=target.support>=65||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id));
+    const defended=target.support>=65||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
     if(!defended)target.supplies=Math.max(0,target.supplies-12);
     target.observed=s.day;
     record(defended?'Danish forces repelled the raid on '+ports[war.threat.port]+'.':

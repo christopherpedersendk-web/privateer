@@ -95,7 +95,10 @@ function rememberHail(c) {
   s.reports[[location,good,s.day,c.id].join('/')]=report;
   tip=c.name+' reports '+goods[good]+' at '+report.ask+' rdl. in '+ports[location]+'. Dated report saved in Market.';
   if(c.kind!=='Neutral merchant')tip+=' Hostile contact.';
-  if(c.kind==='Neutral merchant')expeditionEvidence('intelligence');
+  if(c.kind==='Neutral merchant'){
+    expeditionEvidence('intelligence');
+    if(LivingWorldRules.intel(s,location))record('Regional intelligence obtained for '+ports[location]+'.');
+  }
   record(tip);
 }
 function crownAlerts() {

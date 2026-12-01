@@ -34,9 +34,9 @@ function liberationReady(port,id=liberationPort){
 function hasRegionalOperations(map=s.warMap){
   return map?.ports[liberationPort]?.control==='liberated';
 }
-function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations){
+function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld){
   const port=map?.ports[id];
-  return port?.control==='blockaded'||(id===2&&port?.control==='contested'&&OpeningRules.goldPass(opening))||(hasRegionalOperations(map)&&
+  return port?.control==='blockaded'||(id===2&&port?.control==='contested'&&(OpeningRules.goldPass(opening)||LivingWorldRules.permit(living,2)))||(hasRegionalOperations(map)&&
     ['contested','military'].includes(port?.control));
 }
 function newWarMap(){
@@ -97,7 +97,7 @@ function blockadeEntry(port,approach='channel'){
   if(!covertApproachAvailable(port))return false;
   if(!s.voyage||s.fight||s.smuggle||s.harbour)return true;
   strategic.observed=s.day;
-  const earlyGold=port===2&&!hasRegionalOperations()&&OpeningRules.goldPass(s.openingOperations);
+  const earlyGold=port===2&&!hasRegionalOperations()&&(OpeningRules.goldPass(s.openingOperations)||LivingWorldRules.permit(s.livingWorld,2));
   const cargo=earlyGold?0:s.cargo[recoveryCargo(port)];
   startSmuggleRun({port,approach,grain:Math.min(6,cargo),
     liberation:(port===liberationPort||hasRegionalOperations())&&liberationReady(strategic,port)&&cargo>=harbourProfiles[port].finalCargo});
@@ -112,17 +112,19 @@ function finishBlockadeRun(mission,success,msg){
   port.observed=s.day;
   if(!success){record(msg+' Returned to open water.');return;}
   // Early gold rendezvous is a covert landing only, never ordinary harbour access.
-  const earlyGold=mission.port===2&&!hasRegionalOperations()&&OpeningRules.goldPass(s.openingOperations);
+  const earlyGold=mission.port===2&&!hasRegionalOperations()&&(OpeningRules.goldPass(s.openingOperations)||LivingWorldRules.permit(s.livingWorld,2));
   if(earlyGold){
     settleOpeningOperation('gold',2);
+    settleRegionalOperation(2);
     record('Resistance rendezvous complete. Return to open water; Aarhus remains isolated.');return;
   }
   const relief=mission.port===1?settleOpeningOperation('storm',1):null;
   if(mission.port===2)settleOpeningOperation('gold',2);
+  const regional=settleRegionalOperation(mission.port);
   const good=recoveryCargo(mission.port);
   const liberates=mission.liberation&&liberationReady(port,mission.port)&&
     s.cargo[good]>=harbourProfiles[mission.port].finalCargo;
-  const grain=Math.min(Math.max(0,mission.grain-(relief?.grain??0)),s.cargo[good]);
+  const grain=Math.min(Math.max(0,mission.grain-(relief?.grain??0)-(regional?.good===good?regional.qty:0)),s.cargo[good]);
   s.cargo[good]-=grain;
   port.supplies=Math.min(100,port.supplies+grain*5);
   port.resistance=Math.min(100,port.resistance+grain*4);
@@ -193,7 +195,7 @@ function admiraltyFleet(away){
         'Recover '+prizeStoresRecovery(prize).reduce((sum,n)=>sum+n,0)+' rounds for the brig',away||s.p!==0):'')+
       Object.entries(fleetAssignments).filter(([id])=>eligibleFleetAssignment(prize,id))
         .map(([id,assignment])=>act('fleet-'+id+'-'+index,assignment.label,away||s.p!==0)).join(''):'';
-    return '<p>'+sysEsc(prize.name)+' · '+state+(OpeningRules.vesselBusy(s.openingOperations,prize.id)?' · Assigned to coastal operation':'')+'</p>'+actions;
+    return '<p>'+sysEsc(prize.name)+' · '+state+((OpeningRules.vesselBusy(s.openingOperations,prize.id)||LivingWorldRules.busy(s.livingWorld,prize.id))?' · Assigned to coastal operation':'')+'</p>'+actions;
   }).join('');
 }
 function fleetDisposition(action){

@@ -59,7 +59,7 @@ function createOpeningRules(){
     return true;
   }
   function vesselBusy(book,id){return !!book&&ids.some(key=>book[key]?.status==='delegated'&&book[key]?.assignment?.vesselId===id);}
-  function eligibleVessel(state,p){return p?.status==='Settled'&&p.kind==='British merchant'&&['donate','supply'].includes(p.disposition)&&Number.isFinite(p.refitUntil)&&p.refitUntil<=state.day&&!vesselBusy(state.openingOperations,p.id);}
+  function eligibleVessel(state,p){return p?.status==='Settled'&&p.kind==='British merchant'&&['donate','supply'].includes(p.disposition)&&Number.isFinite(p.refitUntil)&&p.refitUntil<=state.day&&!vesselBusy(state.openingOperations,p.id)&&!state.livingWorld?.operations?.some(e=>e.status==='delegated'&&e.assignment?.vesselId===p.id);}
   function delegationPreview(state,id,kind){
     if(!known(id)||!Object.hasOwn(delegationCosts,kind)||state.openingOperations?.[id]?.status!=='accepted'||state.p!==0||state.voyage||state.fight||state.harbour||state.smuggle)return null;
     const spec=specs[id],fee=delegationCosts[kind];
@@ -183,6 +183,7 @@ function settleOpeningOperation(id,port){
   eventOnce('opening-'+id,'Opening operation '+result.status,result.reward);
   logTransaction('OpeningOperation',{port,operation:id,quantity:result.grain+result.timber,total:result.reward});
   record((id==='storm'?'Helsingør relief delivered':'Aarhus resistance gold handed over')+' · '+result.reward+' rdl. · '+(result.late?'late':'on time')+'.');
+  advanceLivingWorld();
   return result;
 }
 function openingOperationsPanel(away){
