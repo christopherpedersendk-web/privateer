@@ -1593,4 +1593,4 @@ td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .contact-options small { flex: 1 0 100%; }
 
 /* F3.1 shared-space and goal controls */
-.refit-tools,.goal-select{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.5rem 0}.ship-maintenance,.harbour-goal{padding:.75rem;border:1px solid #8e7858;border-radius:.45rem;margin:.5rem 0}.harbour-goal li,.ship-maintenance li{margin:.25rem 0}.refit-status{font-weight:600}.refit-tools button,.goal-select button{white-space:normal}
+.refit-tools,.goal-select{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.5rem 0}.ship-maintenance,.harbour-goal{padding:.75rem;border:1px solid #8e7858;border-radius:.45rem;margin:.5rem 0}.harbour-goal li,.ship-maintenance li{margin:.25rem 0}.refit-status,.refit-space{font-weight:600}.refit-tools button,.goal-select button{white-space:normal}

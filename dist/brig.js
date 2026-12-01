@@ -91,7 +91,7 @@ function brigPanel(away){
     'Next hull: '+ShipLayoutRules.tiers[s.brig.tier+1]+' SSU. Requires '+(s.brig.tier===0?'the first harbour liberation.':'the Reborn Fleet achievement.');
   return '<h2>'+commandText(s.commission?.shipName??'Brig layout')+'</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
     '<p>'+mountedGuns()+' mounted guns · '+effectiveGuns()+' per broadside · '+s.crew+'/'+current.capacity.crew+' sailors · '+supplyDays()+' days of provisions.</p>'+
-schematic+'<p class="refit-status" role="status">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
+    schematic+'<p class="refit-space" aria-live="polite">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
     '<p>'+Object.entries({merchant:'Preview merchant',blockadeRunner:'Preview blockade runner',privateer:'Preview privateer'})
       .map(([preset,label])=>act('brig-preset-'+preset,label,false)).join('')+'</p>'+
     '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed (SSU)</th><th>Adjust / lock</th></tr></thead><tbody>'+

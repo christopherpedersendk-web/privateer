@@ -108,3 +108,6 @@ Merged GUI PR16 commit 4ed95df9695fb521f3886b521ec44fc9dd4140aa into the Release
 
 ### F3.1 integration follow-up
 Tracked harbour is now separate from sailing destination and validated on save hydration; tracking does not reroute the ship. Goal panel uses actual local/initial mission actions, legal access and manifest previews, with explicit disabled reason for closed harbours. Refit balancing reports both freed space and any remaining deficit, supports a separate balance-proposal action and clears stale adjustments after settlement. Added a goal tracking/authorisation regression. Combined candidate still requires full CI and independent usability verification.
+
+### Combined browser regression correction
+The first combined merge candidate f5aeb7f completed Node/simulation successfully and 125/126 browser tests. The GUI regression failed because two paragraphs had the same `.refit-status` class. Separate the live space summary (`refit-space`) from the canonical validation status (`refit-status`); retain original assertions and all gameplay constraints. Full combined CI must pass on the corrected head. Historical P0-only candidate 59da3ad passed both CI jobs before the GUI merge.
