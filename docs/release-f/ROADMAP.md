@@ -99,3 +99,6 @@ The corrected scouting commit 5aadba2 passed hosted Node/simulation CI (run 4663
 
 ### F3 browser cargo-conservation correction
 The earlier browser run 46634771348 completed 120/121: actual early liberation retained four grain crates after final relief and expansion, contrary to the test's hardcoded empty hold. The normal-control test now tracks the starting 22 crates minus actual blockade manifests, checks inventory after every run and after save/reload; council relief and paid expansion still must complete. No gameplay or threshold changes and no state injection. Node/simulation job passed for both 5aadba2 and 7e16f14 (including new crisis and reconnaissance regressions). Latest full CI pending.
+
+### F3.1 P0 implementation checkpoint
+M31A live SSU proposal, selectable reserve, explicit automatic reallocation bounded by actual load, module locks, preview at sea, and unchanged atomic confirm. M31B unified repair/partial-budget quote uses actual local rates, immediate service; legacy controls preserved only for non-modular mode. M31C selected harbour goal, actual threshold/manifest/paid covert route, local mission and Admiralty navigation, and lawful no-payment supplies at a liberated berth. These are first implementation slices; independent C21–C23 UX/normal-control verification, PR16 reconciliation and full regression required. M32 remains planned.

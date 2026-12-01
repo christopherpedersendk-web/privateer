@@ -77,6 +77,37 @@ function warMapJournal(){
     s.warMap.ports.map((port,index)=>'<li>'+campaignPortIcons[port.control]+' '+ports[index]+' · '+campaignPortLabels[port.control]+
       ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
 }
+function harbourGoalTarget(){return harbourProfiles[dest]?dest:harbourProfiles[s.p]?s.p:liberationPort;}
+function harbourGoalsPanel(away){
+  if(!s.warMap)return '';
+  const id=harbourGoalTarget(),p=strategicPort(id),goal=harbourProfiles[id],good=recoveryCargo(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id),free=p.control==='liberated';
+  const measures=[['Supplies',p.supplies,goal.supplies,false],['Resistance',p.resistance,goal.resistance,false],['Danish support',p.support,goal.support,false],['British presence',p.presence,goal.presence,true]];
+  const rows=measures.map(([label,value,target,lower])=>'<li><strong>'+label+'</strong> '+value+' / '+(lower?'maximum ':'')+target+' · '+((lower?value<=target:value>=target)?'Ready':lower?'Reduce by '+(value-target):'Need '+(target-value))+'</li>').join('');
+  const quantity=Math.min(6,s.cargo[good]),canDonate=!away&&s.p===id&&free&&quantity>0&&p.supplies<100;
+  const recommendation=free?'Harbour liberated. Local contracts and voluntary relief remain available.':ready?'Final liberation: carry at least '+goal.finalCargo+' '+goods[good].toLowerCase()+' crates and complete the blockade landing.':!covertApproachAvailable(id)?'Obtain a local commission or other authorised access first.': 'Carry '+goods[good].toLowerCase()+' to the covert landing; paid supply deliveries improve readiness.';
+  return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),away)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><ul>'+rows+'</ul>'+
+   (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
+   '<h3>Next action</h3><p>'+recommendation+'</p><p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
+   (free?act('goal-donate-'+id,'Donate '+quantity+' '+goods[good].toLowerCase()+' · no payment',!canDonate,'btn-primary')+
+    (canDonate?'<p>Improves supplies by up to '+quantity*4+'.</p>':'<p>Donate only while berthed here with cargo and unmet supply needs.</p>'):
+    act('goal-plan-'+id,ready?'Plan final liberation':'Plan supply delivery',away||s.p===id,'btn-primary'))+
+   act('goal-market','Acquire supplies',away)+act('goal-journal','Local missions and alternatives',false)+act('goal-admiralty','Prize donation and naval assistance',false)+'</section>';
+}
+function harbourGoalAction(a){
+  const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
+  if(a==='goal-market'){tab='Market';return true;}
+  if(a==='goal-journal'){tab='Journal';return true;}
+  if(a==='goal-admiralty'){tab='Crown';return true;}
+  if(!match)return false;
+  const id=Number(match[2]);if(!s.warMap||!harbourProfiles[id]||s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(match[1]==='track'||match[1]==='plan'){dest=id;expeditionBook().destination=id;if(match[1]==='plan')tab='Chart';return true;}
+  const p=strategicPort(id),good=recoveryCargo(id);
+  if(s.p!==id||p.control!=='liberated'||p.supplies>=100)return true;
+  const count=Math.min(6,s.cargo[good],Math.ceil((100-p.supplies)/4));if(!count)return true;
+  const before=p.supplies;s.cargo[good]-=count;p.supplies=Math.min(100,p.supplies+count*4);p.observed=s.day;
+  logTransaction('HarbourDonation',{port:id,good,quantity:count,total:0});
+  record('Donated '+count+' '+goods[good].toLowerCase()+' at '+ports[id]+' · supplies '+before+' → '+p.supplies+' · no payment.');return true;
+}
 function harbourReadiness(id,port){
   const goal=harbourProfiles[id];
   if(port.control==='liberated')return ' · Open to ordinary traffic'+

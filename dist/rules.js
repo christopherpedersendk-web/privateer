@@ -142,12 +142,31 @@ function repairCost(part) {
   const missing=part==='hull'?maxHull()-s.hull:100-s.rigging;
   return Math.ceil(Math.min(25,Math.max(0,missing))*portMod().repairRate);
 }
+function maintenanceQuote(budget=Infinity) {
+  const rate=portMod().repairRate, start=budget;
+  const allocate=(missing,unit)=>{
+    const amount=Math.max(0,missing);
+    const points=Number.isFinite(budget)?Math.min(amount,Math.max(0,Math.floor(budget/unit))):amount;
+    const cost=Math.ceil(points*unit);budget-=cost;return {points,cost};
+  };
+  const rigging=allocate(100-s.rigging,rate),hull=allocate(maxHull()-s.hull,rate),guns=allocate(s.damagedGuns,8);
+  return {rigging,hull,guns,total:rigging.cost+hull.cost+guns.cost};
+}
+function maintenancePanel(away){
+  const quote=maintenanceQuote(),partial=maintenanceQuote(s.cash);
+  const line=(name,value,max,q)=>'<li><strong>'+name+'</strong> '+Math.round(value)+'/'+max+' · '+q.cost+' rdl. to restore</li>';
+  return '<section class="ship-maintenance"><h2>Ship maintenance</h2><ul>'+line('Hull',s.hull,maxHull(),quote.hull)+line('Rigging',s.rigging,100,quote.rigging)+line('Serviceable guns',mountedGuns()-s.damagedGuns,mountedGuns(),quote.guns)+'</ul><p>Full restoration · '+quote.total+' rdl. · immediate yard service.</p>'+
+    act('repairAll','Repair ship · '+quote.total+' rdl.',away||!quote.total||s.cash<quote.total,'btn-primary')+
+    (away?'<p>Dock to repair the ship.</p>':!quote.total?'<p>Ship is fully repaired.</p>':s.cash<quote.total?'<p>Insufficient funds for full restoration.</p><details><summary>Partial repair</summary><p>Rigging first, then hull, then guns. Restore '+Math.round(partial.rigging.points)+' rigging, '+Math.round(partial.hull.points)+' hull and '+partial.guns.points+' guns for '+partial.total+' rdl.</p>'+act('repairPartial','Repair within budget · '+partial.total+' rdl.',!partial.total)+'</details>':'')+'</section>';
+}
+function partialMaintenance(){
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  const q=maintenanceQuote(s.cash);if(!q.total||q.total>s.cash)return true;
+  s.cash-=q.total;s.rigging=Math.min(100,s.rigging+q.rigging.points);s.hull=Math.min(maxHull(),s.hull+q.hull.points);s.damagedGuns=Math.max(0,s.damagedGuns-q.guns.points);
+  logTransaction('PartialRepair',{total:q.total});record('Partial ship repair · '+q.total+' rdl.');return true;
+}
 function fullRefitCost() {
-  const rate=portMod().repairRate;
-  const hullFee=Math.ceil(Math.max(0,maxHull()-s.hull)*rate);
-  const rigFee=Math.ceil(Math.max(0,100-s.rigging)*rate);
-  const gunFee=s.damagedGuns*8;
-  return hullFee+rigFee+gunFee;
+  return maintenanceQuote().total;
 }
 function fullRefit() {
   if(s.voyage||s.fight||s.smuggle||s.harbour)return false;
@@ -376,6 +395,7 @@ function progressionPanel(tab,away) {
   if(tab==='Armoury'&&s.brig)return '<p>'+mountedGuns()+' mounted guns, '+effectiveGuns()+' usable per broadside. '+s.brig.layout.magazine*32+' rounds of shared storage. Visit the Shipyard to change the battery.</p>';
   if(tab==='Armoury')return '<h3>Gun deck · '+s.cannons+'/32 mounted cannons</h3><p>'+effectiveGuns()+' usable per broadside · '+s.damagedGuns+' damaged. Three sailors serve each firing gun. Shot locker capacity '+BALANCE.ammoCap+' rounds per type.</p>'+act('guns',nextGunTier()?'Fit '+nextGunTier()+' total guns · '+gunCost()+' rdl.':'Fully armed',away||!nextGunTier()||s.cash<gunCost());
   if(tab==='Shipyard'){
+    if(s.brig)return '';
     const refit=fullRefitCost();
     return '<p>Rigging '+Math.round(s.rigging)+'% · damaged guns '+s.damagedGuns+' ('+portInfo[s.p].faction+' yard rates)</p>'+act('repairRig','Repair sails · '+repairCost('rigging')+' rdl.',away||s.rigging>=100||s.cash<repairCost('rigging'))+act('repairGuns','Repair 2 guns · up to 16 rdl.',away||!s.damagedGuns||s.cash<Math.min(2,s.damagedGuns)*8)+(refit>0?act('repairAll','Full refit · '+refit+' rdl.',away||s.cash<refit):'');
   }

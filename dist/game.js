@@ -83,7 +83,8 @@ function tabBadge(t){
 function quickPrepStrip(){
   const btns=[];
   const needHull=Math.round(s.hull)<maxHull(),needRig=Math.round(s.rigging)<100;
-  if(needHull||needRig){
+  if(s.brig){const total=fullRefitCost();if(total)btns.push(act('repairAll','Repair ship · '+total+' rdl.',s.cash<total,'btn-secondary'));}
+  else if(needHull||needRig){
     const rc=needHull&&typeof repairCost==='function'?repairCost('hull'):0;
     const rg=needRig&&typeof repairCost==='function'?repairCost('rigging'):0;
     if(needHull)btns.push(act('repair','Refit hull · '+rc+' rdl.',s.cash<rc,'btn-secondary'));
@@ -140,11 +141,12 @@ function updateCommandSettings(){
 function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
 if(tab==='Credits'){el('panel').replaceChildren(el('credits').content.cloneNode(true));GameAudio.syncControls();return}
 let content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
-if(tab==='Market'&&!f)content+=openingOperationsPanel(false)+livingWorldPanel(false)+harbourReliefPanel()+portConditionStrip()+quickPrepStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
+if(tab==='Market'&&!f)content+=harbourGoalsPanel(false)+openingOperationsPanel(false)+livingWorldPanel(false)+harbourReliefPanel()+portConditionStrip()+quickPrepStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
 if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>'+desc[i]+'. '+act('ammo'+i,'Buy '+ammoPacks[i]+' · '+cost[i]+' rdl.',f||s.cash<cost[i]||ammoRoom(i)<ammoPacks[i],'btn-buy')+'</p>').join('');
-if(tab==='Shipyard')content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
+if(tab==='Shipyard'&&s.brig)content+=maintenancePanel(!!f);
+if(tab==='Shipyard'&&!s.brig)content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
-if(tab==='Chart')content=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+expeditionPlanner()+warMapJournal()+campaignConclusion();
+if(tab==='Chart')content=harbourGoalsPanel(!!f)+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+expeditionPlanner()+warMapJournal()+campaignConclusion();
 if(tab==='Journal')content+=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+commissionJournal()+campaignChapters()+expeditionHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';

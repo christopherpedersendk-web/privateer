@@ -44,6 +44,16 @@ function createShipLayoutRules() {
     if(load.damagedGuns>caps.guns)return fail('Resolve removed damaged guns');
     return {...report,usableBroadside:Math.min(Math.floor((caps.guns-load.damagedGuns)/2),Math.floor(load.crew/3))};
   }
+  function rebalance(tier,layout,load,reserve='cargo',locked=[],changed=null) {
+    const next={...layout};
+    const min={cargo:load.cargo,berths:Math.max(3,Math.ceil(load.crew/2)),officerCabins:load.officers,provisions:Math.max(1,Math.ceil(load.food/3)),magazine:Math.max(next.guns?1:0,Math.ceil(load.ammo/32))};
+    const used=keys.reduce((sum,k)=>sum+next[k]*costs[k],0), deficit=used-tiers[tier];
+    if(deficit<=0)return {layout:next,adjustment:null,deficit:0};
+    if(!own(min,reserve)||changed===reserve||locked.includes(reserve))return {layout:next,adjustment:null,deficit};
+    const remove=Math.min(Math.max(0,next[reserve]-min[reserve]),Math.ceil(deficit/costs[reserve]));
+    next[reserve]-=remove;
+    return {layout:next,adjustment:remove?{module:reserve,quantity:remove,space:remove*costs[reserve]}:null,deficit:Math.max(0,deficit-remove*costs[reserve])};
+  }
   function previewRefit(tier,current,proposed,load) {
     const before=validateLoad(tier,current,load);
     if(!before.ok)return {ok:false,reason:'Current layout: '+before.reason};
@@ -61,7 +71,7 @@ function createShipLayoutRules() {
       ?{ok:true,nextTier:tier+1,nextSpace:tiers[tier+1],requirement}
       :{ok:false,reason:'Story achievement required',requirement};
   }
-  return Object.freeze({tiers,costs,gunLimits,preset,inspect,validateLoad,previewRefit,expansionEligibility});
+  return Object.freeze({tiers,costs,gunLimits,preset,inspect,validateLoad,rebalance,previewRefit,expansionEligibility});
 }
 function createCampaignFoundation(shipRules) {
   'use strict';

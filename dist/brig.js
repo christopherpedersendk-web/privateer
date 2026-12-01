@@ -4,6 +4,9 @@ const refitModules={
   sailingFit:'Improved rigging',reinforcement:'Hull reinforcement',surgery:'Surgery'
 };
 let refitDraft=null;
+let refitAuto=true,refitReserve='cargo',refitLocks=new Set(),refitAdjustment=null;
+function refitSpace(layout){return Object.entries(ShipLayoutRules.costs).reduce((sum,[key,cost])=>sum+layout[key]*cost,0);}
+function refitSettings(){return '<div class="refit-tools"><strong>Space allocation</strong> '+act('brig-auto','Auto-balance: '+(refitAuto?'ON':'OFF'))+'<span> Reserve: </span>'+['cargo','berths','provisions','magazine','officerCabins'].map(key=>act('brig-reserve-'+key,refitModules[key]+(refitReserve===key?' ✓':''),false,refitReserve===key?'active':'')).join('')+'</div>';}
 function newBrig(){
   return {version:1,tier:0,layout:ShipLayoutRules.preset('merchant')};
 }
@@ -42,6 +45,7 @@ function refitButton(direction,key,symbol,label,disabled){
 function brigPanel(away){
   const {proposed,fee,days,...report}=currentRefit();
   const current=ShipLayoutRules.inspect(s.brig.tier,s.brig.layout);
+  const allocated=refitSpace(proposed),free=ShipLayoutRules.tiers[s.brig.tier]-allocated;
   const preview=report.ok
     ?report.after.used+'/'+report.after.total+' SSU allocated · '+report.after.free+' free · '+report.before.usableBroadside+' → '+report.after.usableBroadside+' usable guns per broadside.'
     :report.reason;
@@ -69,14 +73,14 @@ function brigPanel(away){
     .map(([label,space,kind])=>'<span class="brig-'+kind+'" style="flex-grow:'+space+'">'+space+'</span>').join('')+'</div>'+
     '<ul class="brig-legend">'+deck.map(([label,space,kind])=>'<li class="brig-'+kind+'">'+label+' '+space+'</li>').join('')+'</ul>';
   return '<h2>Brig layout</h2><p>Hull tier '+(s.brig.tier+1)+' · '+current.used+'/'+current.total+' SSU allocated · '+current.free+' free.</p>'+
-    schematic+'<p>Structure and captain’s cabin occupy 24 SSU.</p>'+
+    schematic+'<p class="refit-status" role="status">Proposed '+allocated+'/'+current.total+' SSU · '+(free>=0?free+' free':(-free)+' over capacity')+'. '+(refitAdjustment?refitAdjustment:'')+'</p>'+refitSettings()+
     '<p>'+Object.entries({merchant:'Preview merchant',blockadeRunner:'Preview blockade runner',privateer:'Preview privateer'})
-      .map(([preset,label])=>act('brig-preset-'+preset,label,away)).join('')+'</p>'+
-    '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed</th><th>Adjust</th></tr></thead><tbody>'+
-    Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+'</td><td>'+
-      refitButton('less',key,'−','Remove '+label,away||!proposed[key])+refitButton('more',key,'+','Add '+label,away||proposed[key]>=current.total)+'</td></tr>').join('')+
+      .map(([preset,label])=>act('brig-preset-'+preset,label,false)).join('')+'</p>'+
+    '<table><thead><tr><th>Module</th><th>Installed</th><th>Proposed (SSU)</th><th>Adjust / lock</th></tr></thead><tbody>'+
+    Object.entries(refitModules).map(([key,label])=>'<tr><th scope="row">'+label+'</th><td>'+s.brig.layout[key]+'</td><td>'+proposed[key]+' ('+(proposed[key]*ShipLayoutRules.costs[key])+')</td><td>'+
+      refitButton('less',key,'−','Remove '+label,refitLocks.has(key)||!proposed[key])+refitButton('more',key,'+','Add '+label,refitLocks.has(key)||proposed[key]>=current.total)+act('brig-lock-'+key,refitLocks.has(key)?'Unlock':'Lock')+'</td></tr>').join('')+
     '</tbody></table><p>'+preview+'</p>'+comparison+'<p>'+fee+' rdl. · '+days+' days.</p>'+
-    act('brig-reset','Reset proposal',away||!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
+    act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee)+
     (expansion?'<h3>Expand the brig</h3><p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'')+
     '<h3>Make room for a refit</h3>'+
     act('brig-release','Discharge one sailor',away||s.crew<=6)+act('brig-unload-food','Unload six sacks',away||s.grain===0)+
@@ -84,7 +88,13 @@ function brigPanel(away){
 }
 function brigAction(action){
   if(!action.startsWith('brig-'))return action==='guns'||/^fit[0-2]$/.test(action)||action.startsWith('masterRefit-');
-  if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(action==='brig-auto'){refitAuto=!refitAuto;return true;}
+  const reserve=/^brig-reserve-(cargo|berths|provisions|magazine|officerCabins)$/.exec(action);
+  if(reserve){refitReserve=reserve[1];return true;}
+  const lock=/^brig-lock-([a-zA-Z]+)$/.exec(action);
+  if(lock&&Object.hasOwn(refitModules,lock[1])){if(refitLocks.has(lock[1]))refitLocks.delete(lock[1]);else refitLocks.add(lock[1]);return true;}
+  const previewOnly=/^brig-(preset|reset|more|less)(?:-|$)/.test(action);
+  if(!previewOnly&&(s.voyage||s.fight||s.smuggle||s.harbour))return true;
   if(action==='brig-expand'){
     const expansion=expansionOffer();
     if(!expansion?.affordable)return true;
@@ -111,10 +121,12 @@ function brigAction(action){
   }
   const preset=/^brig-preset-(merchant|blockadeRunner|privateer)$/.exec(action);
   if(preset){
-    refitDraft={base:s.brig,layout:ShipLayoutRules.preset(preset[1])};
+    const layout=ShipLayoutRules.preset(preset[1]);for(const key of refitLocks)layout[key]=currentRefit().proposed[key];
+    const balanced=refitAuto?ShipLayoutRules.rebalance(s.brig.tier,layout,shipLoad(s),refitReserve,[...refitLocks]):{layout};
+    refitDraft={base:s.brig,layout:balanced.layout};refitAdjustment=balanced.adjustment?'Reserve adjusted: '+refitModules[balanced.adjustment.module]+' −'+balanced.adjustment.quantity+'.':null;
     return true;
   }
-  if(action==='brig-reset'){refitDraft=null;return true;}
+  if(action==='brig-reset'){refitDraft=null;refitAdjustment=null;return true;}
   if(action==='brig-release'&&s.crew>6){s.crew--;record('One sailor discharged in port.');return true;}
   if(action==='brig-unload-food'&&s.grain>0){
     s.grain=Math.max(0,s.grain-6);record('Provisions unloaded in port.');return true;
@@ -126,10 +138,13 @@ function brigAction(action){
   const change=/^brig-(more|less)-([a-zA-Z]+)$/.exec(action);
   if(change&&Object.hasOwn(refitModules,change[2])){
     const [,direction,key]=change;
+    if(refitLocks.has(key))return true;
     const layout={...currentRefit().proposed};
     const amount=key==='guns'?2:1;
     layout[key]=Math.max(0,Math.min(ShipLayoutRules.tiers[s.brig.tier],layout[key]+(direction==='more'?amount:-amount)));
-    refitDraft={base:s.brig,layout};
+    const balanced=refitAuto?ShipLayoutRules.rebalance(s.brig.tier,layout,shipLoad(s),refitReserve,[...refitLocks],key):{layout};
+    refitDraft={base:s.brig,layout:balanced.layout};
+    refitAdjustment=balanced.adjustment?'Automatically freed '+balanced.adjustment.space+' SSU from '+refitModules[balanced.adjustment.module]+'. Review before confirming.':balanced.deficit?'Need '+balanced.deficit+' more SSU: reduce a module or select an unlocked reserve.':null;
   }
   return true;
 }

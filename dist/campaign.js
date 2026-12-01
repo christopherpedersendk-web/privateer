@@ -104,6 +104,8 @@ function campaignAction(a){
   if(a==='advance')return takeAdmiraltyAdvance();
   if(a==='payDebt')return payAdmiraltyDebt();
   if(a==='repairAll')return fullRefit();
+  if(a==='repairPartial')return partialMaintenance();
+  if(harbourGoalAction(a))return true;
   if(a==='restock')return restockProvisions();
   const mod=typeof portMod==='function'?portMod():{hireCost:16,rationCost:9};
   let i=+a.slice(-1);

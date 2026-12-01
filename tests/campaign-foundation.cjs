@@ -505,3 +505,6 @@ test('restored regional ports specialise through normal stock and recruitment ru
       s.stock[7][2]===initial[7][2]+8&&s.stock[3].join()===initial[3].join()
   `),true);
 });
+
+test('capacity-aware refit reserves cargo without exceeding the occupied manifest',()=>{const game=createGame();assert.equal(game.run(`s=fresh({modular:true});refitDraft=null;refitAuto=true;refitReserve='cargo';refitLocks.clear();s.cargo[0]=29;brigAction('brig-more-guns');const blocked=!currentRefit().ok&&s.brig.layout.guns===8;brigAction('brig-reset');s.cargo[0]=0;brigAction('brig-more-guns');const p=currentRefit();blocked&&p.ok&&p.proposed.guns===10&&p.proposed.cargo===28&&s.brig.layout.cargo===32`),true);});
+test('unified repair and legal donation settle actual resources once',()=>{const game=createGame();assert.equal(game.run(`s=fresh({modular:true});s.hull=75;s.rigging=50;s.damagedGuns=2;const quote=fullRefitCost();campaignAction('repairAll');campaignAction('repairAll');const repaired=s.hull===100&&s.rigging===100&&s.damagedGuns===0&&s.cash===300-quote;s.p=1;strategicPort(1).control='liberated';strategicPort(1).supplies=90;s.cargo[0]=6;harbourGoalAction('goal-donate-1');harbourGoalAction('goal-donate-1');repaired&&s.cargo[0]===3&&strategicPort(1).supplies===100&&s.cash===300-quote`),true);});
