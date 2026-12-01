@@ -10,7 +10,7 @@ function newBrig(){
 function shipLoad(state){
   return {
     crew:state.crew,officers:state.officers.length,food:state.grain,
-    cargo:state.cargo.reduce((sum,n)=>sum+n,0),ammo:state.ammo.reduce((sum,n)=>sum+n,0),
+    cargo:OpeningRules.cargoCount(state),ammo:state.ammo.reduce((sum,n)=>sum+n,0),
     damagedGuns:state.damagedGuns
   };
 }

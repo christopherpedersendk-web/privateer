@@ -4,7 +4,7 @@
   "private": true,
   "description": "Kattegat Privateer — buildless HTML5 Canvas 2D sailing and privateering game",
   "scripts": {
-    "test": "node --test tests/acceptance.cjs tests/audio.cjs tests/edge-cases.cjs tests/balance.cjs tests/campaign-foundation.cjs tests/field-rigging.cjs && node tests/baseline.cjs",
+    "test": "node --test tests/acceptance.cjs tests/audio.cjs tests/edge-cases.cjs tests/balance.cjs tests/campaign-foundation.cjs tests/field-rigging.cjs tests/opening-operations.cjs && node tests/baseline.cjs",
     "test:e2e": "playwright test",
     "serve": "node tests/serve-dist.cjs"
   },

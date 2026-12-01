@@ -11,7 +11,7 @@ const GameSave = (() => {
     return out;
   }
   function fresh(stock, options) {
-    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
+    return {schemaVersion,commission:CampaignFoundation.commission(options),brig:options?.modular?newBrig():null,warMap:options?.modular?newWarMap():null,openingOperations:options?.modular?OpeningRules.fresh():null,edition:3,progressionEdition:1,p:0,day:1,clock:0,cash:300,debt:0,hull:100,rigging:100,
       crew:24,grain:18,standing:0,rank:0,grants:0,claimedService:0,skills:[1,1,1],practice:[0,0,0],fits:[false,false,false],
       cannons:8,damagedGuns:0,cargo:[0,0,0,0],ammo:[72,48,48,4],stock:stock.map(r=>[...r]),
       prizes:[],dispatches:[],events:[],transactions:[],observations:{},marketBook:{},reports:{},serial:0,
@@ -153,7 +153,10 @@ const GameSave = (() => {
     if(value.voyage)delete value.voyage.shadow; // Contact identities are rebuilt on load.
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
+    value.openingOperations=OpeningRules.hydrate(raw.openingOperations);
+    if(OpeningRules.reserved(value.openingOperations)&&OpeningRules.cargoCount(value)>raw.brig?.layout?.cargo)OpeningRules.loseGold(value);
     value.brig=hydrateBrig(raw.brig,value);
+    if(!value.brig)value.openingOperations=null;
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
@@ -161,7 +164,7 @@ const GameSave = (() => {
     if(!value.voyage||value.fight)value.fieldRiggingOrder=0;
     const mission=raw.smuggle?.mission;
     const validMission=!!value.voyage&&!value.harbour&&Number.isInteger(mission?.port)&&
-      covertApproachAvailable(mission.port,value.warMap)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
+      covertApproachAvailable(mission.port,value.warMap,value.openingOperations)&&Number.isInteger(mission.grain)&&mission.grain>=0&&mission.grain<=6;
     const smuggle=!value.fight&&(!value.voyage||validMission)?hydrateSmuggle(raw.smuggle):undefined;
     if(smuggle&&validMission)smuggle.mission={port:mission.port,grain:mission.grain,approach:mission.approach==='shore'?'shore':'channel',liberation:!!harbourProfiles[mission.port]&&mission.liberation===true};
     if(smuggle)value.smuggle=smuggle;else delete value.smuggle;

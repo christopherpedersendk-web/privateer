@@ -57,6 +57,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(openingAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
     if(FieldRiggingRules.start(s,material))record(material?'Crew began emergency repairs using one canvas crate.':'Crew began emergency rigging repairs.');
@@ -129,6 +130,9 @@ function newApproach(){
 function enterHarbour(port){
   if(!Number.isInteger(port)||!portInfo[port]?.open){notify("This port is closed to your commission.");return;}
   if(blockadeEntry(port))return;
+  if(port===2&&s.openingOperations&&!hasRegionalOperations()&&strategicPort(port)?.control!=='liberated'){
+    notify('Aarhus is isolated. An authorised resistance consignment is required for the early covert landing.');return;
+  }
   beginHarbourApproach(port);
 }
 function beginHarbourApproach(port){
