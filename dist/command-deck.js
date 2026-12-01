@@ -30,7 +30,7 @@ function harbourCommand() {
   const availableBerths = crewCapacity() - s.crew;
   const tracked=harbourGoalTarget(),target=strategicPort(tracked);
   const opportunity=target&&target.control!=='liberated'
-    ? '<p class="harbour-opportunity">'+ports[tracked]+' needs '+goods[recoveryCargo(tracked)].toLowerCase()+'. '+act('command-open-Chart','Harbour goals and passage plan')+'</p>':'';
+    ? '<p class="harbour-opportunity">Tracked harbour: '+ports[tracked]+' · '+act('command-open-Chart','View harbour goal')+'</p>':'';
   const readiness = [
     {target:'Shipyard', label:'Ship maintenance', detail:Math.round(s.hull) + '/' + maxHull() + ' hull · ' + Math.round(s.rigging) + '% rigging'},
     {target:'Crew', label:'Crew and stores', detail:s.crew + '/' + crewCapacity() + ' sailors · ' + supplyDays() + ' days of provisions'},
@@ -39,8 +39,7 @@ function harbourCommand() {
   ];
   const repair = fullRefitCost();
   const stores = provisionRestockQuote();
-  const prepActions = (repair>0?act('command-open-Shipyard','Repair ship · '+repair+' rdl. quote'):'') +
-    (stores.packs>0?act('restock','Stock '+stores.days+' days · '+stores.total+' rdl.',s.cash<stores.total):'');
+  const prepActions = act('f4-market','Open harbour preparation');
   return '<section class="harbour-command"><p class="command-kicker">' + commandDay() + '</p><h2>' + ports[s.p] + '</h2><p>' +
     portInfo[s.p].faction + (port ? ' · ' + campaignPortLabels[port.control] : '') +
     (shortages?.kind === 'shortage' && goods[shortages.good] ? ' · Shortage of ' + goods[shortages.good].toLowerCase() : '') +
@@ -206,6 +205,7 @@ function renderCommandContext() {
   document.body.dataset.chartLayer = chartLayer;
   document.body.dataset.ordersCollapsed = String(ordersCollapsed);
   updateCommandWarning();
+  const tracker=el('objectiveTracker');tracker.hidden=!s.brig;tracker.innerHTML=f4ObjectiveTracker();
   el('commandReport').innerHTML = commandReportPanel();
   el('commandReport').hidden = !s.brig || !commandReport || !!(s.fight || s.smuggle || s.harbour);
   const layer = el('chartLayer');

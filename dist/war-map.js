@@ -82,6 +82,7 @@ function harbourGoalsPanel(away){
   if(!s.warMap)return '';
   const id=harbourGoalTarget(),p=strategicPort(id),goal=harbourProfiles[id],good=recoveryCargo(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id),free=p.control==='liberated';
   const measures=[['Supplies',p.supplies,goal.supplies,false],['Resistance',p.resistance,goal.resistance,false],['Danish support',p.support,goal.support,false],['British presence',p.presence,goal.presence,true]];
+  const met=measures.filter(([,value,target,lower])=>lower?value<=target:value>=target).length;
   const rows=measures.map(([label,value,target,lower])=>'<li><strong>'+label+'</strong> '+value+' / '+(lower?'maximum ':'')+target+' · '+((lower?value<=target:value>=target)?'Ready':lower?'Reduce by '+(value-target):'Need '+(target-value))+'</li>').join('');
   const quantity=Math.min(6,s.cargo[good],Math.max(0,Math.ceil((100-p.supplies)/4))),canDonate=!away&&s.p===id&&free&&quantity>0&&p.supplies<100;
   const allowed=covertApproachAvailable(id),manifest=Math.min(6,s.cargo[good]);
@@ -92,7 +93,7 @@ function harbourGoalsPanel(away){
   const canRequest=!!s.livingWorld&&LivingWorldRules.canRequest(s,id);
   const localControls=canOpening?act('goal-opening-'+openingId,'Accept '+(openingId==='storm'?'storm relief':'resistance gold dispatch'),away):canLocal?act('goal-local-'+operation.id,'Accept: '+LivingWorldRules.spec(operation).name,away):canRequest?act('goal-report-'+id,'Request local report',away):'';
   const recommendation=free?'Harbour liberated. Local contracts and voluntary relief remain available.':ready?'Final liberation: carry at least '+goal.finalCargo+' '+goods[good].toLowerCase()+' crates and complete the blockade landing.':!covertApproachAvailable(id)?'Obtain a local commission or other authorised access first.': 'Carry '+goods[good].toLowerCase()+' to the covert landing; paid supply deliveries improve readiness.';
-  return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),false)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><ul>'+rows+'</ul>'+
+  return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),false)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><p><strong>'+(free?'Harbour recovered':ready?'Ready for final liberation':local&&!local.ready?'Establish local support':'Prepare liberation')+'</strong> · '+met+'/4 readiness requirements met.</p>'+f4Details('Detailed harbour ratings','<ul>'+rows+'</ul>')+
    (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
    '<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
    (free?act('goal-donate-'+id,'Donate '+quantity+' '+goods[good].toLowerCase()+' · no payment',!canDonate,'btn-primary')+
@@ -106,7 +107,7 @@ function harbourGoalAction(a){
   const open=/^goal-opening-(storm|gold)$/.exec(a);if(open)return openingAction('opening-'+open[1]);
   const local=/^goal-(local|report)-(\d+)$/.exec(a);if(local)return livingWorldAction('living-'+(local[1]==='local'?'accept':'request')+'-'+local[2]);
   if(a==='goal-market'){tab='Market';return true;}
-  if(a==='goal-journal'){tab='Journal';return true;}
+  if(a==='goal-journal'){tab='Crown';return true;}
   if(a==='goal-admiralty'){tab='Crown';return true;}
   if(!match)return false;
   const id=Number(match[2]);if(!s.warMap||!Object.hasOwn(harbourProfiles,id))return true;

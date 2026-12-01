@@ -242,6 +242,19 @@ function marketQuantityPanel(index){
     act('buyQty'+index,'Buy quantity',false,'btn-buy')+act('sellQty'+index,'Sell quantity',false,'btn-sell')+
     '<small id="tradeQuote'+index+'">'+marketQuoteText(index,1)+'</small>';
 }
+function purchaseCrates(i,targetCount){
+  if(s.voyage||s.fight||s.smuggle||s.harbour)return;
+  let bought=0,spent=0;
+  for(let n=0;n<targetCount;n++){
+    const total=price(i);
+    if(s.cash<total||!s.stock[s.p][i]||hold()>=capacity())break;
+    rememberPurchase(i,total);s.cash-=total;s.stock[s.p][i]--;s.cargo[i]++;
+    bought++;spent+=total;
+  }
+  if(!bought)return;
+  logTransaction('Purchase',{port:s.p,good:i,quantity:bought,unitPrice:Math.round(spent/bought),total:spent});
+  GameAudio.play('trade');record('Loaded '+bought+' '+goods[i]+' · '+spent+' rdl.');
+}
 function handlePortTransaction(action) {
   const match=/^(buyQty|sellQty|buy5|sellAll|buy|sell|ammo)([0-3])$/.exec(action);
   if(!match&&!['repair','repairRig','repairGuns'].includes(action))return false;
@@ -260,16 +273,7 @@ function handlePortTransaction(action) {
   if((kind==='buyQty'||kind==='sellQty')&&!s.warMap)return true;
   if(kind==='buy'||kind==='buy5'||kind==='buyQty') {
     const targetCount=kind==='buyQty'?selectedTradeQuantity(i):kind==='buy5'?5:1;
-    let bought=0,spent=0;
-    for(let n=0;n<targetCount;n++){
-      const total=price(i);
-      if(s.cash<total||!s.stock[s.p][i]||hold()>=capacity())break;
-      rememberPurchase(i,total);s.cash-=total;s.stock[s.p][i]--;s.cargo[i]++;
-      bought++;spent+=total;
-    }
-    if(!bought)return true;
-    logTransaction('Purchase',{port:s.p,good:i,quantity:bought,unitPrice:Math.round(spent/bought),total:spent});
-    GameAudio.play('trade');record('Loaded '+bought+' '+goods[i]+' · '+spent+' rdl.');return true;
+    purchaseCrates(i,targetCount);return true;
   } else if(kind==='sell'||kind==='sellAll'||kind==='sellQty') {
     const targetCount=kind==='sellQty'?selectedTradeQuantity(i):kind==='sellAll'?s.cargo[i]:1;
     let sold=0,earned=0;

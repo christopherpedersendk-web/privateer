@@ -187,6 +187,7 @@ const GameSave = (() => {
     // Existing saves keep their original liberation contract; no retroactive prerequisite.
     value.harbourCampaignVersion=value.livingWorld&&[1,2].includes(raw.harbourCampaignVersion)?raw.harbourCampaignVersion:0;
     value.trackedHarbour=value.warMap&&Number.isInteger(raw.trackedHarbour)&&Object.hasOwn(harbourProfiles,raw.trackedHarbour)?raw.trackedHarbour:null;
+    value.f4Independent=raw.f4Independent===true;
     value.maritimeBook=value.openingOperations?MaritimeRules.hydrate(raw.maritimeBook,value.day):null;
     value.escortTarget=typeof raw.escortTarget==='string'&&value.voyage&&EscortRules.eligible(EscortRules.assignment(value,raw.escortTarget))?raw.escortTarget:null;
     value.campaignLegacy=value.warMap&&value.events.some(e=>e.id==='campaign-final-delivered')?hydrateCampaignLegacy(raw.campaignLegacy,value.day):null;

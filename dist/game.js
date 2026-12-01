@@ -122,13 +122,11 @@ function ledgerNavigation(){
   if(!s.brig)return ['Market','Tavern','Crew','Shipyard','Armoury','Cabin','Crown','Journal','Logbook','Help','Credits'].map(name=>button(name,name)).join('');
   const groups=[
     ['Chart',['Chart']],['Harbour',['Market','Tavern']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
-    ['Admiralty',['Crown']],['Journal',['Journal','Logbook']]
+    ['Campaign',['Crown','Journal','Logbook']]
   ];
   const section=groups.find(([,destinations])=>destinations.includes(tab));
   const links=groups.map(([label,destinations])=>button(destinations[0],label,section?.[0]===label)).join('');
-  const second=section?.[1]??[];
-  return '<div class="command-nav">'+links+'</div>'+
-    (second.length>1?'<div class="command-subnav">'+second.map(name=>button(name,name)).join('')+'</div>':'');
+  return '<div class="command-nav">'+links+'</div>';
 }
 function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>At sea, H hails the nearest neutral merchant, I intercepts the nearest eligible vessel, and D approaches a nearby harbour or starts its blockade run. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
 function updateCommandSettings(){
@@ -140,17 +138,17 @@ function updateCommandSettings(){
 }
 function render(){observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;updateHUD();orders();renderCommandContext();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
 if(tab==='Credits'){el('panel').replaceChildren(el('credits').content.cloneNode(true));GameAudio.syncControls();return}
-let content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
-if(tab==='Market'&&!f)content+=harbourGoalsPanel(false)+openingOperationsPanel(false)+livingWorldPanel(false)+harbourReliefPanel()+portConditionStrip()+quickPrepStrip()+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
+let content=(s.brig?f4WorkspaceLinks():'')+tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f);
+if(tab==='Market'&&!f)content+=(s.brig?f4PrepPanel()+harbourReliefPanel()+portConditionStrip():harbourGoalsPanel(false)+openingOperationsPanel(false)+livingWorldPanel(false)+harbourReliefPanel()+portConditionStrip()+quickPrepStrip())+'<table class="market-table"><tr><th>Goods</th><th>Stock</th><th>Hold</th><th>Trade</th></tr>'+goods.map((g,i)=>'<tr><td><strong class="good-name">'+g+'</strong>'+marketTrendBadge(i)+priceComparison(i)+bestSellTag(i)+'</td><td class="num">'+s.stock[s.p][i]+'</td><td class="num">'+s.cargo[i]+'</td><td class="trade-cell"><div class="trade-actions"><span class="trade-grp">'+act('buy'+i,'Buy '+price(i),f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy')+act('buy5'+i,'×5',f||!s.stock[s.p][i]||s.cash<price(i)||hold()>=capacity(),'btn-buy btn-buy-bulk')+'</span><span class="trade-grp">'+act('sell'+i,'Sell '+bid(i),f||!s.cargo[i],'btn-sell')+act('sellAll'+i,'All',f||!s.cargo[i],'btn-sell btn-sell-bulk')+'</span></div>'+marketQuantityPanel(i)+'</td></tr>').join('')+'</table>';
 if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>'+desc[i]+'. '+act('ammo'+i,'Buy '+ammoPacks[i]+' · '+cost[i]+' rdl.',f||s.cash<cost[i]||ammoRoom(i)<ammoPacks[i],'btn-buy')+'</p>').join('');
 if(tab==='Shipyard'&&s.brig)content+=maintenancePanel(!!f);
 if(tab==='Shipyard'&&!s.brig)content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
-if(tab==='Chart')content=harbourGoalsPanel(!!f)+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+expeditionPlanner()+warMapJournal()+campaignConclusion();
-if(tab==='Crown'&&s.brig)content+=warMapJournal();
-if(tab==='Journal')content+=openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel()+commissionJournal()+campaignChapters()+expeditionHistory()+commandReportHistory()+careerTimeline()+warMapJournal()+campaignConclusion()+prizeJournal();
+if(tab==='Chart')content=harbourGoalsPanel(!!f)+expeditionPlanner()+f4Details('Maritime encounters',maritimeReportsPanel())+f4Details('Detailed war map',warMapJournal());
+if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+f4CampaignSummary()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
+if(tab==='Journal')content+=(s.brig?'':openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel())+commissionJournal()+campaignChapters()+expeditionHistory()+commandReportHistory()+careerTimeline()+f4Details('War map archive',warMapJournal())+campaignConclusion()+prizeJournal();
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
-if(tab==='Market'&&f)content=tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
+if(tab==='Market'&&f)content=(s.brig?f4WorkspaceLinks():'')+tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
 if(tab==='Crown')content+=alliedAssignmentsPanel();
 if(tab==='Crown'&&s.rank>=3){
@@ -200,7 +198,7 @@ document.addEventListener('click',e=>{
   let a=b.dataset.action;if(!a||b.disabled)return;
   let f=s.fight;
   const previousTab=tab;
-  if(commandAction(a)||progressionAction(a)||campaignAction(a)||(typeof lootHazardsAction==='function'&&lootHazardsAction(a))||(typeof systemsAction==='function'&&systemsAction(a))||oceanAction(a)){
+  if(f4Action(a)||commandAction(a)||progressionAction(a)||campaignAction(a)||(typeof lootHazardsAction==='function'&&lootHazardsAction(a))||(typeof systemsAction==='function'&&systemsAction(a))||oceanAction(a)){
     const editingRefit=a.startsWith('brig-')&&document.activeElement===b;
     render();
     if(previousTab!==tab)el('panel').scrollTop=0;
