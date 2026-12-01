@@ -26,7 +26,7 @@ function createLivingWorldRules(){
    if(e.status==='delegated'){
     const a=e.assignment;
     if(!a||!['charter','navy'].includes(a.kind)||!day(a.departed)||a.departed<e.start||a.arrival!==a.departed+3||typeof a.success!=='boolean'||(a.kind==='navy'&&(typeof a.vesselId!=='string'||vessels.has(a.vesselId))))return null;
-    out.assignment={kind:a.kind,vesselId:a.kind==='navy'?a.vesselId:null,departed:a.departed,arrival:a.arrival,success:a.success};
+    out.assignment={kind:a.kind,vesselId:a.kind==='navy'?a.vesselId:null,departed:a.departed,arrival:a.arrival,success:a.success,...regionalEscort.hydrate(a)};
     if(out.assignment.vesselId)vessels.add(out.assignment.vesselId);
    }
    if(!active){out.end=day(e.end)?e.end:e.due;out.method=e.method==='delegated'?'delegated':'personal';}
@@ -97,7 +97,7 @@ function createLivingWorldRules(){
  function dispatch(s,id,kind,roll){
   const a=delegationPreview(s,id,kind);if(!a||!Number.isFinite(roll)||roll<0||roll>=1)return null;
   const e=find(s,id),t=spec(e);s.cash-=a.cost;if(t.kind==='cargo')s.cargo[t.good]-=t.qty;
-  e.status='delegated';e.assignment={kind,vesselId:a.vesselId,departed:a.departed,arrival:a.arrival,success:roll>=a.risk};return a;
+  e.status='delegated';e.assignment={kind,vesselId:a.vesselId,departed:a.departed,arrival:a.arrival,success:roll>=a.risk,roll,escortDistance:0};return a;
  }
  function validateAssignments(s){
   const b=s.livingWorld;if(!b)return;
@@ -109,7 +109,7 @@ function createLivingWorldRules(){
  function advance(s){
   const b=s.livingWorld,results=[];if(!b||!s.warMap)return results;enable(s);if(!b.enabled)return results;
   for(const e of [...b.operations]){
-   if(e.status==='delegated'&&s.day>=e.assignment.arrival){const a=e.assignment,status=a.success?(a.arrival>e.due?'late':'completed'):'lost';results.push(settle(s,e,status,'delegated',a.arrival));}
+   if(e.status==='delegated'&&s.day>=e.assignment.arrival){const a=e.assignment,status=regionalEscort.succeeds(a)?(a.arrival>e.due?'late':'completed'):'lost';results.push(settle(s,e,status,'delegated',a.arrival));}
    else if(e.status!=='delegated'&&s.day>e.due)results.push(settle(s,e,'expired','personal',s.day));
   }
   const available=s.warMap.ports[1].control==='liberated'?ports:[1,2];
@@ -123,6 +123,7 @@ function createLivingWorldRules(){
  }
  return Object.freeze({profiles,fresh,hydrate,spec,favour,enable,permit,busy,canAccept,accept,intel,personalReward,localComplete,requirements,deliver,delegationPreview,dispatch,validateAssignments,advance});
 }
+const regionalEscort=typeof module!=='undefined'&&module.exports?require('./escort.js'):EscortRules;
 const LivingWorldRules=createLivingWorldRules();
 if(typeof module!=='undefined'&&module.exports)module.exports=LivingWorldRules;
 function recordRegionalOperation(result){

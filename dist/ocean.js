@@ -108,13 +108,13 @@ function clearLine(a,b){let n=Math.ceil(gap(a,b)/2);for(let i=1;i<=n;i++)if(!wat
 function notify(t){tip=t;el('seaNote')&&(el('seaNote').textContent=t)}
 let sailingClockRate=1;
 function travel(plotted=true){sailingClockRate=1;startExpedition(plotted);camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;advanceMaritimeReports();record('Cast off from '+ports[s.p]+'.')}
-function arrive(p){if(p===1)settleOpeningOperation('storm',1);if(p===2)settleOpeningOperation('gold',2);settleRegionalOperation(p);s.fieldRiggingOrder=0;GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
+function arrive(p){s.escortTarget=null;if(p===1)settleOpeningOperation('storm',1);if(p===2)settleOpeningOperation('gold',2);settleRegionalOperation(p);s.fieldRiggingOrder=0;GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
 function engage(c){s.fieldRiggingOrder=0;recordRegionalEncounter(c);s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,home:c.home,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
 function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(!lost&&(f.surrender||!f.h)){recordRegionalPatrolLoss(f);if(s.openingOperations)awardOfficerXp(1,'gunner');}if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
   if(DENMARK.lanes[c.from]?.[c.to])s.traffic[i]=makeTraffic(s.serial++,c.from,c.to,c.kind);
   else c.cooldown=25;
-}else s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
+}else s.traffic[i]=makeTraffic(s.serial++,(i+2)%ports.length,(i+3)%ports.length,c.kind)}else c.cooldown=25} s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.escortTarget=null;if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
 function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
@@ -273,6 +273,7 @@ function orders(){
       +'<span id="dockPrompt"></span>'
     +'</div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
+    +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
     +'<div id="contacts" class="contacts-list"></div>'
     +'<div id="horizonStrip" class="horizon-strip"></div>'
     +'<p id="seaNote" class="meta"></p>';
@@ -475,6 +476,7 @@ function updateSailingHud(){
   }
   if(!s.voyage||s.fight||s.smuggle)return;
   updateMaritimeActions();
+  updateEscortActions();
   const scout=el('orders').querySelector('[data-action="living-scout"]');
   if(scout)scout.disabled=!regionalScoutTarget();
   const repair=el('riggingRepairStatus');

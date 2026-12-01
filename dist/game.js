@@ -168,6 +168,7 @@ function advance(n){
   advanceOpeningOperations();
   advanceLivingWorld();
   advanceMaritimeReports();
+  if(s.escortTarget&&!EscortRules.assignment(s,s.escortTarget))s.escortTarget=null;
   advanceNationalCampaign();
 }
 document.addEventListener('input',event=>{

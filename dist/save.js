@@ -169,6 +169,7 @@ const GameSave = (() => {
     value.livingWorld=value.warMap&&value.openingOperations?LivingWorldRules.hydrate(raw.livingWorld):null;
     LivingWorldRules.validateAssignments(value);
     value.maritimeBook=value.openingOperations?MaritimeRules.hydrate(raw.maritimeBook,value.day):null;
+    value.escortTarget=typeof raw.escortTarget==='string'&&value.voyage&&EscortRules.eligible(EscortRules.assignment(value,raw.escortTarget))?raw.escortTarget:null;
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
     if(value.expeditionBook&&!value.voyage)value.expeditionBook.active=null;
     if(!value.voyage||value.fight)value.fieldRiggingOrder=0;

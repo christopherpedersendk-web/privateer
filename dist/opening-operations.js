@@ -21,7 +21,7 @@ function createOpeningRules(){
       if(result[id].status==='delegated'){
         const a=entry.assignment;
         if(a&&['charter','navy'].includes(a.kind)&&Number.isSafeInteger(a.departed)&&a.departed>0&&a.arrival===a.departed+(id==='storm'?2:4)&&typeof a.success==='boolean'&&(a.kind==='charter'||typeof a.vesselId==='string')){
-          result[id].assignment={kind:a.kind,vesselId:a.kind==='navy'?a.vesselId:null,departed:a.departed,arrival:a.arrival,success:a.success};
+          result[id].assignment={kind:a.kind,vesselId:a.kind==='navy'?a.vesselId:null,departed:a.departed,arrival:a.arrival,success:a.success,...openingEscort.hydrate(a)};
           result[id].method='delegated';
         }else result[id]={status:'lost',notified:true,method:'delegated'};
       }
@@ -74,7 +74,7 @@ function createOpeningRules(){
     const def=specs[id],entry=state.openingOperations[id];
     state.cash-=plan.fee;state.cargo[0]-=def.grain;state.cargo[1]-=def.timber;
     entry.status='delegated';entry.method='delegated';
-    entry.assignment={kind,vesselId:plan.vesselId,departed:plan.departed,arrival:plan.arrival,success:roll>=plan.risk};
+    entry.assignment={kind,vesselId:plan.vesselId,departed:plan.departed,arrival:plan.arrival,success:roll>=plan.risk,roll,escortDistance:0};
     return plan;
   }
   function validateAssignments(state){
@@ -93,7 +93,7 @@ function createOpeningRules(){
       if(e.status!=='delegated'||!a||state.day<a.arrival)continue;
       const local=state.warMap?.ports?.[specs[id].port];
       const late=a.arrival>specs[id].due;
-      e.status=a.success&&local?(late?'late':'completed'):'lost';
+      e.status=openingEscort.succeeds(a)&&local?(late?'late':'completed'):'lost';
       if(e.status!=='lost'){
         const effects=outcome(id,late).effects;
         for(const [key,delta] of Object.entries(effects))local[key]=Math.max(0,Math.min(100,local[key]+delta));
@@ -139,6 +139,7 @@ function createOpeningRules(){
   }
   return Object.freeze({specs,delegationCosts,fresh,hydrate,reserved,cargoCount,canAccept,accept,advance,goldPass,loseGold,previewDelivery,commitDelivery,rating,vesselBusy,delegationPreview,dispatch,resolveDelegations,validateAssignments});
 }
+const openingEscort=typeof module!=='undefined'&&module.exports?require('./escort.js'):EscortRules;
 const OpeningRules=createOpeningRules();
 if(typeof module!=='undefined'&&module.exports)module.exports=OpeningRules;
 

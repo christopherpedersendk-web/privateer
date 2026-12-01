@@ -38,7 +38,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=AlliedRouteRules;
 function alliedAssignmentsPanel(){
  const entries=AlliedRouteRules.active(s);
  if(!entries.length)return '';
- const rows=entries.map(a=>'<li><strong>'+sysEsc(a.transport)+'</strong> · '+(a.kind==='navy'?'Danish naval transport':'Chartered transport')+' · '+sysEsc(a.name)+' to '+sysEsc(ports[a.port])+' · departed day '+a.departed+' · expected day '+a.arrival+'</li>').join('');
+ const rows=entries.map(a=>'<li><strong>'+sysEsc(a.transport)+'</strong> · '+(a.kind==='navy'?'Danish naval transport':'Chartered transport')+' · '+sysEsc(a.name)+' to '+sysEsc(ports[a.port])+' · departed day '+a.departed+' · expected day '+a.arrival+(EscortRules.eligible(EscortRules.assignment(s,a.key))?' · '+Math.floor(100*EscortRules.coverage(EscortRules.assignment(s,a.key)))+'% escorted':'')+'</li>').join('');
  return '<section aria-label="Allied transport assignments"><h2>Allied transports underway</h2><p>Chart markers show estimated positions based on their assignments, not confirmed sightings.</p><ul>'+rows+'</ul></section>';
 }
 function drawAlliedAssignmentRoutes(){

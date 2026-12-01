@@ -720,6 +720,7 @@ function voyageStep(dt) {
     if((v.groundUntil||0)<=s.day+s.clock/85){s.hull=Math.max(1,s.hull-3);v.groundUntil=s.day+s.clock/85+.01;GameAudio.play('hit');}
     notify('Grounded · 3 hull damage. Turn toward open water and raise sail.');return;
   }
+  advanceEscortCredit(v,p,distance);
   Object.assign(v,p);v.stopped=false;v.sailed+=distance;s.clock+=distance;
   if(typeof checkChartCaches==='function')checkChartCaches(v);
   if(s.clock>=85){s.clock-=85;seaDay();}
