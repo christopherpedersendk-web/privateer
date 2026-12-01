@@ -42,3 +42,39 @@ test('retreat preserves sealed cargo and existing legacy saves gain no retroacti
  const old=fresh({modular:true});delete old.openingOperations;
  kept&&GameSave.hydrate(old,initial).openingOperations===null`));
 });
+
+test('charter uses actual stores and money and settles once with no personal payout',()=>{
+ const state={openingOperations:rules.fresh(),day:1,p:0,brig:{layout:{cargo:32}},cargo:[4,2,0,0],cash:300,warMap:{ports:[{}, {supplies:20,resistance:25,support:10,presence:65}]}};
+ assert.ok(rules.accept(state,'storm'));
+ assert.ok(rules.dispatch(state,'storm','charter',.9));
+ assert.equal(state.cash,150);assert.deepEqual(state.cargo,[0,0,0,0]);
+ assert.equal(rules.dispatch(state,'storm','charter',.9),null);
+ state.day=2;assert.equal(rules.resolveDelegations(state).length,0);
+ state.day=3;assert.equal(rules.resolveDelegations(state)[0].status,'completed');assert.equal(state.warMap.ports[1].supplies,44);
+ assert.equal(state.cash,150);assert.equal(rules.resolveDelegations(state).length,0);
+});
+test('one settled merchant cannot be assigned twice; assignment survives hydration and frees on return',()=>{
+ const state={openingOperations:rules.fresh(),day:1,p:0,brig:{layout:{cargo:32}},cargo:[4,2,0,0],cash:300,prizes:[{id:'p1',kind:'British merchant',disposition:'supply',status:'Settled',refitUntil:1}],warMap:{ports:[{}, {supplies:20,resistance:25,support:10,presence:65},{supplies:20,resistance:15,support:10,presence:40}]}};
+ assert.ok(rules.accept(state,'storm'));assert.ok(rules.accept(state,'gold'));
+ assert.ok(rules.dispatch(state,'storm','navy',.9));assert.ok(rules.vesselBusy(state.openingOperations,'p1'));
+ assert.equal(rules.dispatch(state,'gold','navy',.9),null);
+ state.openingOperations=rules.hydrate(JSON.parse(JSON.stringify(state.openingOperations)));rules.validateAssignments(state);
+ assert.ok(rules.vesselBusy(state.openingOperations,'p1'));
+ state.day=3;assert.equal(rules.resolveDelegations(state)[0].status,'completed');assert.equal(rules.vesselBusy(state.openingOperations,'p1'),false);
+ assert.ok(rules.dispatch(state,'gold','navy',.01));assert.equal(rules.reserved(state.openingOperations),0);
+ state.day=7;assert.equal(rules.resolveDelegations(state)[0].status,'lost');assert.equal(state.warMap.ports[2].resistance,15);
+ assert.equal(state.cash,260);
+});
+test('delegated shipment can succeed late and outcome uses scheduled arrival, not a later clock jump',()=>{
+ const state={openingOperations:rules.fresh(),day:1,p:0,brig:{layout:{cargo:32}},cargo:[0,0,0,0],cash:300,warMap:{ports:[{}, {}, {supplies:20,resistance:15,support:10,presence:40}]}};
+ assert.ok(rules.accept(state,'gold'));assert.ok(rules.dispatch(state,'gold','charter',.9));
+ state.day=10;assert.equal(rules.resolveDelegations(state)[0].status,'completed');assert.equal(state.warMap.ports[2].resistance,37);
+});
+test('game advances delegated operation through normal dock work and retains save',()=>{
+ const g=createGame();
+ assert.ok(g.run(`s=fresh({modular:true});campaignAction('opening-storm');s.cargo[0]=4;s.cargo[1]=2;
+ campaignAction('opening-delegate-storm-charter');
+ const started=s.openingOperations.storm.status==='delegated'&&s.cash===150&&hold()===0;
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);advance(2);
+ started&&['completed','lost'].includes(s.openingOperations.storm.status)&&s.cash===150&&s.transactions.filter(t=>t.type==='OpeningDelegationOutcome').length===1`));
+});

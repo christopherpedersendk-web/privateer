@@ -193,7 +193,7 @@ function admiraltyFleet(away){
         'Recover '+prizeStoresRecovery(prize).reduce((sum,n)=>sum+n,0)+' rounds for the brig',away||s.p!==0):'')+
       Object.entries(fleetAssignments).filter(([id])=>eligibleFleetAssignment(prize,id))
         .map(([id,assignment])=>act('fleet-'+id+'-'+index,assignment.label,away||s.p!==0)).join(''):'';
-    return '<p>'+sysEsc(prize.name)+' · '+state+'</p>'+actions;
+    return '<p>'+sysEsc(prize.name)+' · '+state+(OpeningRules.vesselBusy(s.openingOperations,prize.id)?' · Assigned to coastal operation':'')+'</p>'+actions;
   }).join('');
 }
 function fleetDisposition(action){

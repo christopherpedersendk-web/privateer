@@ -835,3 +835,53 @@ test('Release E recovered fleet can commission a 160-SSU hull and conclude the c
   await action('sail').click();
   await expect(page.locator('body')).toHaveAttribute('data-mode','sailing');
 });
+
+test('F1 fresh commission offers competing missions and sealed gold reserves hold space on reload',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Start commission'}).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  const panel=page.locator('#panel');
+  await expect(panel).toContainText('Helsingør — Storm relief');
+  await expect(panel).toContainText('Aarhus — Gold for the resistance');
+  await panel.locator('[data-action="opening-gold"]').click();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('2/32');
+  await expect(page.locator('#dest')).toHaveValue('2');
+  await page.reload();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('2/32');
+  await expect(panel).toContainText('Accepted');
+});
+test('F1 Helsingør relief uses normal sailing and consumes distinct supplies once',async({page})=>{
+  test.setTimeout(80000);
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  await page.goto('/');
+  await page.getByRole('button',{name:'Start commission'}).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await action('opening-storm').click();
+  for(let i=0;i<4;i++)await action('buy0').click();
+  for(let i=0;i<2;i++)await action('buy1').click();
+  await action('sail').click();
+  await expect(action('blockadeShore')).toBeVisible({timeout:20000});
+  await action('blockadeShore').click();
+  const chart=page.locator('#sea');
+  const steer=async(x,y)=>{const b=await chart.boundingBox();await chart.click({position:{x:x*b.width/900,y:y*b.height/630}});};
+  await steer(100,72);
+  await page.waitForFunction(()=>s.smuggle?.y<98,null,{timeout:14000});
+  await steer(450,72);
+  await expect(page.locator('body')).toHaveAttribute('data-submode','harbour',{timeout:10000});
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+  const result=await page.evaluate(()=>({status:s.openingOperations.storm.status,transactions:s.transactions.filter(t=>t.type==='OpeningOperation').length,supplies:s.warMap.ports[1].supplies}));
+  expect(['completed','late']).toContain(result.status);expect(result.transactions).toBe(1);expect(result.supplies).toBeGreaterThan(20);
+});
+test('F1 charter may take one mission while captain carries the other',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Start commission'}).click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  await action('opening-gold').click();
+  await action('opening-delegate-gold-charter').click();
+  await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
+  await expect(page.locator('#status [data-gauge=purse]')).toContainText('150');
+  await action('opening-storm').click();
+  await expect(page.locator('#dest')).toHaveValue('1');
+  await expect(page.locator('#panel')).toContainText('Allied voyage underway');
+});

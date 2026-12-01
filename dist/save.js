@@ -157,6 +157,7 @@ const GameSave = (() => {
     if(OpeningRules.reserved(value.openingOperations)&&OpeningRules.cargoCount(value)>raw.brig?.layout?.cargo)OpeningRules.loseGold(value);
     value.brig=hydrateBrig(raw.brig,value);
     if(!value.brig)value.openingOperations=null;
+    OpeningRules.validateAssignments(value);
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
     value.expeditionBook=value.warMap?hydrateExpeditionBook(raw.expeditionBook,stock.length):null;
