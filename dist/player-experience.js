@@ -113,7 +113,7 @@ function f4National(){
 function f4ObjectiveTracker(){
  if(!s.brig||!s.warMap)return '';
  const {n,next}=f4National(),goal=f4Goal(),docked=f4Docked(),book=s.openingOperations;
- const long='<div class="f4-long"><strong>Campaign · '+n.recovered.length+'/6 harbours liberated</strong><progress max="6" value="'+n.recovered.length+'" aria-label="Harbours liberated"></progress><span>'+commandText(next)+'</span>'+act('f4-campaign','View campaign')+'</div>';
+ const long='<details class="f4-long" id="sceneCampaignProgress"><summary>Campaign · '+n.recovered.length+'/6 liberated</summary><progress max="6" value="'+n.recovered.length+'" aria-label="Harbours liberated"></progress><span>'+commandText(next)+'</span>'+act('f4-campaign','View campaign')+'</details>';
  if(s.fight||s.smuggle||s.harbour)return '<div class="f4-objective"><strong tabindex="-1" data-objective-heading>'+commandText(s.fight?'Naval engagement':s.smuggle?'Reach the covert landing':'Berth safely')+'</strong><span> · '+commandText(goal.title)+'</span></div>'+long;
  if(book&&!s.f4Independent&&!['storm','gold'].some(k=>['accepted','delegated','completed','late'].includes(book[k]?.status))&&['storm','gold'].some(k=>book[k]?.status==='offered')&&docked&&s.p===0){
   return '<div class="f4-objective"><strong tabindex="-1" data-objective-heading>Choose your first expedition</strong><div class="f4-choices">'+['storm','gold'].filter(k=>book[k].status==='offered').map(k=>'<div><b>'+(k==='storm'?'Helsingør · storm relief':'Aarhus · resistance gold')+'</b><span>'+(k==='storm'?'4 grain + 2 timber · 132 rdl.':'2 cargo spaces · 70 rdl.')+' · day '+OpeningRules.specs[k].due+'</span>'+act('f4-accept-'+k,k==='storm'?'Help Helsingør':'Support Aarhus',!OpeningRules.canAccept(s,k),'btn-primary')+'</div>').join('')+act('f4-independent','Free adventure')+'</div></div>'+long;
@@ -196,4 +196,4 @@ function f4Action(a){
  return false;
 }
 
-function updateF4Tracker(){const tracker=el('objectiveTracker');if(!tracker)return;tracker.hidden=!s.brig;const html=f4ObjectiveTracker();if(tracker.dataset.content!==html){tracker.dataset.content=html;tracker.innerHTML=html;}}
+function updateF4Tracker(){const tracker=el('objectiveTracker');if(!tracker)return;tracker.hidden=!s.brig;const html=f4ObjectiveTracker();if(tracker.dataset.content!==html){const wasOpen=el('sceneCampaignProgress')?.open;tracker.dataset.content=html;tracker.innerHTML=html;if(wasOpen&&el('sceneCampaignProgress'))el('sceneCampaignProgress').open=true;}}
