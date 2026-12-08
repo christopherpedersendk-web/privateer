@@ -257,8 +257,8 @@ body[data-mode="port"][data-port-workspace="service"] .tab-scene h2 { font-size:
 .workshop-space { grid-column:1/-1; }
 .workshop-confirmation { padding:.5rem; border:1px solid var(--border-subtle); background:var(--bg-surface); border-radius:6px; }
 .workshop-confirmation .refit-status { margin:0; }
-.workshop-confirmation .refit-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr) auto); gap:3px 8px; font-size:.8rem; }
-.workshop-confirmation .refit-comparison dd { margin:0; font-weight:650; }
+.workshop-comparison .refit-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr) auto); gap:3px 8px; font-size:.8rem; }
+.workshop-comparison .refit-comparison dd { margin:0; font-weight:650; }
 .workshop-commit { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .workshop-commit strong { margin-right:auto; }
 .workshop-locks { display:flex; flex-wrap:wrap; gap:4px; }
@@ -268,5 +268,9 @@ body[data-mode="port"][data-port-workspace="service"] .tab-scene h2 { font-size:
   .workshop-module { grid-template-columns:1fr; padding:.35rem; }
   .workshop-module-controls { justify-content:start; }
   #panel .workshop-module-controls button { min-height:40px; min-width:40px; }
-  .workshop-confirmation .refit-comparison { grid-template-columns:minmax(0,1fr) auto; }
+  .workshop-comparison .refit-comparison { grid-template-columns:minmax(0,1fr) auto; }
 }
+
+.workshop-confirmation { margin:.4rem 0; }
+.workshop-comparison { padding:.35rem .5rem; }
+.workshop-comparison:empty { display:none; }
