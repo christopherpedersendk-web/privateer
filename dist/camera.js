@@ -10,8 +10,15 @@ function sizeChart(){
   camera.dpr=dpr;camera.cssW=cssW;camera.cssH=cssH;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
 }
+// Overview fits the entire region. Navigation fills the viewport where possible;
+// wide screens retain at most 100% of the chart width and pan vertically.
+function navigationScale(width,height,zoom,follow){
+  const fit=Math.min(width/chartBounds.width,height/chartBounds.height);
+  const fill=Math.max(width/chartBounds.width,height/chartBounds.height);
+  return (follow||zoom>1?Math.max(fit,Math.min(fill,fit*3)):fit)*zoom;
+}
 function applyCamera(){
-  const scale=Math.min(canvas.width/chartBounds.width,canvas.height/chartBounds.height)*camera.zoom;
+  const scale=navigationScale(canvas.width,canvas.height,camera.zoom,camera.follow);
   const center=camera.follow?(s.voyage||at(DENMARK.ports[s.p])):camera.center;
   const bound=(n,visible,total)=>visible>=total?(total-visible)/2:Math.max(0,Math.min(total-visible,n-visible/2));
   camera.x=chartBounds.left+bound(center.x-chartBounds.left,canvas.width/scale,chartBounds.width);
