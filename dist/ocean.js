@@ -386,6 +386,7 @@ document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.targ
 function steerChart(t){if(paused)return;if(s.fogEncounter){s.fogEncounter.target={x:Math.max(20,Math.min(880,t.x)),y:Math.max(20,Math.min(610,t.y))};return;}if(s.smuggle){s.smuggle.target=t;return}
   if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;if(s.brig&&Object.hasOwn(harbourProfiles,i))s.trackedHarbour=i;if(s.warMap)expeditionBook().destination=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
 function sailingShortcut(key){
+  if(s.fogEncounter)return;
   if(key==='d'){
     updateDockPrompt(s.voyage);
     const dock=el('dockPrompt')?.querySelector('button[data-action="dock"]');
@@ -403,7 +404,7 @@ function sailingShortcut(key){
 document.addEventListener('keydown',e=>{
   if(/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
-  if(['h','i','d'].includes(k)&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
+  if(['h','i','d'].includes(k)&&!s.fogEncounter&&s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){
     if(e.defaultPrevented||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||
       paused||e.target.isContentEditable||document.querySelector('dialog[open]')||
       document.body.classList.contains('ledger-open'))return;
