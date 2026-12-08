@@ -51,3 +51,17 @@ Existing presets, refit fee and duration, load checks, auto-balance reserve rule
 The new browser test checks 1440x900 and 390x844 layouts: adding two guns automatically frees four SSU from cargo, preview does not change installed layout or resources, invalid blockade-runner preset cannot be confirmed, reset is free, a valid refit charges the quoted fee and advances the quoted days, and the installed layout survives reload. Updated the former hidden-editor assertion to reflect the now-visible editor while preserving the advanced-settings disclosure check.
 
 Phase 2 run 48073754984: Node unit/simulation and baseline job passed when checked; browser E2E was still running. Phase 3 commits require their own complete CI and visual acceptance; no merge or release approval.
+
+## Phase 4 — contextual sailing interface (2026-12-08)
+
+- Place harbour entry, blockade/coastal approach and return-to-harbour controls ahead of routine voyage controls.
+- Group each nearby vessel with its own intercept/hail, shadow and avoid controls, prioritize pursuing vessels, and keep the chart stable in a fixed-height action dock.
+- Associate live distance and direction with the vessel's actual contact identifier instead of list position. Retain the established encounter eligibility and action handlers.
+- Display current wind direction and sea conditions in the existing route strip. Keep the voyage intelligence disclosure separate from essential actions.
+- Refresh the harbour-entry prompt when rendering or resuming a stationary voyage, including a paused save.
+- Correct the mobile combat layout to use available viewport space instead of an oversized fixed canvas basis; preserve the battlefield aspect ratio. This correction still requires browser verification.
+- Stabilize the harbour overview regression by waiting for new-commission initialization before reading the layout.
+
+Previous complete CI run 48074361124: Node tests passed; Playwright reported 135 passed, one flaky harbour test and one failed mobile ammunition-position test. The changes above address these findings but have not yet been verified by the new complete run.
+
+Added a desktop/mobile scenario checking visible harbour entry and encounter actions with voyage details collapsed, live distance, stable canvas bounds and transition into harbour approach. No new patrol/evasion gameplay or balance changes are included. Manual screenshot inspection and normal-player interaction remain required before release.
