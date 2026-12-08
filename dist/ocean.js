@@ -133,7 +133,7 @@ function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
 }
 
-let mobileEncountersOpen=false;
+let mobileEncountersOpen=false, planningMapOpen=false;
 function orders(){
   const preparing=el('voyagePrep')?.open;
   frame.docked=false;
@@ -149,9 +149,12 @@ function orders(){
     if(portArt.getAttribute('src')!==src)portArt.setAttribute('src',src);
     portArt.alt='Illustration of '+ports[s.p]+' harbour';
   }
-  const planning=docked&&!!s.brig&&tab==='Chart';
+  const chartTab=docked&&!!s.brig&&tab==='Chart';
+  if(!chartTab)planningMapOpen=false;
+  const planning=chartTab&&planningMapOpen;
+  document.body.dataset.activePortTab=docked?tab:'';
   document.body.dataset.planningChart=String(planning);
-  document.body.dataset.portWorkspace=docked&&s.brig?(tab==='HarbourHome'?'home':planning?'chart':'service'):'';
+  document.body.dataset.portWorkspace=docked&&s.brig?(tab==='HarbourHome'?'home':chartTab?'chart':'service'):'';
   el('mapTools').hidden=(docked&&!planning)||!!(s.fight||s.harbour||s.smuggle);
   el('water').classList.toggle('sailing',!s.fight&&!s.harbour&&!s.smuggle);
   if(s.fight||s.harbour||!s.voyage)el('lookout').textContent='';
@@ -172,7 +175,7 @@ function orders(){
     mobileEncountersOpen=false;clearTouchHelm();
     const alerts=typeof crownAlerts==='function'?crownAlerts():[];
     o.innerHTML=
-      harbourCommand()+(s.brig&&tab!=='HarbourHome'?'<button class="harbour-home-link" data-tab="HarbourHome">Harbour overview</button>':'')+'<div class="port-dest-row">'
+      harbourCommand()+(chartTab?act('planningMap',planning?'Hide map':'Show planning map',false,'btn-secondary'):'')+(s.brig&&tab!=='HarbourHome'?'<button class="harbour-home-link" data-tab="HarbourHome">Harbour overview</button>':'')+'<div class="port-dest-row">'
         +'<label for="dest">Destination</label>'
         +'<select id="dest">'+ports.map((p,i)=>i===s.p?'':'<option value="'+i+'" '+(dest===i?'selected':'')+'>'+p+(strategicPort(i)?' · '+campaignPortLabels[strategicPort(i).control]:'')+'</option>').join('')+'</select>'
       +'</div>'
@@ -393,6 +396,7 @@ window.addEventListener('blur',clearTouchHelm);
 document.addEventListener('visibilitychange',clearTouchHelm);
 
 function oceanAction(a){
+  if(a==='planningMap'&&!s.voyage&&!s.fight&&tab==='Chart'){planningMapOpen=!planningMapOpen;if(planningMapOpen)chartToolbar('overview');return true;}
   if(a==='mobileEncounters'&&s.voyage&&!s.fogEncounter&&!s.fight&&!s.harbour&&!s.smuggle){mobileEncountersOpen=!mobileEncountersOpen;return true;}
   if(s.fogEncounter){if(a==='pause'){paused=!paused;return true;}if(/^trim[0-2]$/.test(a)){setSailLevel(Number(a.slice(4))*.5);return true;}if(a==='raise'||a==='lower'){setSails(a==='raise'?1:-1);return true;}if(!paused&&(a==='left'||a==='right')){s.fogEncounter.player.angle+=a==='left'?-.32:.32;s.fogEncounter.target=null;}return true;}
   if(/^clock[124]$/.test(a)&&s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight){
