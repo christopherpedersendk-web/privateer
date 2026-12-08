@@ -589,3 +589,49 @@ button,select,summary {touch-action:manipulation;}
 
 .mobile-instruments {display:none;}
 @media(max-width:700px){body[data-mode="sailing"] #status .mobile-instruments {display:block;} body[data-mode="sailing"][data-submode="fog"] #orders {height:auto;max-height:20dvh;min-height:44px;} body[data-mode="sailing"][data-submode="fog"] #objectiveTracker {display:none;} body[data-mode="sailing"] #mapTools[hidden] {display:none;} }
+
+/* Mobile navigation v2: persistent action row + independent encounter drawer.
+   No fixed-height nested grids; one scrolling region, normal flow children. */
+.mobile-encounters {display:none;}
+@media(max-width:700px){
+ body[data-mode="sailing"]:not([data-submode="fog"]) #orders {
+   display:flex;flex-direction:column;align-items:stretch;position:static;
+   height:auto;max-height:none;overflow:visible;min-height:0;padding:4px;gap:3px;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) #sailingOrders {
+   display:flex;flex-direction:column;flex:none;height:auto;min-height:0;overflow:visible;gap:3px;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) .sailing-priority {
+   display:flex;flex-wrap:wrap;align-items:center;max-height:none;overflow:visible;gap:3px;
+ }
+ body[data-mode="sailing"] .sailing-priority #dockPrompt {display:flex;flex-wrap:wrap;gap:3px;flex:1 1 100%;}
+ body[data-mode="sailing"] .sailing-priority #dockPrompt:empty {display:none;}
+ body[data-mode="sailing"] .sailing-priority #dockPrompt button {flex:1 1 auto;min-height:44px;}
+ body[data-mode="sailing"] .sailing-priority button {min-height:44px;font-size:12px;}
+ body[data-mode="sailing"] .mobile-encounters {display:block;min-height:44px;order:2;width:100%;font-size:13px;font-weight:650;}
+ body[data-mode="sailing"] .orders-toggle {display:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer {
+   display:none;min-height:0;max-height:min(33dvh,220px);overflow-y:auto;overflow-x:hidden;
+   overscroll-behavior:contain;touch-action:pan-y;
+ }
+ body[data-mode="sailing"] #sailingOrders[data-mobile-open="true"] #sailingEncounterDrawer {
+   display:flex;flex-direction:column;align-items:stretch;gap:5px;
+ }
+ body[data-mode="sailing"] #sailingEncounterDrawer>* {flex:0 0 auto;min-width:0;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #contacts {display:flex;flex-direction:column;overflow:visible;gap:5px;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #contacts:empty {display:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .sailing-contact {
+   display:flex;flex-direction:column;flex:none;min-width:0;width:100%;padding:4px;gap:3px;
+ }
+ body[data-mode="sailing"] #sailingEncounterDrawer .contact-card {width:100%;min-width:0;min-height:44px;flex:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .contact-options {display:flex;flex-wrap:wrap;gap:4px;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .contact-options button {flex:1 1 30%;min-height:44px;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .sailing-secondary {display:flex;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #horizonStrip {display:flex;flex-direction:column;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #horizonStrip:empty {display:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .sail-actions button {min-height:44px;}
+ body[data-mode="sailing"] #status .locker {display:none;}
+ body[data-mode="sailing"] header #headerSound {display:none;}
+ body[data-mode="sailing"] header #settingsToggle[hidden] {display:none;}
+ body[data-mode="sailing"] #helm :is([data-action="left"],[data-action="right"]) {touch-action:none;user-select:none;-webkit-user-select:none;}
+}
