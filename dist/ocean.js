@@ -216,23 +216,25 @@ function orders(){
     return;
   }
   if(f?.surrender){
-    const req=requiredCrew(f),rem=s.crew-req;
+    const quote=prizeDispatchQuote(f),req=quote.crew,rem=s.crew-req;
     const sal=typeof scuttleSalvagePreview==='function'?scuttleSalvagePreview(f):null;
-    const salLine=sal?'<p class="meta">Scuttle salvage: +'+sal.hullGain+' hull · +'+sal.rigGain+'% rigging · +'+sal.crewGain+' crew · +'+sal.shotGain+' shot</p>':'';
+    const salvage=sal?[['Hull','+'+sal.hullGain+' points'],['Rigging','+'+sal.rigGain+'%'],['Crew','+'+sal.crewGain],['Ammunition','Up to +'+sal.shotGain+' rounds']]:[];
+    const pending=EquipmentRules.pending(s,f);
     o.innerHTML=
-      '<div class="mode-head"><small>STRUCK COLOURS</small><h2>'+f.name+'</h2></div>'
-      +'<div class="prize-card">'
-        +'<div><span>Hull</span><b>'+Math.ceil(f.h)+'%</b></div>'
-        +'<div><span>Valuation</span><b>'+prizeValue(f)+' rdl.</b></div>'
+      '<section class="victory-hero"><img src="assets/banner-victory.webp" alt=""><div><small>STRUCK COLOURS</small><h2>'+commandText(f.name)+'</h2><p>'+commandText(f.kind)+' · Enemy surrendered</p></div></section>'
+      +'<div class="victory-workspace"><div class="victory-acquisitions">'+victoryRewardsPanel(f)+pendingLootPanel()+'</div>'
+      +'<section class="victory-disposition" aria-label="Choose prize disposition"><h3>Choose the ship’s fate</h3>'
+      +(pending?'<p class="victory-pending-note">Resolve the cabin find first if you want to keep it. Choosing a disposition now leaves it aboard.</p>':'')
+      +'<article class="victory-option"><h4>Dispatch prize</h4><div class="prize-card">'
+        +'<div><span>Estimated value</span><b>'+quote.value+' rdl.</b></div>'
         +'<div><span>Prize crew</span><b>'+req+' (leaves '+rem+')</b></div>'
-      +'</div>'
-      +victoryRewardsPanel(f)+pendingLootPanel()+salLine
-      +'<p class="meta">Keep at least six sailors aboard your brig to dispatch a prize.</p>'
-      +'<div class="prize-actions">'
-        +act('take','Send prize to Copenhagen',rem<6,'btn-primary')
-        +act('scuttle','Scuttle &amp; salvage',false,'btn-amber')
-        +act('release','Release ship',false,'btn-secondary')
-      +'</div>'
+        +'<div><span>Enemy hull</span><b>'+Math.ceil(f.h)+'%</b></div>'
+      +'</div><p>Arrival day '+(s.day+quote.days)+' · '+Math.round(quote.risk*100)+'% loss risk. Payment not yet received; settlement in Copenhagen required.</p>'
+      +(rem<BALANCE.minCrew?'<p class="victory-pending-note">At least six sailors must remain aboard your brig.</p>':'')
+      +act('take','Send prize to Copenhagen',rem<BALANCE.minCrew,'btn-primary')+'</article>'
+      +'<article class="victory-option"><h4>Scuttle &amp; salvage</h4><p>Immediate salvage preview, subject to available capacity. No prize settlement.</p>'
+      +rewardCardGrid(salvage,'preview')+act('scuttle','Scuttle &amp; salvage',false,'btn-amber')+'</article>'
+      +'<article class="victory-option"><h4>Release ship</h4><p>No prize payment or scuttle salvage. Already secured gains remain aboard.</p>'+act('release','Release ship',false,'btn-secondary')+'</article></section></div>'
       +'<p id="seaNote" class="meta"></p>';
     notify(tip);
     return;
