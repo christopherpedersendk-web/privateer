@@ -1,6 +1,7 @@
 // The chart camera uses world coordinates for steering and CSS pixels for gestures.
 const chartBounds={left:369,top:51,width:400,height:430};
-const camera={zoom:1.25,scale:1,x:0,y:0,follow:true,center:null,dpr:1,cssW:900,cssH:630};
+const navigationZoom=2.8, localZoom=5.5;
+const camera={zoom:navigationZoom,scale:1,x:0,y:0,follow:true,center:null,dpr:1,cssW:900,cssH:630};
 function sizeChart(){
   const sailing=!s.fight&&!s.harbour&&!s.smuggle&&!s.fogEncounter;
   const dpr=Math.min(Math.max(1,window.devicePixelRatio||1),2);
@@ -15,7 +16,9 @@ function sizeChart(){
 function navigationScale(width,height,zoom,follow){
   const fit=Math.min(width/chartBounds.width,height/chartBounds.height);
   const fill=Math.max(width/chartBounds.width,height/chartBounds.height);
-  return (follow||zoom>1?Math.max(fit,Math.min(fill,fit*3)):fit)*zoom;
+  // A navigation view covers roughly 100 chart units on its short axis;
+  // overview retains the complete region. Aspect ratio is never distorted.
+  return (follow||zoom>1?Math.max(fit,Math.min(width,height)/100/navigationZoom):fit)*zoom;
 }
 function applyCamera(){
   const scale=navigationScale(canvas.width,canvas.height,camera.zoom,camera.follow);
@@ -31,12 +34,13 @@ function applyCamera(){
 function chartPoint(x,y){return {x:camera.x+x/camera.scale,y:camera.y+y/camera.scale}}
 function chartToolbar(action){
   if(action==='overview'){camera.zoom=1;camera.follow=false;camera.center={x:chartBounds.left+chartBounds.width/2,y:chartBounds.top+chartBounds.height/2}}
-  if(action==='follow'){camera.zoom=Math.max(camera.zoom,1.25);camera.follow=true}
-  if(action==='zoomIn'||action==='zoomOut')camera.zoom=Math.max(1,Math.min(6,camera.zoom*(action==='zoomIn'?1.4:1/1.4)));
+  if(action==='follow'){camera.zoom=navigationZoom;camera.follow=true}
+  if(action==='local'){camera.zoom=localZoom;camera.follow=true}
+  if(action==='zoomIn'||action==='zoomOut')camera.zoom=Math.max(1,Math.min(10,camera.zoom*(action==='zoomIn'?1.4:1/1.4)));
   frame.docked=false;
 }
 function installCamera(){
-  for(const id of ['overview','follow','zoomIn','zoomOut'])el(id).addEventListener('click',()=>chartToolbar(id));
+  for(const id of ['overview','follow','local','zoomIn','zoomOut'])el(id).addEventListener('click',()=>chartToolbar(id));
   let drag=null;
   canvas.addEventListener('pointerdown',e=>{
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:camera.x,originY:camera.y,moved:false};
