@@ -25,7 +25,7 @@ const battleWaterCache=(()=>{
     const g=bctx.createLinearGradient(0,0,W,H);
     g.addColorStop(0,'#547f82');g.addColorStop(.6,'#37686e');g.addColorStop(1,'#244e59');
     bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
-    bctx.setLineDash([5,9]);bctx.strokeStyle='#f3e8c885';bctx.strokeRect(6,6,W-12,H-12);bctx.setLineDash([]);
+    // No physical battlefield border.
     return off;
   }catch{return null;}
 })();
@@ -1151,14 +1151,23 @@ function draw(){
     ctx.restore();
     return;
   }
+  // Reset the framebuffer before any camera/shake transform. Never blend a
+  // new translucent tactical frame over pixels from the previous frame.
   ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='source-over';
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#37686e';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  battleWater();
+  ctx.save();
   if(shakeTime>0){
     const mag=shakeTime*14;
     ctx.translate((Math.random()-.5)*mag,(Math.random()-.5)*mag);
   }
-  battleWater();
-  ctx.save();const bc=battleCamera(f);ctx.scale(bc.scale,bc.scale);ctx.translate(-bc.x,-bc.y);
+  const bc=battleCamera(f);ctx.scale(bc.scale,bc.scale);ctx.translate(-bc.x,-bc.y);
   let p=f.player;
   // Range-accurate broadside arc preview (BALANCE.shotRange[selected], ±0.34 rad)
   if(!f.surrender){
