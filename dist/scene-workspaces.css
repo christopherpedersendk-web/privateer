@@ -519,3 +519,73 @@ body[data-submode="fog"] #water {display:flex;align-items:center;justify-content
 body[data-submode="fog"] #sea {width:min(100%,calc(100cqh * 10 / 7));height:auto;aspect-ratio:10/7;}
 body[data-submode="fog"] #orders {min-height:0;height:auto;flex:0 0 auto;max-height:20dvh;}
 body[data-submode="fog"] #fogReadout {font-variant-numeric:tabular-nums;}
+
+/* Mobile-first active navigation: preserve pinch zoom, suppress double-tap on controls. */
+button,select,summary {touch-action:manipulation;}
+@media (max-width:700px) {
+  input,select,textarea {font-size:16px!important;}
+  #sea {touch-action:none;}
+  body:is([data-mode="sailing"],[data-mode="combat"]):not([data-battle-result="true"]) header {
+    display:flex;flex-wrap:nowrap;gap:4px;padding:3px 5px;
+  }
+  body:is([data-mode="sailing"],[data-mode="combat"]):not([data-battle-result="true"]) header b {font-size:13px;flex:1;min-width:0;white-space:normal;}
+  body:is([data-mode="sailing"],[data-mode="combat"]) header button {min-height:44px;font-size:12px;padding:3px 6px;}
+  body:is([data-mode="sailing"],[data-mode="combat"]):not([data-battle-result="true"]) main {padding:3px 4px max(3px,env(safe-area-inset-bottom));gap:3px;}
+  body[data-mode="sailing"] #status .hud-groups {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+  body[data-mode="sailing"] #status .hud-group {display:contents;}
+  body[data-mode="sailing"] #status .gauge {display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;padding:3px 4px;border:0;}
+  body[data-mode="sailing"] #status .gauge small {font-size:9px;white-space:nowrap;}
+  body[data-mode="sailing"] #status .gauge b {font-size:11px;white-space:nowrap;}
+  body[data-mode="sailing"] #status .gauge .meter {display:none;}
+  body[data-mode="sailing"] #status :is([data-gauge="purse"],[data-gauge="hold"],[data-gauge="crew"],[data-gauge="sails"],[data-gauge="wind"],[data-gauge="heading"],[data-gauge="morale"]):not(.gauge-warn) {display:none;}
+  body[data-mode="sailing"] #objectiveTracker {padding:3px 5px;max-height:44px;overflow:auto;display:flex;align-items:center;}
+  body[data-mode="sailing"] #objectiveTracker[hidden] {display:none;}
+  body[data-mode="sailing"] #objectiveTracker .f4-objective {flex:1;gap:2px 4px;font-size:11px;align-items:center;}
+  body[data-mode="sailing"] #objectiveTracker .f4-next,body[data-mode="sailing"] #objectiveTracker .f4-long {display:none;}
+  body[data-mode="sailing"] #objectiveTracker .f4-actions {margin-left:auto;}
+  body[data-mode="sailing"] #objectiveTracker .f4-actions button {min-height:32px;font-size:11px;padding:2px 4px;}
+  body[data-mode="sailing"] #objectiveTracker .f4-actions [data-action="f4-change"] {font-size:0;}
+  body[data-mode="sailing"] #objectiveTracker .f4-actions [data-action="f4-change"]::after {content:"Goal";font-size:12px;}
+  body[data-mode="sailing"] .bar {padding:2px;gap:3px;}
+  body[data-mode="sailing"] .bar strong {display:none;}
+  body[data-mode="sailing"] #mapTools {display:flex;flex:1;gap:3px;min-width:0;align-items:center;}
+  body[data-mode="sailing"] #mapTools button {min-height:44px;min-width:44px;padding:2px 5px;}
+  body[data-mode="sailing"] #chartLayer {flex:1;max-width:none;width:0;}
+  body[data-mode="sailing"] .deck {min-height:0;flex:1;grid-template-rows:minmax(0,1fr) auto;}
+  body[data-mode="sailing"] #water {min-height:0;flex:1;}
+  body[data-mode="sailing"] .chart-overlay {padding:3px;gap:2px;max-width:100%;pointer-events:none;}
+  body[data-mode="sailing"] #routeBar {font-size:10px;padding:3px;gap:4px;}
+  body[data-mode="sailing"] #routeBar .route-weather {display:none;}
+  body[data-mode="sailing"] #lookout {font-size:11px;max-width:80%;padding:2px 4px;}
+  body[data-mode="sailing"] #orders,body[data-commissioned="true"][data-mode="sailing"] #orders {height:clamp(7rem,18dvh,9rem);max-height:clamp(7rem,18dvh,9rem);display:flex;flex-direction:column;gap:2px;}
+  body[data-mode="sailing"] #sailingOrders,body[data-commissioned="true"][data-mode="sailing"] #sailingOrders {flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);}
+  body[data-mode="sailing"] .orders-toggle {min-height:28px;align-self:flex-end;padding:2px 6px;}
+  body[data-mode="sailing"] .sailing-priority button {min-height:44px;}
+  body[data-mode="sailing"] .sailing-contact .contact-options button {min-height:44px;font-size:12px;}
+  body[data-mode="sailing"] #helm,body[data-mode="combat"] #helm {display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:3px;}
+  body:is([data-mode="sailing"],[data-mode="combat"]) #helm button {min-height:44px;min-width:44px;font-size:13px;padding:4px 6px;touch-action:manipulation;}
+  body:is([data-mode="sailing"],[data-mode="combat"]) #helm .trim-btn {min-height:44px;padding:3px 4px;font-size:12px;}
+  body:is([data-mode="sailing"],[data-mode="combat"]) #helm .speed-gauge {min-height:32px;}
+  body[data-mode="combat"] #helm [data-action="volley"] {flex:1 1 90px;min-height:44px;}
+  body[data-mode="combat"]:not([data-battle-result="true"]) #orders {max-height:26dvh;}
+  body[data-mode="combat"] #ammoPills .ammo-pill {min-height:44px;}
+  body[data-mode="combat"] .combat-actions button {min-height:44px;}
+  body:is([data-mode="sailing"],[data-mode="combat"]):not([data-battle-result="true"]) #notice {font-size:11px;max-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;}
+}
+
+/* Keep campaign disclosure and all instruments reachable, rather than deleting them. */
+@media(max-width:700px){
+ body[data-mode="sailing"] #objectiveTracker {max-height:52px;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long {display:block;flex:none;font-size:0;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long summary {font-size:11px;max-width:5rem;line-height:1.15;}
+ body[data-mode="sailing"] #objectiveTracker:has(.f4-long[open]) {max-height:24dvh;flex-wrap:wrap;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long[open] {flex-basis:100%;font-size:12px;}
+ body[data-mode="sailing"] #status .mobile-instruments {display:block;grid-column:auto;font-size:11px;min-height:28px;padding:2px 4px;}
+ body[data-mode="sailing"] #status[data-expanded="true"] .hud-groups {grid-template-columns:repeat(3,minmax(0,1fr));}
+ body[data-mode="sailing"] #status[data-expanded="true"] .gauge[data-gauge] {display:flex;}
+ body[data-commissioned="true"][data-mode="sailing"] .sailing-priority {max-height:6rem;}
+ body[data-commissioned="true"][data-mode="sailing"] #orders {height:clamp(7.5rem,20dvh,10rem);max-height:clamp(7.5rem,20dvh,10rem);}
+}
+
+.mobile-instruments {display:none;}
+@media(max-width:700px){body[data-mode="sailing"] #status .mobile-instruments {display:block;} body[data-mode="sailing"][data-submode="fog"] #orders {height:auto;max-height:20dvh;min-height:44px;} body[data-mode="sailing"][data-submode="fog"] #objectiveTracker {display:none;} body[data-mode="sailing"] #mapTools[hidden] {display:none;} }
