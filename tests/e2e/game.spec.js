@@ -1290,6 +1290,7 @@ test('GUI harbour overview gives direct access to six services without changing 
   await page.goto('/');
   await page.locator('#newGame').click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   const panel=page.locator('#panel'),home=page.locator('#orders [data-tab=HarbourHome]');
   const state=()=>page.evaluate(()=>({cash:s.cash,day:s.day,cargo:s.cargo.slice(),layout:{...s.brig.layout},p:s.p}));
   const before=await state();
@@ -1359,5 +1360,43 @@ test('visual brig workshop previews module changes, auto-balances and commits on
   await expect(workshop.locator('[data-module=guns]')).toContainText('10');
   await expect(workshop.locator('[data-module=cargo]')).toContainText('28');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('sailing priority actions and live contact distances remain available with details collapsed',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.locator('[data-action=free]').click();
+  await page.evaluate(()=>{paused=true;render();});
+  const orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(orders.locator('#sailingDetails')).toBeHidden();
+  await expect(page.locator('#routeBar .route-weather')).toBeVisible();
+  const bounds=await canvas.boundingBox();
+  await page.evaluate(()=>{
+    const v=s.voyage;
+    const c=s.traffic.find(c=>c.kind==='British merchant');
+    Object.assign(c,{x:v.x+20,y:v.y,cooldown:0,chasing:false});
+    sailTraffic(0);updateSailingHud();
+  });
+  const contact=orders.locator('.sailing-contact').filter({has:page.locator('.contact-card', {hasText:'British merchant'})}).first();
+  await expect(contact.locator('.contact-dist')).toContainText('20 nm');
+  await expect(contact.locator('[data-action^=contact-shadow-]')).toBeVisible();
+  await expect(contact.locator('[data-action^=contact-avoid-]')).toBeVisible();
+  const after=await canvas.boundingBox();
+  expect(Math.abs(after.height-bounds.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.width-bounds.width)).toBeLessThanOrEqual(1);
+  await page.evaluate(()=>{Object.assign(s.voyage,at(DENMARK.ports[0]));updateSailingHud();});
+  const dock=orders.locator('#dockPrompt [data-action=dock]');
+  await expect(dock).toBeVisible();
+  await expect(dock).toContainText('Copenhagen');
+  expect(await dock.evaluate(n=>n.getBoundingClientRect().top>=document.querySelector('#orders').getBoundingClientRect().top-1)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('sailing-priority-'+viewport.width+'.png')});
+  await dock.click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode','approach');
  }
 });
