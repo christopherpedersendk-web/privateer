@@ -87,3 +87,15 @@ Previous CI run 48077560387: Node unit/simulation and baseline job passed; Playw
 - Add desktop/mobile coverage of pending loot replacement, secured rewards, exact dispatch quote, no immediate payout and reload persistence, plus a scuttle scenario asserting actual awarded hull/rigging and no second resolution.
 
 Prior tactical-console CI run 48078759541: Node unit/simulation job passed when checked; browser job was still in progress. This phase is committed but has not yet been independently executed or visually inspected. A complete green regression run and screenshot/manual usability review are required before merge. Next: campaign overview, then consolidation and independent UX review.
+
+## Phase 7 — campaign overview (2026-12-08)
+
+- Campaign navigation opens a dedicated strategic dashboard: national milestones, liberation and supply/support thresholds, actual operational donated fleet, current tracked goal, six harbour cards, local readiness/favour, opening priorities, raid warnings and royal-career requirements.
+- Detailed harbour ratings are optional disclosures. Missions and navy, results and career, and captain's log remain directly accessible from the campaign workspace; existing operational actions are unchanged.
+- At-sea objective navigation opens the ledger explicitly. Preserve the campaign reward badge. Remove duplicate allied assignment rendering from the commissioned Crown workspace.
+- Added desktop/mobile browser coverage for dashboard navigation and read-only state preservation; existing mission tests follow the new explicit operational destination.
+- Further portrait combat layout correction: cap tactical console at 30dvh. Verify original minimum canvas and ammunition assertions.
+
+## Phase 8 — acceptance review (2026-12-08)
+
+See [GUI acceptance review](GUI-ACCEPTANCE-REVIEW-2026-12-08.md). Verdict **FAIL / NOT VERIFIED**. Prior completed CI reported 139 passed, one flaky and one failed browser test; Node unit/simulation job passed. Latest implementation is not certified. Local independent execution was blocked by GitHub DNS access. Keep PR #19 draft until exact-head CI and independent visual/gameplay acceptance are complete. No deployment.
