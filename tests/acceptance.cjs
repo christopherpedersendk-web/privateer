@@ -311,3 +311,74 @@ for(let i=0;i<30;i++)tickBlockades();
 ok&&!(s.blockades[0]&&s.blockades[0].kind==='blockade');
 `);
 
+
+scenario('P0 patrol observation: trim and weather reduce visibility, unseen motion does not update sighting',`
+var c={chasing:true}, v={x:10,y:20};
+var r=PatrolObservationRules;
+var full=r.range(100,1,1,1), reefed=r.range(100,1,1,.5), furled=r.range(100,1,1,0);
+r.observe(c,v,true,0);
+v.x=90;v.y=100;
+var last=r.observe(c,v,false,1);
+var ok=full>reefed&&reefed>furled&&r.range(100,.38,.5,1)<full&&last.x===10&&last.y===20&&c.patrolState==='searching';
+var expired=r.observe(c,v,false,8);
+ok&&expired===null&&c.patrolState==='returning'&&!c.lastSighting;
+`);
+scenario('P0 patrol observation: reacquisition refreshes snapshot and search duration',`
+var c={chasing:true},r=PatrolObservationRules;
+r.observe(c,{x:10,y:20},true,0);
+r.observe(c,{x:80,y:90},false,7);
+r.observe(c,{x:30,y:40},true,0);
+c.lastSighting.x===30&&c.lastSighting.y===40&&c.searchRemaining===8&&c.patrolState==='pursuing';
+`);
+
+scenario('P0 discovery: hidden catalogue has navigable approaches and no initial disclosed markers',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+DiscoveryRules.sites.every(p=>water(p.x,p.y))&&DiscoveryRules.disclosed(discoveryBook(),s.day).length===0&&!discoveryPanel().includes('Anholt outer haven');
+`);
+scenario('P0 discovery: advancing observation and guarded survey disclose only known site; persist without rewards',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var site=DiscoveryRules.sites[1];s.voyage={x:site.x,y:site.y,angle:0,dest:5,route:[],stopped:true};paused=false;
+var cash=s.cash,crew=s.crew,events=s.events.length;
+observeDiscoveries(s.voyage,0);var ok=!discoveryBook().known[site.id];
+observeDiscoveries(s.voyage,.05);
+ok=ok&&discoveryBook().known[site.id]?.status==='sighted'&&!discoveryPanel().includes(site.name);
+s.speed=1;discoveryAction('discover-inspect-'+site.id);
+ok=ok&&discoveryBook().known[site.id].status==='sighted';
+s.speed=.5;discoveryAction('discover-inspect-'+site.id);
+ok=ok&&discoveryBook().known[site.id].status==='confirmed'&&discoveryPanel().includes(site.name);
+var reports=s.commandReports.length;discoveryAction('discover-inspect-'+site.id);
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&saved.discoveryBook.known[site.id].status==='confirmed'&&s.commandReports.length===reports&&s.cash===cash&&s.crew===crew&&s.events.length===events;
+`);
+scenario('P0 discovery: invalid knowledge rejected and aged reports marked stale',`
+var b=DiscoveryRules.hydrate({known:{'anholt-haven':{status:'confirmed',day:2},'sound-cove':{status:'confirmed',day:99},'northern-anchorage':{status:'bogus',day:1},fake:{status:'confirmed',day:1}}},8);
+var known=DiscoveryRules.disclosed(b,8);
+known.length===1&&known[0].id==='anholt-haven'&&known[0].stale&&!DiscoveryRules.visible({x:1,y:1},{x:1,y:1},32,()=>false);
+`);
+
+scenario('P0 fog: saved hunt restores contact and collision damage, intercept enters ordinary combat',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British merchant');
+s.fogEncounter=FogRules.hydrate({mode:'hunt',contact:c,player:{x:240,y:315,angle:0},enemy:{x:620,y:315,angle:0},hazards:[{x:245,y:315,r:20}],remaining:20});
+s.speed=1;paused=false;var before=s.hull;fogStep(.05);
+var ok=s.hull===before-4&&!s.fight;
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok=ok&&saved.fogEncounter?.contact.id===c.id&&saved.fogEncounter.remaining<20&&saved.hull===s.hull;
+s.fogEncounter.enemy={...s.fogEncounter.player};s.fogEncounter.hazards=[];fogStep(.05);
+ok&&!s.fogEncounter&&s.fight?.id===c.id&&s.hull===before-4;
+`);
+scenario('P0 fog: evasion completes without combat or prize and preserves real voyage',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship'),v=s.voyage,cash=s.cash,prizes=s.prizes.length;
+s.fogEncounter=FogRules.hydrate({mode:'evade',contact:c,player:{x:700,y:500,angle:0},enemy:{x:100,y:100,angle:0},lost:7.99,remaining:20});
+fogStep(.05);
+!s.fogEncounter&&!s.fight&&s.voyage===v&&s.cash===cash&&s.prizes.length===prizes&&c.cooldown>=25;
+`);
+scenario('P0 fog: timeout invokes existing combat for failed escape and rejects invalid saves',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship');
+var ok=FogRules.hydrate({mode:'hunt',contact:c})===null;
+s.fogEncounter=FogRules.hydrate({mode:'evade',contact:c,player:{x:700,y:500},enemy:{x:100,y:100},remaining:.01});
+fogStep(.05);
+ok&&!s.fogEncounter&&s.fight?.id===c.id;
+`);

@@ -222,6 +222,8 @@ const GameSave = (() => {
     }
     value.selectedShot=Math.floor(number(raw.selectedShot,0,0,3));value.rng=number(raw.rng,1,1,4294967295)>>>0;
     if(value.brig)value.hull=Math.min(value.hull,value.brig.layout.reinforcement?135:100);
+    value.discoveryBook=value.brig?DiscoveryRules.hydrate(raw.discoveryBook,value.day):null;
+    value.fogEncounter=value.brig&&value.voyage&&!value.fight&&!value.harbour&&!value.smuggle?FogRules.hydrate(raw.fogEncounter):null;
     value.schemaVersion=schemaVersion;value.progressionEdition=1;
     return value;
   }

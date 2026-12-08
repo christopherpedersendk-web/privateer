@@ -2,7 +2,7 @@
 const chartBounds={left:369,top:51,width:400,height:430};
 const camera={zoom:1.25,scale:1,x:0,y:0,follow:true,center:null,dpr:1,cssW:900,cssH:630};
 function sizeChart(){
-  const sailing=!s.fight&&!s.harbour&&!s.smuggle;
+  const sailing=!s.fight&&!s.harbour&&!s.smuggle&&!s.fogEncounter;
   const dpr=Math.min(Math.max(1,window.devicePixelRatio||1),2);
   const cssW=sailing?Math.max(1,Math.round(canvas.clientWidth)):W;
   const cssH=sailing?Math.max(1,Math.round(canvas.clientHeight)):H;
@@ -36,7 +36,7 @@ function installCamera(){
     if(canvas.setPointerCapture)canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
-    if(!drag||drag.id!==e.pointerId||s.fight||s.harbour||s.smuggle)return;
+    if(!drag||drag.id!==e.pointerId||s.fight||s.harbour||s.smuggle||s.fogEncounter)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(Math.hypot(dx,dy)<6&&!drag.moved)return;
     drag.moved=true;camera.follow=false;
@@ -47,7 +47,7 @@ function installCamera(){
     if(!drag||drag.id!==e.pointerId)return;
     const moved=drag.moved;drag=null;if(moved)return;
     const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
-    steerChart(s.smuggle||s.harbour||s.fight?{x:x/camera.dpr,y:y/camera.dpr}:chartPoint(x,y));
+    steerChart(s.smuggle||s.harbour||s.fight||s.fogEncounter?{x:x/camera.dpr,y:y/camera.dpr}:chartPoint(x,y));
   });
   window.addEventListener('resize',()=>frame.docked=false);
 }

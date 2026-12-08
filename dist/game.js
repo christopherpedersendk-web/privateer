@@ -161,7 +161,7 @@ if(tab==='Armoury')content+=shots.map((x,i)=>'<h3>'+x+' · '+s.ammo[i]+'</h3><p>
 if(tab==='Shipyard'&&s.brig&&!f&&ordinaryHarbourAccess(s.p))content+=maintenancePanel(false);
 if(tab==='Shipyard'&&!s.brig)content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
-if(tab==='Chart')content=harbourGoalsPanel(!!f)+expeditionPlanner()+f4Details('Maritime encounters',maritimeReportsPanel())+f4Details('Detailed war map',warMapJournal());
+if(tab==='Chart')content=harbourGoalsPanel(!!f)+expeditionPlanner()+f4Details('Maritime encounters',maritimeReportsPanel())+f4Details('Detailed war map',warMapJournal())+(s.brig?f4Details('Exploration log',discoveryPanel(),'exploration-log'):'');
 if(tab==='CampaignOverview'&&s.brig)content=f4WorkspaceLinks()+f4CampaignSummary();
 if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
 if(tab==='Journal')content+=(s.brig?'':openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel())+commissionJournal()+campaignChapters()+commandReportHistory()+f4Details('Expedition history and career',expeditionHistory()+careerTimeline(),'f4-career-history')+f4Details('War map archive',warMapJournal(),'f4-war-archive')+campaignConclusion()+f4Details('Prize and service records',prizeJournal(),'f4-prize-history');

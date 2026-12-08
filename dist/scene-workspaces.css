@@ -508,3 +508,14 @@ body[data-commissioned="true"] #commandReport:has(.compact-receipt details[open]
   body[data-commissioned="true"][data-mode="port"] header #settingsToggle {grid-column:2;grid-row:1;}
   body[data-commissioned="true"][data-mode="port"] header #newGame {grid-column:3;grid-row:1;}
 }
+
+#discoveryActions:empty {display:none;}
+.discovery-contact {display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;border:1px solid #a87b39;border-radius:4px;}
+.discovery-contact button {min-height:36px;}
+.discovery-contact small {font-size:.75rem;}
+
+/* Fog uses the tactical 900×630 aspect ratio, retaining touch coordinate accuracy. */
+body[data-submode="fog"] #water {display:flex;align-items:center;justify-content:center;container-type:size;min-height:0;}
+body[data-submode="fog"] #sea {width:min(100%,calc(100cqh * 10 / 7));height:auto;aspect-ratio:10/7;}
+body[data-submode="fog"] #orders {min-height:0;height:auto;flex:0 0 auto;max-height:20dvh;}
+body[data-submode="fog"] #fogReadout {font-variant-numeric:tabular-nums;}
