@@ -289,7 +289,13 @@ function orders(){
   o.innerHTML=
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
     +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingDetails">'+(ordersCollapsed?'Show details':'Hide details')+'</button>':'')
-    +'<div id="sailingOrders"><div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
+    +'<div id="sailingOrders">'
+    +'<div class="sailing-priority"><span id="dockPrompt"></span>'
+      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
+    +'</div>'
+    +'<div id="contacts" class="contacts-list" aria-label="Nearby vessels"></div>'
+    +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
+    +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
     +'<div class="sail-actions">'
       +act('course','Plot course',false,'btn-secondary')
       +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
@@ -298,12 +304,8 @@ function orders(){
       +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
       +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
-      +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
-      +'<span id="dockPrompt"></span>'
     +'</div>'
-    +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
-    +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
-    +'<div id="contacts" class="contacts-list"></div>'
+    +'<div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
     +'<div id="horizonStrip" class="horizon-strip"></div>'
     +'<p id="seaNote" class="meta"></p></div>';
   helm.innerHTML=helmControls(false);
@@ -514,6 +516,7 @@ function updateSailingHud(){
     return;
   }
   if(!s.voyage||s.fight||s.smuggle)return;
+  updateDockPrompt(s.voyage);
   updateMaritimeActions();
   updateEscortActions();
   const scout=el('orders').querySelector('[data-action="living-scout"]');
@@ -530,7 +533,7 @@ function updateSailingHud(){
   const lowProv=tel.provisionsDays<=2||tel.provisionsDays<Math.ceil(tel.estDays);
   const wxTag=tel.inFog?'<span class="route-pill route-fog">Fog</span>'
     :tel.inSquall?'<span class="route-pill route-squall">Squall</span>':'';
-  const routeKey=[tel.destPort,Math.round(tel.distRemaining),tel.estDays,tel.provisionsDays,lowProv,!!s.voyage.auto,tel.inFog,tel.inSquall].join('|');
+  const routeKey=[tel.destPort,Math.round(tel.distRemaining),tel.estDays,tel.provisionsDays,lowProv,!!s.voyage.auto,tel.inFog,tel.inSquall,tel.weather.id,Math.round(tel.windDeg/45)%8].join('|');
   if(routeBar&&routeKey!==lastRouteKey){
     lastRouteKey=routeKey;
     routeBar.innerHTML=
@@ -538,24 +541,23 @@ function updateSailingHud(){
       +'<span class="route-seg"><small>Dist</small><b>'+Math.round(tel.distRemaining)+' nm</b></span>'
       +'<span class="route-seg"><small>ETA</small><b>'+tel.estDays.toFixed(1)+' d</b></span>'
       +'<span class="route-seg route-prov'+(lowProv?' prov-warn':'')+'"><small>Food</small><b>'+tel.provisionsDays+' d</b></span>'
-      +wxTag;
+      +wxTag+(s.brig?'<span class="route-seg route-weather"><small>Wind / sea</small><b>'+['N','NE','E','SE','S','SW','W','NW'][Math.round(tel.windDeg/45)%8]+' · '+commandText(tel.weather.label)+'</b></span>':'');
   }
   const cEl=el('contacts');
   if(cEl&&cEl.style){
-    const near=(s.traffic||[]).filter(c=>!campaignPatrolUnavailable(c)&&gap(s.voyage,c)<65&&!c.cooldown).slice(0,6);
-    const cr=near.map((c,idx)=>'c'+idx+' '+Math.round(gap(s.voyage,c))).join(' ');
-    if(cEl.style.counterReset!==cr)cEl.style.counterReset=cr;
+    const near=(s.traffic||[]).filter(c=>contactInRange(c,s.voyage));
     if(cEl.querySelectorAll){
       const dirs=['E','SE','S','SW','W','NW','N','NE'];
-      const nodes=cEl.querySelectorAll('.contact-dist');
-      near.forEach((c,idx)=>{
-        const node=nodes[idx];if(!node)return;
-        const dist=Math.round(gap(s.voyage,c));
-        const ang=bearing(s.voyage,c);
+      for(const card of cEl.querySelectorAll('.contact-card')){
+        const contact=near.find(c=>'contact-'+c.id===card.dataset.action);
+        const node=card.querySelector('.contact-dist');
+        if(!contact||!node)continue;
+        const dist=Math.round(gap(s.voyage,contact));
+        const ang=bearing(s.voyage,contact);
         const dir=dirs[((Math.round(ang/(Math.PI/4))%8)+8)%8];
-        const html=dist+' nm · '+dir+(c.chasing?' <span class="closing-pill">Closing!</span>':'');
+        const html=dist+' nm · '+dir+(contact.chasing?' <span class="closing-pill">Closing!</span>':'');
         if(node._lastHtml!==html){node._lastHtml=html;node.innerHTML=html;}
-      });
+      }
     }
   }
   const hEl=el('horizonStrip');
