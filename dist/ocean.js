@@ -289,28 +289,31 @@ function orders(){
     updateSpeedReadout();
     return;
   }
+  const repairControls=act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')+
+    act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary');
   o.innerHTML=
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
     +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingDetails">'+(ordersCollapsed?'Show details':'Hide details')+'</button>':'')
     +'<div id="sailingOrders">'
     +'<div class="sailing-priority"><span id="dockPrompt"></span>'
       +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
+      +(s.brig?repairControls+act('course','Plot course',false,'btn-secondary'):'')
     +'</div>'
+    +(s.brig?'<div class="sailing-secondary-scroll"><div id="sailingBriefing"></div>':'')
     +'<div id="contacts" class="contacts-list" aria-label="Nearby vessels"></div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
     +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
     +'<div class="sail-actions">'
-      +act('course','Plot course',false,'btn-secondary')
+      +(s.brig?'':act('course','Plot course',false,'btn-secondary'))
       +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
       +(s.brig?'<details id="rationOptions" class="sailing-options"><summary id="rationSummary">Stores and rationing</summary>'+act('halfRations',s.halfRations?'Restore full rations [R]':'Use half rations [R]',false,'btn-amber')+'</details>':act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber'))
-      +act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')
-      +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
+      +(s.brig?'':repairControls)
       +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
       +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
     +'</div>'
     +'<div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
     +'<div id="horizonStrip" class="horizon-strip"></div>'
-    +'<p id="seaNote" class="meta"></p></div>';
+    +'<p id="seaNote" class="meta"></p>'+(s.brig?'</div>':'')+'</div>';
   helm.innerHTML=helmControls(false);
   notify(tip);
   updateSailingHud();
@@ -427,7 +430,9 @@ function updateDockPrompt(v){
     const closed=near&&!covert&&!ordinaryHarbourAccess(near.i);
     const label=covert?'Run blockade at ':closed?'Closed: ':'Enter ';
     slot.innerHTML=near?act('dock',label+ports[near.i],closed,'btn-primary')+
-      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+blockadeBriefing(near.i):''):'';
+      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+(s.brig?'':blockadeBriefing(near.i)):''):'';
+    const briefing=el('sailingBriefing');
+    if(briefing)briefing.innerHTML=covert?blockadeBriefing(near.i):'';
   }
 }
 
