@@ -401,3 +401,37 @@ var p=battlePoint((f.player.x-b.x)*b.scale,(f.player.y-b.y)*b.scale,f);
 Math.abs(p.x-f.player.x)<.001&&Math.abs(p.y-f.player.y)<.001&&b.scale>0&&b.scale<=1&&
 (f.enemy.x-b.x)*b.scale<W&&(f.enemy.y-b.y)*b.scale<H;
 `);
+
+scenario('Liberated harbour: citizen relief accepts grain and timber with bounded ratings and no payment',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.p=1;var p=strategicPort(1);p.control='liberated';p.supplies=92;p.support=96;s.cargo[0]=4;s.cargo[1]=3;
+var cash=s.cash;
+var visible=citizenReliefPanel().includes('citizen-relief-0')&&citizenReliefPanel().includes('citizen-relief-1');
+harbourGoalAction('citizen-relief-0');harbourGoalAction('citizen-relief-1');
+harbourGoalAction('citizen-relief-0');harbourGoalAction('citizen-relief-1');
+visible&&p.supplies===100&&p.support===100&&s.cargo[0]===2&&s.cargo[1]===2&&s.cash===cash;
+`);
+scenario('Covert landing: both approaches wait for explicit start, including after reload',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var ok=true;
+for(var approach of ['channel','shore']){
+ startSmuggleRun({port:1,approach,grain:0,liberation:false});
+ var sm=s.smuggle,x=sm.x,y=sm.y,time=sm.time;
+ smuggleStep(2);
+ var restored=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ ok=ok&&sm.awaitingStart&&sm.x===x&&sm.y===y&&sm.time===time&&restored.smuggle?.awaitingStart;
+ campaignAction('smuggleBegin');smuggleStep(.05);
+ ok=ok&&s.smuggle&&!s.smuggle.awaitingStart&&s.smuggle.time<time;
+ delete s.smuggle;
+}
+ok;
+`);
+scenario('Campaign notices count outstanding actions rather than historical prizes',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.prizes=[{name:'Settled ship',status:'Settled'},{name:'Lost ship',status:'Lost at sea'},{name:'Travelling ship',status:'In transit'},{name:'Ready ship',status:'Adjudicated',value:150}];
+s.prisoners=[{name:'Captain Test',shipName:'Test',ransom:50}];
+s.dispatches=[{verified:true,filed:false,expires:s.day+2},{verified:true,filed:true,expires:s.day+3},{verified:true,filed:false,expires:s.day-1}];
+var rows=campaignNotices(),ok=rows.length===3&&tabBadge('Crown').includes('>3<')&&rows.some(r=>r.target==='Cabin');
+s.prizes[3].status='Settled';s.prisoners=[];s.dispatches[0].filed=true;
+ok&&campaignNotices().length===0&&tabBadge('CampaignOverview')==='';
+`);
