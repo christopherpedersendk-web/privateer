@@ -442,8 +442,17 @@ body[data-commissioned="true"][data-mode="sailing"] .sailing-priority #dockPromp
 body[data-commissioned="true"][data-mode="sailing"] .sailing-priority #dockPrompt:empty {display:none;}
 body[data-commissioned="true"][data-mode="sailing"] .sailing-priority button {min-height:36px;font-size:.75rem;white-space:normal;}
 body[data-commissioned="true"][data-mode="sailing"] .sailing-secondary-scroll {
-  min-height:0; min-width:0; overflow:auto; display:grid; align-content:start; gap:3px;
+  min-height:0; min-width:0; overflow:auto; display:flex; flex-direction:column; align-items:stretch; gap:3px;
   scrollbar-width:thin;
+}
+/* Non-shrinking rows: an overflow region must scroll whole encounter cards, not
+   compress a nested grid track and cover its hit targets with subsequent rows. */
+body[data-commissioned="true"][data-mode="sailing"] .sailing-secondary-scroll>* {flex:0 0 auto;min-width:0;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-secondary-scroll .contacts-list {align-items:stretch;overflow-x:auto;overflow-y:hidden;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-contact {display:flex;flex-direction:column;align-items:stretch;gap:2px;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-contact .contact-card {flex:0 0 auto;}
+@media(min-width:701px) and (min-height:601px){
+  body[data-commissioned="true"][data-mode="sailing"] #orders {height:clamp(9rem,20dvh,11rem);max-height:clamp(9rem,20dvh,11rem);}
 }
 body[data-commissioned="true"][data-mode="sailing"] #sailingBriefing:empty {display:none;}
 body[data-commissioned="true"][data-mode="sailing"] .sailing-contact .contact-options small {font-size:.68rem;}
