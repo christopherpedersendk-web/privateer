@@ -122,7 +122,7 @@ function ledgerNavigation(){
   if(!s.brig)return ['Market','Tavern','Crew','Shipyard','Armoury','Cabin','Crown','Journal','Logbook','Help','Credits'].map(name=>button(name,name)).join('');
   const groups=[
     ['Chart',['Chart']],['Harbour',['Market','Tavern','HarbourHome']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
-    ['Campaign',['Crown','Journal','Logbook']]
+    ['Campaign',['CampaignOverview','Crown','Journal','Logbook']]
   ];
   const section=groups.find(([,destinations])=>destinations.includes(tab));
   const links=groups.map(([label,destinations])=>button(destinations[0],label,section?.[0]===label)).join('');
@@ -162,13 +162,14 @@ if(tab==='Shipyard'&&s.brig&&!f&&ordinaryHarbourAccess(s.p))content+=maintenance
 if(tab==='Shipyard'&&!s.brig)content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
 if(tab==='Chart')content=harbourGoalsPanel(!!f)+expeditionPlanner()+f4Details('Maritime encounters',maritimeReportsPanel())+f4Details('Detailed war map',warMapJournal());
-if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+f4CampaignSummary()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
+if(tab==='CampaignOverview'&&s.brig)content=f4WorkspaceLinks()+f4CampaignSummary();
+if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
 if(tab==='Journal')content+=(s.brig?'':openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel())+commissionJournal()+campaignChapters()+commandReportHistory()+f4Details('Expedition history and career',expeditionHistory()+careerTimeline(),'f4-career-history')+f4Details('War map archive',warMapJournal(),'f4-war-archive')+campaignConclusion()+f4Details('Prize and service records',prizeJournal(),'f4-prize-history');
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=(s.brig?f4WorkspaceLinks():'')+tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
 if(tab==='Crew'&&s.brig)content+=equipmentPanel(!!f);
-if(tab==='Crown')content+=alliedAssignmentsPanel();
+if(tab==='Crown'&&(!s.brig||!s.warMap))content+=alliedAssignmentsPanel();
 if(tab==='Crown'&&s.rank>=3){
   const prizesCount=(s.events||[]).filter(e=>e&&e.type==='Prize').length;
   const officersCount=(s.officers||[]).length;
