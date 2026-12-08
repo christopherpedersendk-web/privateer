@@ -90,6 +90,7 @@ function campaignAction(a){
   if(a==='halfRations'){s.halfRations=!s.halfRations;record(s.halfRations?'Half rations ordered: grain lasts longer, speed slightly reduced.':'Full rations restored.');return true}
   if(a==='free'&&!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){travel(false);return true}
   if(a==='smuggle'&&!s.warMap&&!s.voyage&&!s.fight&&!s.smuggle){startSmuggleRun();return true}
+  if(a==='smuggleBegin'&&s.smuggle?.awaitingStart){s.smuggle.awaitingStart=false;paused=false;keys.clear();return true;}
   if(a==='smuggleAbort'&&s.smuggle){endSmuggleRun(s.smuggle.mission?'Aborted the blockade run.':'Aborted the night run and slipped back to port.',false);return true}
   if(a==='brace'&&s.fight){return triggerBrace()}
   if(a==='parley'&&s.fight){return demandSurrender()}
@@ -668,7 +669,7 @@ function startSmuggleRun(mission=null){
   const blockade=s.blockades?.[s.p];
   const blockaded=!!mission||(blockade?.kind==='blockade'&&blockade.untilDay>=s.day);
   const layout=nightRunLayout(mission?.approach,blockaded);
-  s.smuggle={y:580,angle:-Math.PI/2,caught:0,loot:0,cratesTaken:0,mission,blockaded,target:null,...layout};
+  s.smuggle={y:580,angle:-Math.PI/2,caught:0,loot:0,cratesTaken:0,mission,blockaded,target:null,awaitingStart:!!mission,...layout};
   paused=false;
   tip=mission
     ?mission.approach==='shore'
@@ -704,7 +705,7 @@ function endSmuggleRun(msg,success){
   render();
 }
 function smuggleStep(dt){
-  const sm=s.smuggle;if(!sm)return;
+  const sm=s.smuggle;if(!sm||sm.awaitingStart)return;
   sm.time=Math.max(0,sm.time-dt);
   if(sm.time<=0){endSmuggleRun('Dawn broke before you reached the cove! Run failed.',false);return;}
   if(keys.has('ArrowLeft'))sm.angle-=2.6*dt;
