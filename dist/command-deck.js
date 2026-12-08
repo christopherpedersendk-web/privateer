@@ -9,7 +9,7 @@ const chartLayers = {
   weather: 'Weather'
 };
 let chartLayer = 'navigation';
-let ordersCollapsed = false;
+let ordersCollapsed = true;
 let commandReport = null;
 
 function commandText(value) {
