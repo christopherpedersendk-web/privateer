@@ -41,3 +41,13 @@ No deployment, merge, or release approval is implied.
 - Fix phase 1 CI findings: restore mobile port hit-area minimum to 36px, restore mobile combat canvas minimum, and reset voyage detail disclosure to collapsed on restart.
 
 Phase 1 CI (run 48068465419): Node unit/simulation and baseline job passed; Playwright 132 passed, 3 failed. The failures were the detail-collapse reset, mobile port hit area and mobile combat canvas size. Corrections are committed; the revised branch must pass a new complete CI run before merge. Added harbour navigation, state preservation and market disclosure coverage, and retained the actual repair/quantity transaction assertions under the new layout. No new release or deployment is authorised by this document.
+
+## Phase 3 — interactive Brig Workshop (2026-12-08)
+
+The workshop is now the primary configuration workspace rather than a hidden adjustment table. Nine labelled module cards expose direct increment/decrement controls, installed-versus-proposed quantities and the resulting crew, cargo, provisions, ammunition and equipment capacities. The allocated-space meter and colour-coded hull schematics update with each proposal, including invalid proposals. A compact validation/cost panel provides reset and confirmation, with a separate performance comparison. Specialist settings, module locks and explicit unloading remain in an optional disclosure.
+
+Existing presets, refit fee and duration, load checks, auto-balance reserve rules, expansion entitlement, save schema and transaction handlers are retained. The new presentation disables adjustments at the existing hard module limits. No sailors, stores or ammunition are automatically removed by a preview. The editor uses button controls, not drag-and-drop, so keyboard and touch can use the same actions.
+
+The new browser test checks 1440x900 and 390x844 layouts: adding two guns automatically frees four SSU from cargo, preview does not change installed layout or resources, invalid blockade-runner preset cannot be confirmed, reset is free, a valid refit charges the quoted fee and advances the quoted days, and the installed layout survives reload. Updated the former hidden-editor assertion to reflect the now-visible editor while preserving the advanced-settings disclosure check.
+
+Phase 2 run 48073754984: Node unit/simulation and baseline job passed when checked; browser E2E was still running. Phase 3 commits require their own complete CI and visual acceptance; no merge or release approval.
