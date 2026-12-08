@@ -230,9 +230,10 @@ function tacticalOrder(action){
   if(!['battleBroadside','battleRigging','battleDisengage'].includes(action))return false;
   const fight=s.fight;
   fight.closing=false;
-  delete fight.intent;
+  delete fight.intent;delete fight.disengaging;
   fight.player.target=null;
   if(action==='battleDisengage'){
+    fight.disengaging=true;
     const heading=bearing(fight.enemy,fight.player);
     fight.player.target={x:fight.player.x+Math.cos(heading)*1200,y:fight.player.y+Math.sin(heading)*1200};
     s.speed=1;
