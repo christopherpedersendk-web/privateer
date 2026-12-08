@@ -274,3 +274,48 @@ body[data-mode="port"][data-port-workspace="service"] .tab-scene h2 { font-size:
 .workshop-confirmation { margin:.4rem 0; }
 .workshop-comparison { padding:.35rem .5rem; }
 .workshop-comparison:empty { display:none; }
+
+/* Sailing: priority dock, then grouped contacts, then routine controls. */
+body[data-mode="sailing"] #orders { align-content:start; }
+body[data-mode="sailing"] .sailing-priority { display:flex; flex-wrap:wrap; gap:4px; }
+body[data-mode="sailing"] .sailing-priority:not(:has(button)) { display:none; }
+body[data-mode="sailing"] .sailing-priority button { min-height:36px; }
+body[data-mode="sailing"] .sailing-priority .blockade-briefing { color:var(--ink-on-dark-muted); }
+body[data-mode="sailing"] .sailing-priority .blockade-briefing summary { color:var(--ink-on-dark); }
+body[data-mode="sailing"] .sailing-contact { flex:0 0 min(18rem,88%); min-width:0; border:1px solid rgba(184,145,70,.5); border-radius:5px; padding:3px; }
+body[data-mode="sailing"] .sailing-contact.pursuing { border-color:#ef9c81; }
+body[data-mode="sailing"] .sailing-contact .contact-card { width:100%; min-width:0; }
+body[data-mode="sailing"] .sailing-contact .contact-options { display:flex; flex-wrap:wrap; gap:3px; }
+body[data-mode="sailing"] .sailing-contact .contact-options small { flex:1 0 100%; }
+body[data-mode="sailing"] .sailing-contact .contact-options button { flex:1 1 0; min-height:34px; font-size:.75rem; white-space:normal; }
+body[data-mode="sailing"] .route-weather b { font-size:.78rem; }
+body[data-mode="sailing"] #routeBar { width:max-content; max-width:100%; flex-wrap:wrap; }
+body[data-mode="sailing"] #maritimeActions:empty,
+body[data-mode="sailing"] #escortActions:empty,
+body[data-mode="sailing"] #horizonStrip:empty { display:none; }
+@media(max-width:700px) {
+  body[data-mode="sailing"] .sailing-contact { flex-basis:min(16rem,90%); }
+  body[data-mode="sailing"] .route-weather b { font-size:.72rem; }
+  body[data-mode="sailing"] #orders { scrollbar-width:thin; }
+  /* Use actual available vertical space, not a 270px fixed flex basis that
+     can push the ammunition selectors below the viewport on legacy saves. */
+  body[data-mode="combat"]:not([data-battle-result="true"]) .chart {
+    min-height:0; flex:1 1 0;
+  }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #water {
+    min-height:0; container-type:size;
+  }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #sea {
+    width:min(100%, calc(100cqh * 10 / 7)); height:auto; aspect-ratio:10/7;
+  }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #orders {
+    flex:0 1 auto; max-height:36dvh; min-height:0; overflow:auto;
+  }
+  body[data-mode="combat"] .combat-actions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  body[data-mode="combat"] #orders .tactical-slot button { overflow-wrap:anywhere; }
+  body[data-mode="combat"] .combat-head small { display:none; }
+  body[data-mode="combat"] .combat-head h2 { font-size:.85rem; }
+  body[data-mode="combat"] .cbar { font-size:.65rem; }
+  body[data-mode="combat"] .ship-card { padding:3px; gap:2px; }
+  body[data-mode="combat"] .reload-wrap { padding:3px 5px; }
+}
