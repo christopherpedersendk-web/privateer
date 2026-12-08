@@ -906,6 +906,7 @@ test('Release E quotes and executes selected market quantity and persists the ex
   await page.goto('/');
   await page.getByRole('button', { name: 'Start commission' }).click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#market-quantity-0 summary').click();
   const quantity = page.getByLabel('Qty Grain', { exact: true });
   await quantity.fill('3');
   const quote = await page.locator('#tradeQuote0').innerText();
@@ -1122,8 +1123,10 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
  expect(await page.evaluate(()=>s.brig.layout.guns)).toBe(10);
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;render();});
  const before=await page.evaluate(()=>({cash:s.cash,total:fullRefitCost()}));
- await expect(action('repairAll')).toHaveCount(0);
+ await expect(action('repairAll')).toHaveCount(1);
  await page.getByRole('button',{name:'Harbour',exact:true}).click();
+ await expect(action('repairAll')).toHaveCount(0);
+ await panel.getByRole('button',{name:'Repair & refit',exact:true}).click();
  await expect(action('repairAll')).toHaveCount(1);
  await expect(action('repairRig')).toHaveCount(0);await expect(action('repairGuns')).toHaveCount(0);
  await action('repairAll').click();
@@ -1275,6 +1278,42 @@ test('scene-first harbour, sailing, combat and prize screens retain their essent
   await expect(body).toHaveAttribute('data-battle-result','false');
   await expect(body).toHaveAttribute('data-mode','sailing');
   await expect(canvas).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('GUI harbour overview gives direct access to six services without changing campaign state',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  const panel=page.locator('#panel'),home=page.locator('#orders [data-tab=HarbourHome]');
+  const state=()=>page.evaluate(()=>({cash:s.cash,day:s.day,cargo:s.cargo.slice(),layout:{...s.brig.layout},p:s.p}));
+  const before=await state();
+  await home.click();
+  await expect(page.locator('body')).toHaveAttribute('data-port-workspace','home');
+  await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  await expect(panel.locator('.harbour-hero img')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('harbour-home-'+viewport.width+'.png')});
+  for(const name of ['Market','Shipyard','Crew','Tavern','Crown','Chart']){
+   await panel.locator('.harbour-service[data-tab="'+name+'"]').click();
+   await expect(page.locator('body')).toHaveAttribute('data-port-workspace',name==='Chart'?'chart':'service');
+   if(name==='Chart')await expect(page.locator('#sea')).toBeVisible();
+   else await expect(page.locator('.deck .chart')).toBeHidden();
+   if(name==='Market'){
+    await expect(panel.locator('.market-table')).toBeVisible();
+    await expect(panel.locator('#market-quantity-0 input')).toBeHidden();
+    await expect(panel.locator('[data-action=buy0]')).toBeEnabled();
+    await expect(panel.locator('[data-action=repairAll]')).toHaveCount(0);
+   }
+   if(name==='Shipyard')await expect(panel.locator('[data-action=repairAll]')).toHaveCount(1);
+   await expect(home).toBeVisible();
+   await home.click();
+   await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  }
+  expect(await state()).toEqual(before);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
  }
 });
