@@ -342,6 +342,29 @@ function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);
 function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
 }
+// P0 T2/T3: real-time observations only. Search never reads the unseen player position.
+// Traffic is reconstructed on load; strategic persistence is a separate F2 milestone.
+const PatrolObservationRules=Object.freeze({
+  searchSeconds:8,
+  range(base,light,weather,trim){
+    return Math.max(0,base*Math.max(0,light)*Math.max(0,weather)*(.65+.35*Math.max(0,Math.min(1,trim))));
+  },
+  observe(contact,voyage,visible,dt){
+    if(visible){
+      contact.lastSighting={x:voyage.x,y:voyage.y};
+      contact.searchRemaining=this.searchSeconds;
+      contact.patrolState='pursuing';
+      return contact.lastSighting;
+    }
+    if(contact.lastSighting&&contact.searchRemaining>0){
+      contact.searchRemaining=Math.max(0,contact.searchRemaining-dt);
+      if(contact.searchRemaining>0){contact.patrolState='searching';return contact.lastSighting;}
+    }
+    delete contact.lastSighting;contact.searchRemaining=0;
+    contact.patrolState=contact.chasing?'returning':'patrolling';
+    return null;
+  }
+});
 function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const blockadedPts=Object.entries(s.blockades||{}).filter(([,b])=>b&&b.kind==='blockade'&&b.untilDay>=s.day).map(([pid])=>at(DENMARK.ports[Number(pid)]));
@@ -357,17 +380,29 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
   const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
-  if(!c.cooldown&&(c.kind==='British warship'||c.kind==='British privateer')&&d<chaseR&&clearLine(c,v)){
+  const hostile=c.kind==='British warship'||c.kind==='British privateer';
+  const radius=s.brig?PatrolObservationRules.range(chaseR,1,1,s.speed):chaseR;
+  const seen=!c.cooldown&&hostile&&d<radius&&clearLine(c,v);
+  const target=s.brig&&hostile&&!c.cooldown?PatrolObservationRules.observe(c,v,seen,dt):null;
+  if(seen){
     c.angle=bearing(c,v);move(c,8+9*pressure*light,dt);c.chasing=true;
     c.chaseTime=(c.chaseTime??0)+dt;
     const boardingWindow=hunting?Math.max(.35,2.7-2.25*pressure*light)+(v.lowProfile?2.5:0):0;
     if(d<4&&c.chaseTime>=boardingWindow){engage(c);return;}
   }
-  else if(c.chasing){c.chaseTime=0;let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false}else move(c,12,dt)}
+  else if(target&&c.patrolState==='searching'){
+    c.chaseTime=0;
+    // Travel only toward the recorded sighting, and only along navigable water.
+    const distance=gap(c,target);
+    if(distance>.1&&clearLine(c,target)){
+      c.angle=bearing(c,target);move(c,Math.min(distance,8*dt),1);
+    }
+  }
+  else if(c.chasing){c.chaseTime=0;let target=c.points[c.index];if(!clearLine(c,target)){const visible=c.points.map((point,i)=>({i,d:gap(c,point),visible:clearLine(c,point)})).filter(p=>p.visible).sort((a,b)=>a.d-b.d);if(!visible.length)continue;c.index=visible[0].i;target=c.points[c.index]}c.angle=bearing(c,target);const distance=gap(c,target);if(distance<=12*dt){Object.assign(c,target);c.chasing=false;if(s.brig)c.patrolState='patrolling'}else move(c,12,dt)}
   else moveContact(c,dt*(c.kind==='British warship'?8:6));
 }const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
   const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&(c.kind==='British warship'||c.kind==='British privateer')&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
-  const report=threat?(threat.chasing?'Hostile closing.':threat.kind+' sighted.')+' Change course to evade.':'';
+  const report=threat?(threat.patrolState==='searching'?'Hostile searching last sighting.':threat.chasing?'Hostile closing.':threat.kind+' sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
   const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');
