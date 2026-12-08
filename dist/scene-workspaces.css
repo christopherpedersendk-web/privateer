@@ -424,3 +424,36 @@ body[data-battle-result="true"] #orders { display:flex; flex-direction:column; g
   /* Reclaim tactical canvas height on legacy and commissioned portrait layouts. */
   body[data-mode="combat"]:not([data-battle-result="true"]) #orders { max-height:30dvh; }
 }
+
+/* Stabilization: the priority row never scrolls vertically with encounter intelligence. */
+body[data-commissioned="true"][data-mode="sailing"] #orders {
+  overflow:hidden; grid-template-rows:auto minmax(0,1fr); align-items:start;
+}
+body[data-commissioned="true"][data-mode="sailing"] #sailingOrders {
+  height:100%; min-height:0; overflow:hidden; grid-template-rows:auto minmax(0,1fr);
+}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-priority {
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px;
+  max-height:5.2rem; overflow:auto;
+}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-priority #dockPrompt {
+  display:flex; gap:3px; flex-wrap:wrap; align-items:center;
+}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-priority #dockPrompt:empty {display:none;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-priority button {min-height:36px;font-size:.75rem;white-space:normal;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-secondary-scroll {
+  min-height:0; min-width:0; overflow:auto; display:grid; align-content:start; gap:3px;
+  scrollbar-width:thin;
+}
+body[data-commissioned="true"][data-mode="sailing"] #sailingBriefing:empty {display:none;}
+body[data-commissioned="true"][data-mode="sailing"] .sailing-contact .contact-options small {font-size:.68rem;}
+@media(max-width:700px) {
+  body[data-commissioned="true"][data-mode="sailing"] #orders {
+    height:clamp(8.5rem,22dvh,11.5rem);max-height:clamp(8.5rem,22dvh,11.5rem);
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  body[data-commissioned="true"][data-mode="sailing"] #sailingOrders {
+    grid-row:2; grid-column:1;
+  }
+  body[data-commissioned="true"][data-mode="sailing"] .orders-toggle {min-height:30px;font-size:.72rem;}
+}
