@@ -330,3 +330,28 @@ r.observe(c,{x:80,y:90},false,7);
 r.observe(c,{x:30,y:40},true,0);
 c.lastSighting.x===30&&c.lastSighting.y===40&&c.searchRemaining===8&&c.patrolState==='pursuing';
 `);
+
+scenario('P0 discovery: hidden catalogue has navigable approaches and no initial disclosed markers',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+DiscoveryRules.sites.every(p=>water(p.x,p.y))&&DiscoveryRules.disclosed(discoveryBook(),s.day).length===0&&!discoveryPanel().includes('Anholt outer haven');
+`);
+scenario('P0 discovery: advancing observation and guarded survey disclose only known site; persist without rewards',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var site=DiscoveryRules.sites[1];s.voyage={x:site.x,y:site.y,angle:0,dest:5,route:[],stopped:true};paused=false;
+var cash=s.cash,crew=s.crew,events=s.events.length;
+observeDiscoveries(s.voyage,0);var ok=!discoveryBook().known[site.id];
+observeDiscoveries(s.voyage,.05);
+ok=ok&&discoveryBook().known[site.id]?.status==='sighted'&&!discoveryPanel().includes(site.name);
+s.speed=1;discoveryAction('discover-inspect-'+site.id);
+ok=ok&&discoveryBook().known[site.id].status==='sighted';
+s.speed=.5;discoveryAction('discover-inspect-'+site.id);
+ok=ok&&discoveryBook().known[site.id].status==='confirmed'&&discoveryPanel().includes(site.name);
+var reports=s.commandReports.length;discoveryAction('discover-inspect-'+site.id);
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&saved.discoveryBook.known[site.id].status==='confirmed'&&s.commandReports.length===reports&&s.cash===cash&&s.crew===crew&&s.events.length===events;
+`);
+scenario('P0 discovery: invalid knowledge rejected and aged reports marked stale',`
+var b=DiscoveryRules.hydrate({known:{'anholt-haven':{status:'confirmed',day:2},'sound-cove':{status:'confirmed',day:99},'northern-anchorage':{status:'bogus',day:1},fake:{status:'confirmed',day:1}}},8);
+var known=DiscoveryRules.disclosed(b,8);
+known.length===1&&known[0].id==='anholt-haven'&&known[0].stale&&!DiscoveryRules.visible({x:1,y:1},{x:1,y:1},32,()=>false);
+`);
