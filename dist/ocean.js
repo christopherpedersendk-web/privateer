@@ -133,6 +133,7 @@ function combatBarRow(id,label,stat){
   return '<div class="cbar cbar-'+stat+'" data-stat="'+stat+'"><span class="cbar-lbl">'+label+'</span><span class="meter cbar-track"><i id="'+id+'Bar" style="width:100%"></i></span><b id="'+id+'Val">—</b></div>';
 }
 
+let mobileEncountersOpen=false;
 function orders(){
   const preparing=el('voyagePrep')?.open;
   frame.docked=false;
@@ -301,18 +302,19 @@ function orders(){
   o.innerHTML=
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
     +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingDetails">'+(ordersCollapsed?'Show details':'Hide details')+'</button>':'')
-    +'<div id="sailingOrders">'
+    +'<button class="mobile-encounters" data-action="mobileEncounters" aria-expanded="'+mobileEncountersOpen+'" aria-controls="sailingEncounterDrawer">Nearby ships &amp; actions</button>'
+    +'<div id="sailingOrders" data-mobile-open="'+mobileEncountersOpen+'">'
     +'<div class="sailing-priority"><span id="dockPrompt"></span>'
       +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
-      +(s.brig?repairControls+act('course','Plot course',false,'btn-secondary'):'')
+      +(s.brig?repairControls:'')+act('course','Plot course',false,'btn-secondary')
     +'</div>'
-    +(s.brig?'<div class="sailing-secondary-scroll"><div id="sailingBriefing"></div>':'')
+    +'<div class="sailing-secondary-scroll" id="sailingEncounterDrawer"><div id="sailingBriefing"></div>'
     +(s.brig?'<div id="discoveryActions" aria-label="Nearby discoveries"></div>':'')
     +'<div id="contacts" class="contacts-list" aria-label="Nearby vessels"></div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
     +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
     +'<div class="sail-actions">'
-      +(s.brig?'':act('course','Plot course',false,'btn-secondary'))
+      
       +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
       +(s.brig?'<details id="rationOptions" class="sailing-options"><summary id="rationSummary">Stores and rationing</summary>'+act('halfRations',s.halfRations?'Restore full rations [R]':'Use half rations [R]',false,'btn-amber')+'</details>':act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber'))
       +(s.brig?'':repairControls)
@@ -321,7 +323,7 @@ function orders(){
     +'</div>'
     +'<div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
     +'<div id="horizonStrip" class="horizon-strip"></div>'
-    +'<p id="seaNote" class="meta"></p>'+(s.brig?'</div>':'')+'</div>';
+    +'<p id="seaNote" class="meta"></p>'+'</div></div>';
   helm.innerHTML=helmControls(false);
   notify(tip);
   updateSailingHud();
@@ -350,6 +352,7 @@ function setSailLevel(level){
 function setSails(direction){setSailLevel(s.speed+direction*.5);}
 
 function oceanAction(a){
+  if(a==='mobileEncounters'&&s.voyage&&!s.fogEncounter&&!s.fight&&!s.harbour&&!s.smuggle){mobileEncountersOpen=!mobileEncountersOpen;return true;}
   if(s.fogEncounter){if(a==='pause'){paused=!paused;return true;}if(/^trim[0-2]$/.test(a)){setSailLevel(Number(a.slice(4))*.5);return true;}if(a==='raise'||a==='lower'){setSails(a==='raise'?1:-1);return true;}if(!paused&&(a==='left'||a==='right')){s.fogEncounter.player.angle+=a==='left'?-.32:.32;s.fogEncounter.target=null;}return true;}
   if(/^clock[124]$/.test(a)&&s.warMap&&s.voyage?.auto&&!s.harbour&&!s.smuggle&&!s.fight){
     const rate=Number(a.slice(-1));
@@ -440,7 +443,7 @@ function updateDockPrompt(v){
     const closed=near&&!covert&&!ordinaryHarbourAccess(near.i);
     const label=covert?'Run blockade at ':closed?'Closed: ':'Enter ';
     slot.innerHTML=near?act('dock',label+ports[near.i],closed,'btn-primary')+
-      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+(s.brig?'':blockadeBriefing(near.i)):''):'';
+      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+'':''):'';
     const briefing=el('sailingBriefing');
     if(briefing)briefing.innerHTML=covert?blockadeBriefing(near.i):'';
   }
@@ -563,6 +566,8 @@ function updateSailingHud(){
       +'<span class="route-seg route-prov'+(lowProv?' prov-warn':'')+'"><small>Food</small><b>'+tel.provisionsDays+' d</b></span>'
       +wxTag+(s.brig?'<span class="route-seg route-weather"><small>Wind / sea</small><b>'+['N','NE','E','SE','S','SW','W','NW'][Math.round(tel.windDeg/45)%8]+' · '+commandText(tel.weather.label)+'</b></span>':'');
   }
+  const drawer=el('orders').querySelector('.mobile-encounters');
+  if(drawer){const count=(s.traffic||[]).filter(c=>contactInRange(c,s.voyage)).length;drawer.textContent=(mobileEncountersOpen?'Close':'Nearby ships & actions')+' ('+count+')';}
   const cEl=el('contacts');
   if(cEl&&cEl.style){
     const near=(s.traffic||[]).filter(c=>contactInRange(c,s.voyage));
