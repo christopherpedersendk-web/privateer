@@ -37,7 +37,9 @@ function ensureHudDom(){
     +'</div>'
   ).join('');
   const lockerHtml='<div class="locker"><strong>Shot</strong>'+shots.map((name,i)=>'<span class="shot" data-shot="'+i+'" title="'+name+'">'+['Round','Chain','Grape','Signal'][i]+' <b>0</b></span>').join('')+'</div>';
-  statusEl.innerHTML='<div class="hud-groups">'+groupsHtml+'</div><div id="hazards" class="hazards" aria-live="polite"></div>'+lockerHtml;
+  statusEl.innerHTML='<div class="hud-groups">'+groupsHtml+'<button type="button" class="mobile-instruments" aria-expanded="false" hidden>Ship info</button></div><div id="hazards" class="hazards" aria-live="polite"></div>'+lockerHtml;
+  const toggle=statusEl.querySelector('.mobile-instruments');
+  if(toggle){toggle.addEventListener('click',()=>{const open=statusEl.dataset.expanded!=='true';statusEl.dataset.expanded=String(open);toggle.setAttribute('aria-expanded',String(open));});}
   const gauges=[...statusEl.querySelectorAll('.gauge')];
   if(!gauges.length)return null;
   const byKey={};
