@@ -162,8 +162,41 @@ function f4ObjectiveTracker(){
  return '<div class="f4-objective"><strong tabindex="-1" data-objective-heading>'+commandText(goal.title)+' · '+ports[goal.port]+'</strong><span>'+commandText([manifest,goal.due?'Due day '+goal.due+(s.day>goal.due?' (late)':''):''].filter(Boolean).join(' · '))+'</span><span class="f4-next">'+commandText(step)+'</span>'+(deadlineWarning?'<span class="f4-deadline">'+commandText(deadlineWarning)+'</span>':'')+'<div class="f4-actions">' +action+act('f4-change','Change / inspect goal')+'</div></div>'+long;
 }
 function f4CampaignSummary(){
- const {n,next}=f4National(),milestones=[['First harbour',n.recovered.length>0],['Reborn fleet',n.reborn],['All six harbours',n.recovered.length===6],['National supplies and support',n.ready],['Final colours',s.events.some(e=>e.id==='campaign-final-delivered')]];
- return '<section class="f4-campaign"><h2>The recovery of Denmark</h2><p><strong>'+n.recovered.length+'/6 harbours liberated</strong> · '+commandText(next)+'</p><ul class="f4-milestones">'+milestones.map(([t,done])=>'<li>'+(done?'✓ ':'○ ')+t+'</li>').join('')+'</ul><div class="goal-select">'+Object.keys(harbourProfiles).map(Number).map(id=>act('f4-track-'+id,(n.recovered.includes(id)?'✓ ':'○ ')+ports[id])).join('')+'</div></section>';
+ if(!s.warMap)return '';
+ const {n,next,finished}=f4National(),goal=f4Goal(),tracked=harbourGoalTarget(),have=crownEvidence(),rule=promotionRules[s.rank];
+ const meter=(label,value,target,lower=false)=>{
+  const done=lower?value<=target:value>=target;
+  return '<div class="campaign-meter" data-met="'+done+'"><span>'+commandText(label)+'</span><b>'+value+' / '+(lower?'≤ ':'')+target+'</b><meter aria-label="'+commandText(label)+'" min="0" max="'+Math.max(1,value,target,lower?100:0)+'" value="'+value+'"></meter></div>';
+ };
+ const milestones=[['First harbour',n.recovered.length>0],['Reborn fleet',n.reborn],['All six harbours',n.recovered.length===6],['National supplies and support',n.ready],['Final colours',finished]];
+ const nextIndex=milestones.findIndex(([,done])=>!done);
+ const cards=Object.keys(harbourProfiles).map(Number).map(id=>{
+  const p=strategicPort(id),q=harbourProfiles[id],free=n.recovered.includes(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id);
+  const rating=[[p.supplies,q.supplies,false],[p.resistance,q.resistance,false],[p.support,q.support,false],[p.presence,q.presence,true]];
+  const met=rating.filter(([v,t,lower])=>lower?v<=t:v>=t).length;
+  const favour=s.livingWorld?LivingWorldRules.favour(s,id):null;
+  return '<article class="campaign-harbour" data-port="'+id+'" data-control="'+p.control+'" data-tracked="'+(tracked===id)+'"><div class="campaign-harbour-head"><strong>'+commandText(ports[id])+'</strong><span>'+commandText(campaignPortLabels[p.control])+'</span></div><small>'+commandText(q.role)+' · report day '+p.observed+'</small>'+
+   '<p><b>'+(free?'Recovered':ready?'Ready for final liberation':met+'/4 ratings met')+'</b>'+(tracked===id?' · Tracked':'')+'</p>'+
+   '<div class="campaign-ratings">'+meter('Supplies',p.supplies,q.supplies)+meter('Resistance',p.resistance,q.resistance)+meter('Danish support',p.support,q.support)+meter('British presence',p.presence,q.presence,true)+'</div>'+
+   (local&&!free?'<small>Local prerequisite: '+(local.ready?'met':'outstanding')+'</small>':'')+
+   (favour!==null?'<small>Harbour favour '+favour+'</small>':'')+act('f4-track-'+id,tracked===id?'Inspect tracked goal':'Inspect harbour goal',false,'btn-secondary')+'</article>';
+ }).join('');
+ const threat=s.warMap.strategy?.threat;
+ const opening=s.openingOperations;
+ const priorities=opening?'<div class="campaign-priorities">'+['storm','gold'].map(id=>{
+  const d=OpeningRules.specs[id],entry=opening[id],rating=OpeningRules.rating(opening,id);
+  return '<article><strong>'+commandText(id==='storm'?'Helsingør — Storm relief':'Aarhus — Resistance gold')+'</strong><p>'+commandText(entry.status)+' · due day '+d.due+'</p><small>'+commandText(id==='storm'?'4 grain + 2 timber · civilian relief':'2 hold spaces · sealed gold consignment')+'</small><small>'+d.reward+' rdl. on timely delivery · favour '+rating.favour+'</small></article>';
+ }).join('')+'</div>':'';
+ return '<section class="f4-campaign campaign-dashboard" aria-label="Campaign overview"><h2>The recovery of Denmark</h2><p class="campaign-next"><strong>Next national milestone</strong> '+commandText(next)+'</p>'+
+ '<div class="campaign-national">'+meter('Harbours liberated',n.recovered.length,6)+meter('National stores',n.stores,300)+meter('Regional support',n.support,260)+meter('Operational donated ships',n.ships,2)+'</div><small>Final recovery requires all six harbours, 300 stores and either two operational ships or 260 support.</small>'+
+ '<ol class="campaign-steps">'+milestones.map(([t,done],i)=>'<li data-step-state="'+(done?'complete':i===nextIndex?'next':'pending')+'"><span aria-hidden="true">'+(done?'✓':i+1)+'</span>'+commandText(t)+'</li>').join('')+'</ol>'+
+ '<section class="campaign-current"><h3>Current objective</h3><strong>'+commandText(goal.title)+' · '+commandText(ports[goal.port])+'</strong>'+(goal.due?'<span>Due day '+goal.due+'</span>':'')+act('f4-goals','Inspect current goal',false,'btn-primary')+'</section>'+
+ (threat?'<p class="campaign-threat">British raid reported at '+commandText(ports[threat.port])+' · day '+threat.due+'.</p>':'')+
+ '<h3>Harbour recovery</h3><div class="campaign-harbour-grid">'+cards+'</div>'+
+ '<h3>Opening priorities</h3>'+priorities+
+ '<section class="campaign-rank"><h3>Royal career · '+commandText(titles[s.rank])+'</h3>'+
+ (rule?'<div class="campaign-national">'+meter('Crown service',have.points,rule.points)+meter('Intelligence filed',have.intel,rule.intel)+meter('Warship prizes',have.warships,rule.warships)+meter('Senior prizes',have.senior,rule.senior)+'</div>':'<p>Highest royal honour attained.</p>')+
+ '<p>Training grants available: '+s.grants+'</p></section></section>';
 }
 function f4Action(a){
  if(!s.brig||!a.startsWith('f4-'))return false;
