@@ -319,3 +319,28 @@ body[data-mode="sailing"] #horizonStrip:empty { display:none; }
   body[data-mode="combat"] .ship-card { padding:3px; gap:2px; }
   body[data-mode="combat"] .reload-wrap { padding:3px 5px; }
 }
+
+/* Tactical console: primary gunnery controls precede ship telemetry and optional tactics. */
+body[data-mode="combat"]:not([data-battle-result="true"]) .deck { grid-template-columns:minmax(0,1fr) minmax(19rem,24rem); }
+body[data-mode="combat"] #ammoPills { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; flex:none; }
+body[data-mode="combat"] #ammoPills .ammo-pill { min-width:0; min-height:38px; padding:4px; }
+body[data-mode="combat"] #ammoPills .ammo-name { gap:3px; font-size:.72rem; }
+body[data-mode="combat"] #ammoPills .ammo-meta { font-size:.7rem; }
+.battle-readings { display:grid; grid-template-columns:minmax(0,.65fr) minmax(0,.8fr) minmax(0,1.55fr); gap:4px; flex:none; }
+.battle-readings>span { display:flex; flex-direction:column; justify-content:center; padding:4px 6px; min-width:0; border:1px solid var(--border-subtle); border-radius:4px; background:var(--bg-surface-alt); }
+.battle-readings small { font-size:.65rem; color:var(--ink-muted); }
+.battle-readings b { font-size:.78rem; overflow-wrap:anywhere; }
+.battle-readings [data-threat="true"] { border-color:#a63d2f; color:#822819; background:#fae3d8; }
+body[data-commissioned="true"][data-mode="combat"] #helm [data-action="volley"][data-readiness="ready"] { background:#267d53; color:white; border-color:#164f35; }
+body[data-commissioned="true"][data-mode="combat"] #helm [data-action="volley"][data-readiness="waiting"] { background:#d4c9ae; color:#463f30; border-color:#8e8162; }
+body[data-commissioned="true"][data-mode="combat"] #battleDecision { font-size:.73rem; line-height:1.2; }
+body[data-mode="combat"] #battleStats:empty { display:none; }
+body[data-mode="combat"] .combat-actions [hidden] { display:none; }
+body[data-mode="combat"] #slotBrace.brace-urgent button { outline:2px solid #a63d2f; outline-offset:-2px; }
+@media(max-width:700px) {
+  body[data-mode="combat"]:not([data-battle-result="true"]) .deck { display:flex; flex-direction:column; }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #orders { max-height:40dvh; }
+  body[data-mode="combat"] .battle-readings>span { padding:2px 4px; }
+  body[data-mode="combat"] #ammoPills .ammo-pill { min-height:36px; }
+  body[data-mode="combat"] .combat-head h2 { overflow-wrap:anywhere; }
+}
