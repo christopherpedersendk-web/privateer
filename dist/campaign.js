@@ -491,7 +491,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
     const cards=ordered.map(c=>{
       const content=act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+
         c.name+' · '+c.kind+' · captain '+captainLevel(c.id))+campaignContactActions(c);
-      return s.brig?'<div class="sailing-contact'+(c.chasing?' pursuing':'')+'">'+content+'</div>':content;
+      return '<div class="sailing-contact'+(c.chasing?' pursuing':'')+'">'+content+'</div>';
     }).join('');
     // The telemetry updater owns the live distance within each card.
     if(box.dataset.cards!==cards){
