@@ -55,7 +55,7 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
-  if(openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
+  if(discoveryAction(a)||openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
     const before=s.rigging;
@@ -420,6 +420,101 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
     }
   }
 }
+// T5: fixed prototype sites. Only observed records, never the truth catalogue,
+// are exposed to the chart and journal. Operations and relocation belong to F3/F4.
+const DiscoveryRules=Object.freeze({
+  sites:Object.freeze([
+    Object.freeze({id:'sound-cove',x:649.98,y:339,name:'Northern Sound refuge',kind:'Fishermen’s refuge'}),
+    Object.freeze({id:'anholt-haven',x:568.8,y:242.1,name:'Anholt outer haven',kind:'Smuggler haven'}),
+    Object.freeze({id:'northern-anchorage',x:499.5,y:157.1,name:'Northern roadstead',kind:'British anchorage'}),
+    Object.freeze({id:'grenaa-landing',x:514.35,y:282.9,name:'Grenaa outer landing',kind:'Resistance landing'}),
+    Object.freeze({id:'southern-wreck',x:488.61,y:362.8,name:'Southern shoal wreck',kind:'Wreck site'})
+  ]),
+  hydrate(raw,day){
+    const known={};
+    for(const site of this.sites){
+      const entry=raw?.known?.[site.id];
+      if(!entry||!['sighted','confirmed'].includes(entry.status)||!Number.isInteger(entry.day)||entry.day<1||entry.day>day)continue;
+      known[site.id]={status:entry.status,day:entry.day};
+    }
+    return {version:1,known};
+  },
+  visible(site,v,range,line){
+    return Math.hypot(site.x-v.x,site.y-v.y)<=range&&line(v,site);
+  },
+  disclosed(book,day){
+    return this.sites.flatMap(site=>{
+      const entry=book?.known?.[site.id];if(!entry)return [];
+      return [{id:site.id,x:site.x,y:site.y,status:entry.status,day:entry.day,stale:day-entry.day>5,
+        label:entry.status==='confirmed'?site.name:'Unidentified coastal activity',
+        kind:entry.status==='confirmed'?site.kind:null}];
+    });
+  }
+});
+function discoveryBook(){return s.discoveryBook??=(DiscoveryRules.hydrate(null,s.day));}
+function explorationRange(v){
+  const vis=localWeather(v).visMult??1;
+  return 32*Math.max(.2,vis)*(.65+.35*sailingHuntingLight())*(1+Math.min(.5,Math.max(0,instrumentBonus('lookout'))));
+}
+function observeDiscoveries(v,dt){
+  if(!s.brig||!v||dt<=0||s.fight||s.smuggle||s.harbour)return;
+  const book=discoveryBook();
+  for(const site of DiscoveryRules.sites){
+    if(!DiscoveryRules.visible(site,v,explorationRange(v),clearLine))continue;
+    if(!book.known[site.id]){
+      book.known[site.id]={status:'sighted',day:s.day};
+      record('Lookouts report unidentified coastal activity. Approach under reefed sails to investigate.');
+      notify('Unidentified coastal activity sighted. Approach under reefed sails.');
+    }
+  }
+}
+function discoveryAction(a){
+  const match=/^discover-inspect-([a-z-]+)$/.exec(a);
+  if(!match)return false;
+  const v=s.voyage;
+  if(!s.brig||!v||s.fight||s.harbour||s.smuggle||paused||s.speed>.5)return true;
+  const book=discoveryBook(),site=DiscoveryRules.sites.find(p=>p.id===match[1]);
+  if(!site||!book.known[site.id]||!DiscoveryRules.visible(site,v,Math.min(12,explorationRange(v)),clearLine))return true;
+  const first=book.known[site.id].status!=='confirmed';
+  book.known[site.id]={status:'confirmed',day:s.day};
+  const summary=(first?'Discovered ':'Survey refreshed: ')+site.name+' · '+site.kind+'.';
+  record(summary);notify(summary);
+  if(first)setCommandReport('Location discovered',summary,[['Location',site.name],['Type',site.kind],['Observation','Day '+s.day]]);
+  return true;
+}
+function discoveryPanel(){
+  if(!s.brig)return '';
+  const known=DiscoveryRules.disclosed(discoveryBook(),s.day);
+  return '<section aria-label="Exploration log"><h3>Exploration log</h3>'+
+    (known.length?known.map(p=>'<p><strong>'+commandText(p.label)+'</strong> · '+(p.kind?commandText(p.kind)+' · ':'')+'day '+p.day+(p.stale?' · report may be outdated':'')+'</p>').join(''):'<p>No coastal discoveries yet. Explore outside familiar shipping lanes.</p>')+'</section>';
+}
+function updateDiscoveryActions(){
+  const slot=el('discoveryActions');if(!slot||!s.brig||!s.voyage)return;
+  const v=s.voyage;
+  const nearby=DiscoveryRules.disclosed(discoveryBook(),s.day).filter(p=>DiscoveryRules.visible(p,v,explorationRange(v),clearLine));
+  const html=nearby.map(p=>'<div class="discovery-contact"><strong>'+commandText(p.label)+'</strong><small> · '+Math.round(gap(p,v))+' nm</small> '+
+    act('discover-inspect-'+p.id,p.status==='confirmed'?'Refresh survey':'Investigate',paused||s.speed>.5||gap(p,v)>Math.min(12,explorationRange(v)),'btn-secondary')+
+    (s.speed>.5?'<small> Reef sails to investigate.</small>':'')+'</div>').join('');
+  if(slot.dataset.discoveryHtml!==html){slot.dataset.discoveryHtml=html;slot.innerHTML=html;}
+}
+function drawDiscoveries(){
+  if(!s.brig)return;
+  for(const p of DiscoveryRules.disclosed(s.discoveryBook,s.day)){
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/camera.scale,1/camera.scale);
+    ctx.strokeStyle='#f8e1ae';ctx.fillStyle='#203e45';ctx.lineWidth=1.5;
+    ctx.setLineDash(p.stale?[3,3]:[]);
+    ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#fff0c8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Georgia';
+    ctx.fillText(p.status==='confirmed'?'◆':'?',0,0);
+    if(camera.zoom>=1.6){
+      ctx.font='bold 12px Georgia';ctx.lineWidth=3;ctx.strokeStyle='#203e45';
+      const label=p.label+(p.stale?' (old report)':'');
+      ctx.strokeText(label,0,-18);ctx.fillText(label,0,-18);
+    }
+    ctx.restore();
+  }
+}
+
 function drawTraffic(v){
   const vis=typeof localWeather==='function'?(localWeather(v).visMult??1):1;
   const lookoutMult=(1+(typeof instrumentBonus==='function'?instrumentBonus('lookout'):0))*vis;
