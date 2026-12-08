@@ -43,7 +43,7 @@ restartDialog.addEventListener('close',()=>{
   initialiseCampaign();
   migrateProgression();
   populateTraffic();
-  tab='Market';
+  tab='HarbourHome';
   dest=1;
   selected=0;
   paused=false;
