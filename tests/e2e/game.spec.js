@@ -1452,3 +1452,75 @@ test('tactical combat console exposes live firing solution, reload and enemy bro
   await page.screenshot({path:testInfo.outputPath('tactical-console-'+viewport.width+'.png')});
  }
 });
+
+
+test('victory cards distinguish secured loot, unclaimed finds and pending prize payment',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.evaluate(()=>{
+    s.fight={...newBattle(),id:9801,name:'HMS Reward',kind:'British warship',level:4,surrender:true,h:50,s:75,victoryMorale:6};
+    s.prisoners.push({id:'cap-9801',name:'Captain Finch',shipName:'HMS Reward',kind:'British warship',level:4,ransom:220,service:33,capturedDay:s.day});
+    for(let i=0;i<6;i++)EquipmentRules.admit(s,{id:'workshop-book-'+i,type:'book',name:'Stored book '+i,stat:'sailing',bonus:.05,value:75});
+    s.fight.pendingTreasure={id:'tr-9801',type:'instrument',name:'Brass Sextant',stat:'sailing',bonus:.08,value:110};
+    render();
+  });
+  const orders=page.locator('#orders'),secured=orders.locator('[data-reward-status=secured]'),pending=orders.locator('[data-reward-status=pending]');
+  await expect(secured).toContainText('Captain Finch');
+  await expect(secured).not.toContainText('Brass Sextant');
+  await expect(pending).toContainText('Brass Sextant');
+  await expect(orders.locator('.victory-pending-note')).toContainText('leaves it aboard');
+  await expect(page.locator('#sea')).toBeHidden();
+  const before=await page.evaluate(()=>({cash:s.cash,crew:s.crew,prizes:s.prizes.length,day:s.day,quote:prizeDispatchQuote(s.fight)}));
+  await expect(orders.locator('.victory-option').first()).toContainText(before.quote.value+' rdl.');
+  await expect(orders.locator('.victory-option').first()).toContainText(Math.round(before.quote.risk*100)+'% loss risk');
+  await expect(orders.locator('.victory-option').first()).toContainText('Payment not yet received');
+  expect(await page.evaluate(()=>s.treasures.some(t=>t.id==='tr-9801'))).toBe(false);
+  await page.screenshot({path:testInfo.outputPath('victory-pending-'+viewport.width+'.png')});
+  await orders.locator('[data-action=gear-replace-workshop-book-0]').click();
+  await expect(secured).toContainText('Brass Sextant');
+  await expect(pending).toHaveCount(0);
+  expect(await page.evaluate(()=>({cash:s.cash,crew:s.crew,count:s.treasures.length}))).toEqual({cash:before.cash,crew:before.crew,count:6});
+  await orders.locator('[data-action=take]').click();
+  const after=await page.evaluate(()=>({cash:s.cash,crew:s.crew,prizes:s.prizes.length,prize:s.prizes.find(p=>p.id==='prize-9801')}));
+  expect(after.cash).toBe(before.cash);
+  expect(after.crew).toBe(before.crew-before.quote.crew);
+  expect(after.prizes).toBe(before.prizes+1);
+  expect(after.prize.due).toBe(before.day+before.quote.days);
+  expect(after.prize.risk).toBe(before.quote.risk);
+  expect(after.prize.value).toBe(before.quote.value);
+  const report=page.locator('#commandReport');
+  await expect(report).toContainText('Brass Sextant');
+  await expect(report).toContainText('payment not yet received');
+  await page.reload();
+  await expect(report).toContainText('Brass Sextant');
+  expect(await page.evaluate(()=>s.prizes.filter(p=>p.id==='prize-9801').length)).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+test('scuttle receipt reports actual salvage and cannot resolve the same encounter twice',async({page})=>{
+ await page.goto('/');
+ await page.locator('#newGame').click();
+ await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.evaluate(()=>{
+  s.fight={...newBattle(),id:9802,name:'Salvage merchant',kind:'British merchant',level:1,surrender:true,h:50,s:75};
+  s.hull=90;s.rigging=90;s.crew=crewCapacity()-2;render();
+ });
+ const before=await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length}));
+ await page.locator('#orders [data-action=scuttle]').click();
+ const after=await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length,rows:s.commandReports[0].rows}));
+ expect(after.hull).toBeGreaterThan(before.hull);
+ expect(after.rigging).toBeGreaterThan(before.rigging);
+ expect(after.cash).toBe(before.cash);
+ expect(after.prizes).toBe(before.prizes);
+ expect(after.rows).toContainEqual(['Hull salvaged','+'+(after.hull-before.hull)+' hull points']);
+ expect(after.rows).toContainEqual(['Rigging restored','+'+(after.rigging-before.rigging)+'% rigging']);
+ await expect(page.locator('#commandReport')).toContainText('Hull salvaged');
+ await page.evaluate(()=>resolvePrize('scuttle'));
+ expect(await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length}))).toEqual({hull:after.hull,rigging:after.rigging,crew:after.crew,cash:after.cash,prizes:after.prizes});
+});
