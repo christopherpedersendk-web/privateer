@@ -742,6 +742,7 @@ function updateStats() {
 }
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
+  observeDiscoveries(v,dt);
   const repairOrder=FieldRiggingRules.order(s.fieldRiggingOrder);
   const repairBefore=s.rigging;
   FieldRiggingRules.step(s,dt,officerBonus('navigator')+officerBonus('carpenter'));
