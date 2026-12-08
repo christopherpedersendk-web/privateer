@@ -38,7 +38,7 @@ function commandWarning() {
   const docked = !s.voyage;
   const link = (tab, text) => docked ? ' ' + act('command-open-' + tab,text) : '';
   if (s.hull <= maxHull() * .3) return 'Hull critically damaged. ' +
-    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Market', 'Repairs');
+    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Shipyard', 'Repairs');
   if (supplyDays() <= 2) return 'Provisions cover ' + supplyDays() + ' more days. ' +
     (docked ? 'Buy stores before sailing.' : 'Seek a harbour or order half rations with R.') + link('Crew', 'Stores');
   if (s.crew < Math.floor(Math.max(0, mountedGuns() - s.damagedGuns) / 2) * 3)
