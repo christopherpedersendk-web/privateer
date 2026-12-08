@@ -561,3 +561,19 @@ button,select,summary {touch-action:manipulation;}
   body[data-mode="combat"] .combat-actions button {min-height:44px;}
   body:is([data-mode="sailing"],[data-mode="combat"]):not([data-battle-result="true"]) #notice {font-size:11px;max-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;}
 }
+
+/* Keep campaign disclosure and all instruments reachable, rather than deleting them. */
+@media(max-width:700px){
+ body[data-mode="sailing"] #objectiveTracker {max-height:52px;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long {display:block;flex:none;font-size:0;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long summary {font-size:11px;max-width:5rem;line-height:1.15;}
+ body[data-mode="sailing"] #objectiveTracker:has(.f4-long[open]) {max-height:24dvh;flex-wrap:wrap;}
+ body[data-mode="sailing"] #objectiveTracker .f4-long[open] {flex-basis:100%;font-size:12px;}
+ body[data-mode="sailing"] #status:focus-within .hud-groups {grid-template-columns:repeat(3,minmax(0,1fr));}
+ body[data-mode="sailing"] #status:focus-within .gauge[data-gauge] {display:flex;}
+ body[data-mode="sailing"] #status .mobile-instruments {display:block;grid-column:auto;font-size:11px;min-height:28px;padding:2px 4px;}
+ body[data-mode="sailing"] #status[data-expanded="true"] .hud-groups {grid-template-columns:repeat(3,minmax(0,1fr));}
+ body[data-mode="sailing"] #status[data-expanded="true"] .gauge[data-gauge] {display:flex;}
+ body[data-commissioned="true"][data-mode="sailing"] .sailing-priority {max-height:6rem;}
+ body[data-commissioned="true"][data-mode="sailing"] #orders {height:clamp(7.5rem,20dvh,10rem);max-height:clamp(7.5rem,20dvh,10rem);}
+}
