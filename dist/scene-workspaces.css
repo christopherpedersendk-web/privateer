@@ -229,3 +229,44 @@ body[data-mode="port"][data-port-workspace="service"] .tab-scene h2 { font-size:
   .harbour-hero { min-height:105px; }
   body[data-mode="port"][data-port-workspace="service"] .harbour-home-link { min-height:36px; }
 }
+
+/* Interactive brig workshop — compact controls, genuine capacity, no duplicate editor. */
+.brig-workshop { margin:.6rem 0; padding:.7rem; border:1px solid var(--border-subtle); border-radius:8px; background:var(--bg-surface-alt); }
+.brig-workshop h3 { margin:0 0 .45rem; }
+.workshop-allocation { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; }
+.workshop-allocation meter { flex:1 1 8rem; height:1rem; }
+.workshop-allocation.over-capacity { color:#8d2c20; font-weight:700; }
+.workshop-allocation.over-capacity meter { accent-color:#8d2c20; }
+.brig-workshop .brig-plans { gap:.45rem; }
+.brig-workshop .brig-plan { margin:.35rem 0; min-width:0; }
+.brig-workshop .brig-schematic { display:flex; min-height:2.7rem; border:2px solid #6b5134; overflow:hidden; }
+.brig-workshop .brig-schematic span { flex-basis:0; min-width:0; }
+.brig-workshop .brig-legend { display:flex; flex-wrap:wrap; gap:.2rem .65rem; padding:0; margin:.3rem 0; }
+.workshop-module-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.workshop-module { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 6px; padding:.5rem; border:1px solid var(--border-subtle); border-radius:6px; background:var(--bg-surface); }
+.workshop-module.changed { border-color:#a87b39; box-shadow:inset 0 2px #a87b39; }
+.workshop-module-title { display:flex; align-items:center; gap:5px; grid-column:1/-1; }
+.workshop-module-title i { width:12px; height:12px; flex:none; border:1px solid #6b5134; border-radius:2px; }
+.workshop-module-title strong { font-size:.85rem; overflow-wrap:anywhere; }
+.workshop-module-reading { display:grid; align-content:center; min-width:0; }
+.workshop-module-reading b { font-size:1.15rem; }
+.workshop-module-reading small,.workshop-space { font-size:.72rem; color:var(--ink-muted); overflow-wrap:anywhere; }
+.workshop-module-controls { display:grid; grid-template-columns:repeat(3,auto); align-items:center; justify-content:end; gap:3px; }
+#panel .workshop-module-controls button { min-width:36px; min-height:36px; margin:0; padding:2px 6px; font-size:1.15rem; }
+.workshop-module-controls span { text-align:center; font-variant-numeric:tabular-nums; min-width:1.2em; }
+.workshop-space { grid-column:1/-1; }
+.workshop-confirmation { padding:.5rem; border:1px solid var(--border-subtle); background:var(--bg-surface); border-radius:6px; }
+.workshop-confirmation .refit-status { margin:0; }
+.workshop-confirmation .refit-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr) auto); gap:3px 8px; font-size:.8rem; }
+.workshop-confirmation .refit-comparison dd { margin:0; font-weight:650; }
+.workshop-commit { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.workshop-commit strong { margin-right:auto; }
+.workshop-locks { display:flex; flex-wrap:wrap; gap:4px; }
+@media(max-width:900px) { .workshop-module-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:520px) {
+  .brig-workshop { padding:.4rem; }
+  .workshop-module { grid-template-columns:1fr; padding:.35rem; }
+  .workshop-module-controls { justify-content:start; }
+  #panel .workshop-module-controls button { min-height:40px; min-width:40px; }
+  .workshop-confirmation .refit-comparison { grid-template-columns:minmax(0,1fr) auto; }
+}
