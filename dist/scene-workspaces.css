@@ -344,3 +344,42 @@ body[data-mode="combat"] #slotBrace.brace-urgent button { outline:2px solid #a63
   body[data-mode="combat"] #ammoPills .ammo-pill { min-height:36px; }
   body[data-mode="combat"] .combat-head h2 { overflow-wrap:anywhere; }
 }
+
+/* Struck colours: secured gains and mutually exclusive disposition choices. */
+body[data-battle-result="true"] #orders { display:flex; flex-direction:column; gap:10px; }
+.victory-hero { position:relative; isolation:isolate; display:flex; align-items:flex-end; min-height:92px; flex:none; overflow:hidden; border-radius:6px; background:#142c38; color:#fff4d8; }
+.victory-hero img { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; }
+.victory-hero::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(13,31,40,.94),rgba(13,31,40,.35)); }
+.victory-hero>div { padding:.65rem 1rem; }
+#orders .victory-hero h2, #orders .victory-hero p { color:inherit; }
+.victory-hero small { font-size:.72rem; letter-spacing:.1em; }
+.victory-workspace { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; gap:12px; }
+.victory-acquisitions,.victory-disposition { min-width:0; }
+.victory-disposition h3 { margin:.25rem 0 .45rem; }
+.victory-option { display:grid; gap:5px; background:var(--bg-surface-alt); border:1px solid var(--border-subtle); padding:.55rem; margin-bottom:.5rem; border-radius:6px; }
+.victory-option h4 { margin:0; font-size:.95rem; }
+.victory-option p { font-size:.8rem; }
+#orders .victory-option button { width:100%; min-height:44px; }
+.victory-pending-note { padding:.4rem .55rem; background:#faebd1; color:#582c19; border-inline-start:3px solid #a87b39; }
+.victory-acquisitions .victory-gains { margin:0; }
+.victory-acquisitions [aria-label="Prize cabin find"] { margin-top:.5rem; border:1px solid #a87b39; border-radius:5px; padding:.55rem; }
+.reward-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:5px; margin:.35rem 0; }
+.reward-card { display:grid; grid-template-columns:1.75rem minmax(0,1fr); gap:.45rem; align-items:center; min-width:0; padding:.45rem; background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:5px; }
+.reward-icon { display:grid; place-items:center; width:1.75rem; height:1.75rem; border-radius:4px; background:var(--teal-deep); color:var(--brass-bright); font-weight:bold; }
+.reward-card dt { font-weight:700; font-size:.78rem; }
+.reward-card dd { margin:2px 0 0; font-size:.8rem; overflow-wrap:anywhere; }
+[data-reward-status="pending"] .reward-icon { background:#9a5522; color:white; }
+[data-reward-status="preview"] .reward-card-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.victory-option [data-reward-status="preview"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#commandReport .reward-card-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+#commandReport .reward-card { padding:.25rem .4rem; }
+#commandReport .reward-card dt,#commandReport .reward-card dd { font-size:.74rem; }
+@media(max-width:700px) {
+  body[data-battle-result="true"] #orders { padding:6px; }
+  .victory-workspace { grid-template-columns:1fr; gap:8px; }
+  .victory-hero { min-height:72px; }
+  .victory-hero>div { padding:.5rem; }
+  .victory-acquisitions .reward-card-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .victory-acquisitions .reward-card { grid-template-columns:1fr; }
+  .victory-acquisitions .reward-icon { width:1.35rem; height:1.35rem; }
+}
