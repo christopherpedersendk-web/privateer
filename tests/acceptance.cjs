@@ -311,3 +311,22 @@ for(let i=0;i<30;i++)tickBlockades();
 ok&&!(s.blockades[0]&&s.blockades[0].kind==='blockade');
 `);
 
+
+scenario('P0 patrol observation: trim and weather reduce visibility, unseen motion does not update sighting',`
+var c={chasing:true}, v={x:10,y:20};
+var r=PatrolObservationRules;
+var full=r.range(100,1,1,1), reefed=r.range(100,1,1,.5), furled=r.range(100,1,1,0);
+r.observe(c,v,true,0);
+v.x=90;v.y=100;
+var last=r.observe(c,v,false,1);
+var ok=full>reefed&&reefed>furled&&r.range(100,.38,.5,1)<full&&last.x===10&&last.y===20&&c.patrolState==='searching';
+var expired=r.observe(c,v,false,8);
+ok&&expired===null&&c.patrolState==='returning'&&!c.lastSighting;
+`);
+scenario('P0 patrol observation: reacquisition refreshes snapshot and search duration',`
+var c={chasing:true},r=PatrolObservationRules;
+r.observe(c,{x:10,y:20},true,0);
+r.observe(c,{x:80,y:90},false,7);
+r.observe(c,{x:30,y:40},true,0);
+c.lastSighting.x===30&&c.lastSighting.y===40&&c.searchRemaining===8&&c.patrolState==='pursuing';
+`);
