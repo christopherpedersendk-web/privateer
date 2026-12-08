@@ -300,6 +300,7 @@ function orders(){
       +(s.brig?repairControls+act('course','Plot course',false,'btn-secondary'):'')
     +'</div>'
     +(s.brig?'<div class="sailing-secondary-scroll"><div id="sailingBriefing"></div>':'')
+    +(s.brig?'<div id="discoveryActions" aria-label="Nearby discoveries"></div>':'')
     +'<div id="contacts" class="contacts-list" aria-label="Nearby vessels"></div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
     +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
@@ -525,6 +526,7 @@ function updateSailingHud(){
   }
   if(!s.voyage||s.fight||s.smuggle)return;
   updateDockPrompt(s.voyage);
+  updateDiscoveryActions();
   updateMaritimeActions();
   updateEscortActions();
   const scout=el('orders').querySelector('[data-action="living-scout"]');
@@ -1075,6 +1077,7 @@ function draw(){
     drawAlliedAssignmentRoutes();
     drawMaritimeReports();
     if(v)drawTraffic(v);
+    drawDiscoveries();
     if(typeof drawChartCaches==='function')drawChartCaches();
     ship(v||{...at(DENMARK.ports[s.p]),angle:-1.5},false,.72/camera.scale,{speed:s.speed,hullPct:s.hull/maxHull(),sailPct:s.rigging/100});
     ctx.restore();
