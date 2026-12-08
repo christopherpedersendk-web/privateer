@@ -166,7 +166,7 @@ function f4CampaignSummary(){
  const {n,next,finished}=f4National(),goal=f4Goal(),tracked=harbourGoalTarget(),have=crownEvidence(),rule=promotionRules[s.rank];
  const meter=(label,value,target,lower=false)=>{
   const done=lower?value<=target:value>=target;
-  return '<div class="campaign-meter" data-met="'+done+'"><span>'+commandText(label)+'</span><b>'+value+' / '+(lower?'≤ ':'')+target+'</b><meter aria-label="'+commandText(label)+'" min="0" max="'+Math.max(1,value,target,lower?100:0)+'" value="'+value+'"></meter></div>';
+  return '<div class="campaign-meter" data-met="'+done+'"><span>'+commandText(label)+'</span><b>'+value+' / '+(lower?'≤ ':'')+target+'</b><small class="campaign-meter-result">'+(done?'Met':'Outstanding')+'</small><meter aria-label="'+commandText(label)+'" min="0" max="'+Math.max(1,value,target,lower?100:0)+'" value="'+value+'"></meter></div>';
  };
  const milestones=[['First harbour',n.recovered.length>0],['Reborn fleet',n.reborn],['All six harbours',n.recovered.length===6],['National supplies and support',n.ready],['Final colours',finished]];
  const nextIndex=milestones.findIndex(([,done])=>!done);
