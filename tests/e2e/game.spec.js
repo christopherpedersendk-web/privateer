@@ -1400,3 +1400,55 @@ test('sailing priority actions and live contact distances remain available with 
   await expect(page.locator('body')).toHaveAttribute('data-mode','approach');
  }
 });
+
+
+test('tactical combat console exposes live firing solution, reload and enemy broadside warning',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.locator('[data-action=free]').click();
+  await page.evaluate(()=>{
+    engage(s.traffic.find(c=>c.kind==='British merchant'));
+    paused=true;render();
+    const f=s.fight;
+    Object.assign(f.player,{x:300,y:300,angle:0});
+    Object.assign(f.enemy,{x:300,y:400,angle:0});
+    f.reload=2;f.maxReload=4;f.enemyTelegraph=1.5;f.enemyTelegraphShot=1;f.braceTimer=0;f.braceCooldown=0;
+    updateStats();updateCombatHud();
+  });
+  const orders=page.locator('#orders'),fire=page.locator('#helm [data-action=volley]');
+  await expect(orders.locator('#battleRange')).toHaveText('100 yd');
+  await expect(orders.locator('#enemyIntent')).toHaveAttribute('data-threat','true');
+  await expect(orders.locator('#enemyIntentLabel')).toContainText('Aiming Chain');
+  await expect(orders.locator('#slotBrace')).toHaveClass(/brace-urgent/);
+  await expect(orders.locator('#reloadBar')).toHaveAttribute('data-state','reloading');
+  await expect(fire).toHaveAttribute('data-readiness','waiting');
+  for(const pill of await orders.locator('#ammoPills button').all()){
+    const box=await pill.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(32);
+    expect(box.y+box.height).toBeLessThanOrEqual(viewport.height+1);
+  }
+  const shot=await page.evaluate(()=>{
+    const f=s.fight;f.reload=0;f.enemyTelegraph=0;selected=0;
+    paused=false;updateCombatHud();
+    const solution=firingSolution(true);
+    const button=document.querySelector('#helm [data-action=volley]');
+    const result={valid:solution.valid,readiness:button.dataset.readiness,reason:button.title};
+    paused=true;updateCombatHud();
+    return result;
+  });
+  expect(shot.valid).toBe(true);
+  expect(shot.readiness).toBe('ready');
+  expect(shot.reason).toContain('guns');
+  await expect(fire).toHaveAttribute('data-readiness','waiting');
+  await expect(fire).toHaveAttribute('title','Resume to fire');
+  await page.evaluate(()=>{s.fight.h=30;updateStats();updateCombatHud();});
+  await expect(orders.locator('[data-action=parley]')).toBeEnabled();
+  await expect(orders.locator('[data-action=battleDisengage]')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+  await page.screenshot({path:testInfo.outputPath('tactical-console-'+viewport.width+'.png')});
+ }
+});
