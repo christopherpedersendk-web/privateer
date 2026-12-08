@@ -55,8 +55,8 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
-  if(a.startsWith('fog-start-')){startFog(s.traffic.find(c=>c.id===Number(a.slice(10))));return true;}
-  if(s.fogEncounter){if(a==='fog-withdraw'){finishFog(s.fogEncounter.mode==='evade'?'caught':'withdrawn');return true;}return false;}
+  if(a.startsWith('fog-start-')){startFog((s.traffic||[]).find(c=>c.id===Number(a.slice(10))));return true;}
+  if(s.fogEncounter){if(a==='fog-withdraw'){if(paused)return true;finishFog(s.fogEncounter.mode==='evade'?'caught':'withdrawn');return true;}return false;}
   if(discoveryAction(a)||openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
@@ -293,7 +293,7 @@ const FogRules=Object.freeze({
   const n=(v,d,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
   const point=(p,x,y)=>({x:n(p?.x,x,20,880),y:n(p?.y,y,20,610),angle:n(p?.angle,0,-1e6,1e6)});
   const contact={id:raw.contact.id,name:String(raw.contact.name||kind).slice(0,100),kind,home:Number.isInteger(raw.contact.home)?raw.contact.home:null,cargo:[0,1,2,3].map(i=>n(raw.contact.cargo?.[i],0,0,100))};
-  return {mode:raw.mode,contact,player:point(raw.player,240,315),enemy:point(raw.enemy,600,315),remaining:n(raw.remaining,24,0,24),lost:n(raw.lost,0,0,8),collision:n(raw.collision,0,0,2),signal:n(raw.signal,0,0,360),pulse:n(raw.pulse,0,0,3),target:raw.target?point(raw.target,240,315):null,hazards:(Array.isArray(raw.hazards)?raw.hazards:[]).slice(0,7).map(p=>({...point(p,450,315),r:n(p.r,20,12,40)}))};
+  return {mode:raw.mode,contact,player:point(raw.player,240,315),enemy:point(raw.enemy,600,315),remaining:n(raw.remaining,24,0,24),lost:n(raw.lost,0,0,8),collision:n(raw.collision,0,0,2),signal:n(raw.signal,0,0,360),pulse:n(raw.pulse,0,0,3),target:raw.target?point(raw.target,240,315):null,hazards:(Array.isArray(raw.hazards)?raw.hazards:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,7).map(p=>({...point(p,450,315),r:n(p.r,20,12,40)}))};
  }
 });
 function fogAvailable(c){
@@ -311,9 +311,9 @@ function fogRadius(){return 105*(1+Math.min(.4,Math.max(0,instrumentBonus('looko
 function finishFog(outcome){
  const f=s.fogEncounter;if(!f)return;
  delete s.fogEncounter;keys.clear();
- const c=s.traffic.find(c=>c.id===f.contact.id&&c.kind===f.contact.kind)||f.contact;
+ const c=(s.traffic||[]).find(c=>c.id===f.contact.id&&c.kind===f.contact.kind)||f.contact;
  const combat=outcome==='intercept'||outcome==='caught';
- if(combat){engage(c);return;}
+ if(combat){record(outcome==='intercept'?'Merchant located in the fog.':'Patrol intercepted the brig in the fog.');engage(c);return;}
  c.cooldown=Math.max(c.cooldown||0,25);c.chasing=false;delete c.lastSighting;c.searchRemaining=0;
  const msg=outcome==='escaped'?'Patrol evaded in the fog.':outcome==='lost'?'Merchant disappeared into the fog.':'Fog encounter abandoned.';
  record(msg);notify(msg);setCommandReport('Fog encounter',msg,[['Outcome',outcome],['Hull',Math.round(s.hull)+' points']]);render();
@@ -330,16 +330,17 @@ function fogStep(dt){
  if(f.hazards.some(h=>gap(h,p)<h.r+9)){
   if(!f.collision){s.hull=Math.max(1,s.hull-4);f.collision=2;notify('Debris or reef struck · 4 hull damage. Turn away.');}
  }else Object.assign(f.player,p);
- if(f.target&&gap(f.player,f.target)<3)f.target=null;
+ if(f.target&&gap(f.player,f.target)<3){f.target=null;s.speed=0;}
  const d=gap(f.player,f.enemy),detect=150*(.55+.45*s.speed);
  if(f.mode==='hunt'){
   if(d<detect)f.enemy.angle=bearing(f.player,f.enemy);
  }else if(d<detect){f.enemy.angle=bearing(f.enemy,f.player);f.lost=0;}
  else f.lost=Math.min(8,f.lost+dt);
+ if(f.enemy.x<=20||f.enemy.x>=880||f.enemy.y<=20||f.enemy.y>=610){f.enemy.angle=bearing(f.enemy,{x:450,y:315});}
  const es=f.mode==='hunt'?31:49;
  const ep={x:Math.max(20,Math.min(880,f.enemy.x+Math.cos(f.enemy.angle)*es*dt)),y:Math.max(20,Math.min(610,f.enemy.y+Math.sin(f.enemy.angle)*es*dt))};
  if(f.hazards.some(h=>gap(h,ep)<h.r+8))f.enemy.angle+=Math.PI/2;else Object.assign(f.enemy,ep);
- if(f.pulse<=0){f.pulse=3;f.signal=(Math.round(bearing(f.player,f.enemy)*180/Math.PI/45)*45+360)%360;}
+ if(f.pulse<=0){f.pulse=3;GameAudio.play('hail');f.signal=(Math.round(bearing(f.player,f.enemy)*180/Math.PI/45)*45+360)%360;}
  if(gap(f.player,f.enemy)<30){finishFog(f.mode==='hunt'?'intercept':'caught');return;}
  if(f.mode==='evade'&&f.lost>=8){finishFog('escaped');return;}
  if(f.remaining<=0)finishFog(f.mode==='hunt'?'lost':'caught');
