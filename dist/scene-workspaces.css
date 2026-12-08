@@ -190,3 +190,42 @@ body[data-mode="port"] .port-dest-row select { min-width:0; max-width:100%; }
   body[data-mode="combat"]:not([data-battle-result="true"]) #sea { max-width:100%; max-height:100%; }
   body[data-mode="combat"]:not([data-battle-result="true"]) #orders { flex:1 1 0; min-height:0; }
 }
+
+/* Harbour overview and focused service workspaces. Artwork is used for navigation,
+   not repeated as decoration while the player is conducting business. */
+body[data-port-workspace="service"] .deck,
+body[data-port-workspace="home"] .deck { grid-template-columns:minmax(0,1fr); }
+body:is([data-port-workspace="service"],[data-port-workspace="home"]) .deck .chart { display:none; }
+body:is([data-port-workspace="service"],[data-port-workspace="home"]) #orders {
+  grid-template-columns:minmax(9rem,1fr) minmax(9rem,1fr) minmax(13rem,1.3fr) minmax(11rem,1fr);
+}
+body[data-port-workspace="home"] #orders { grid-template-columns:minmax(9rem,1fr) minmax(12rem,1fr) minmax(15rem,1.3fr); }
+body[data-port-workspace="service"] .harbour-home-link { grid-column:4; grid-row:1/span 2; justify-self:stretch; min-height:40px; }
+body[data-port-workspace="service"] .tab-scene .scene-thumb { display:none; }
+body[data-port-workspace="service"] .tab-scene { padding:.3rem .5rem; min-height:0; }
+body[data-port-workspace="service"] .tab-scene h2 { font-size:1.15rem; }
+.harbour-hero { position:relative; min-height:125px; overflow:hidden; border-radius:6px; background:#142c38; color:#fff4d8; }
+.harbour-hero img { display:block; width:100%; height:clamp(125px,20dvh,210px); object-fit:cover; }
+.harbour-hero>div { position:absolute; inset:auto 0 0; padding:14px; background:linear-gradient(transparent,rgba(13,31,40,.94)); }
+.harbour-hero h2,.harbour-hero p { color:inherit!important; margin:0; }
+.harbour-services { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:.6rem 0; }
+#panel .harbour-service { position:relative; display:flex; flex-direction:column; padding:0; margin:0; overflow:hidden; min-width:0; text-align:left; background:#fbf7ed; }
+.harbour-service img { width:100%; height:clamp(48px,10dvh,104px); object-fit:cover; }
+.harbour-service-copy { display:grid; gap:3px; padding:8px; width:100%; }
+.harbour-service-copy strong { font-size:1rem; }
+.harbour-service-copy small { color:#405855; font-size:.8rem; }
+.harbour-service:hover:not(:disabled) .harbour-service-copy { background:#e6efe9; }
+.harbour-closed { padding:.6rem; border-inline-start:4px solid #a87b39; background:#faebd1; }
+.market-support { margin-top:.75rem; border-top:1px solid var(--border-subtle); padding-top:.5rem; }
+@media(max-width:900px) {
+  body:is([data-port-workspace="service"],[data-port-workspace="home"]) #orders { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body[data-port-workspace="service"] .harbour-home-link { grid-column:1/-1; grid-row:auto; justify-self:start; }
+}
+@media(max-width:700px) {
+  .harbour-services { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  .harbour-service-copy { padding:5px 7px; }
+  .harbour-service-copy small { font-size:.72rem; }
+  .harbour-hero img { height:105px; }
+  .harbour-hero { min-height:105px; }
+  body[data-port-workspace="service"] .harbour-home-link { min-height:36px; }
+}
