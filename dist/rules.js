@@ -633,6 +633,17 @@ function applyShot(shot) {
     if(shot.i===2)s.crew=Math.max(BALANCE.minCrew,s.crew-Math.max(1,Math.round(damage/2)));
   }
 }
+// Combat coordinates are independent of the viewport. Either ship may escape
+// once separation exceeds normal gunnery range for a continuous interval.
+const BattleEscapeRules=Object.freeze({
+  distance:650, seconds:3,
+  advance(f,dt){
+    const distance=gap(f.player,f.enemy);
+    f.escapeTime=distance>=this.distance?Math.min(this.seconds,(f.escapeTime||0)+Math.max(0,dt)):0;
+    if(f.escapeTime<this.seconds)return null;
+    return f.retreating&&!f.disengaging?'enemy':'player';
+  }
+});
 function battleStep(dt) {
   const f=s.fight,p=f.player,e=f.enemy;if(f.surrender)return;
   f.boardTimer=Math.max(0,(f.boardTimer||0)-dt);f.elapsed+=dt;
@@ -653,10 +664,9 @@ function battleStep(dt) {
     const pSlow=(f.scrapeSlow||0)>0?.78:1;
     move(p,playerBattleSpeed()*pSlow,dt);
   }
-  if(p.x<0||p.y<0||p.x>W||p.y>H){finish('You escaped and resumed your voyage.');return;}
   const toward=bearing(e,p),distance=gap(e,p),side=wrap(toward-e.angle)>=0?1:-1;
   const isMerchant=f.kind==='British merchant',isPrivateer=f.kind==='British privateer',isWarship=f.kind==='British warship';
-  f.retreating=(isMerchant?f.h<42:f.h<24)&&f.s>25;
+  f.retreating=(isMerchant?(f.h<42||f.morale<35):(f.h<24||f.morale<18))&&f.s>25;
   if(dt>0) {
     let desired=f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2;
     if(!f.retreating&&isPrivateer&&distance>185&&s.rigging<=55)desired=toward; // Privateers close once player sails are crippled
@@ -665,9 +675,7 @@ function battleStep(dt) {
     const eSlow=(f.scrapeSlow||0)>0?.85:1;
     move(e,enemyBattleSpeed(f)*eSlow,dt);
   }
-  if(f.retreating&&(e.x<0||e.y<0||e.x>W||e.y>H)){finish(f.name+' escaped.');return;}
   if(dt>0) {
-    e.x=Math.max(5,Math.min(W-5,e.x));e.y=Math.max(5,Math.min(H-5,e.y));
     resolveShipCollision(f,dt);
     if((f.enemyTelegraph||0)>0) {
       f.enemyTelegraph=Math.max(0,f.enemyTelegraph-dt);
@@ -709,7 +717,7 @@ function battleStep(dt) {
   if(!s.hull)finish('Rescued after sinking. Cargo and half the purse lost.',true);
   else if(!f.h)finish(f.name+' sank. No prize settlement.');
   else if(f.c<=15||f.morale<=8)surrender();
-  else updateStats();
+  else {const escaped=BattleEscapeRules.advance(f,dt);if(escaped)finish(escaped==='enemy'?f.name+' escaped.':'You escaped and resumed your voyage.');else updateStats();}
 }
 function updateStats() {
   const f=s.fight;if(!f||!el('battleStats'))return;
@@ -783,6 +791,6 @@ function turn(delta) {
   const ship=s.harbour||s.fight?.player||s.voyage;if(!ship)return;
   const navTurn=1+(typeof officerBonus==='function'?officerBonus('navigator')*.5:0);
   ship.angle+=delta*skillFactor(1)*(hasSailingFit()?1.12:1)*navTurn;ship.target=null;
-  if(s.fight){s.fight.closing=false;delete s.fight.intent;}
+  if(s.fight){s.fight.closing=false;delete s.fight.intent;delete s.fight.disengaging;}
   if(!s.fight&&!s.harbour){delete ship.shadow;ship.route=[];ship.auto=false;ship.stopped=false;}
 }

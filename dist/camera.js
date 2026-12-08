@@ -31,6 +31,15 @@ function applyCamera(){
   ctx.setTransform(scale,0,0,scale,-camera.x*scale,-camera.y*scale);
   ctx.beginPath();ctx.rect(chartBounds.left,chartBounds.top,chartBounds.width,chartBounds.height);ctx.clip();
 }
+// Battle camera frames both vessels, with padding for names and manoeuvres.
+function battleCamera(f){
+  const p=f.player,e=f.enemy;
+  const scale=Math.min(1,W/(Math.abs(p.x-e.x)+220),H/(Math.abs(p.y-e.y)+220));
+  return {scale,x:(p.x+e.x)/2-W/(2*scale),y:(p.y+e.y)/2-H/(2*scale)};
+}
+function battlePoint(x,y,f){
+  const b=battleCamera(f);return {x:b.x+x/b.scale,y:b.y+y/b.scale};
+}
 function chartPoint(x,y){return {x:camera.x+x/camera.scale,y:camera.y+y/camera.scale}}
 function chartToolbar(action){
   if(action==='overview'){camera.zoom=1;camera.follow=false;camera.center={x:chartBounds.left+chartBounds.width/2,y:chartBounds.top+chartBounds.height/2}}
@@ -58,7 +67,7 @@ function installCamera(){
     if(!drag||drag.id!==e.pointerId)return;
     const moved=drag.moved;drag=null;if(moved)return;
     const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
-    steerChart(s.smuggle||s.harbour||s.fight||s.fogEncounter?{x:x/camera.dpr,y:y/camera.dpr}:chartPoint(x,y));
+    steerChart(s.fight?battlePoint(x/camera.dpr,y/camera.dpr,s.fight):s.smuggle||s.harbour||s.fogEncounter?{x:x/camera.dpr,y:y/camera.dpr}:chartPoint(x,y));
   });
   window.addEventListener('resize',()=>frame.docked=false);
 }
