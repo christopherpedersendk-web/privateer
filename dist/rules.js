@@ -709,8 +709,9 @@ function updateStats() {
   const f=s.fight;if(!f||!el('battleStats'))return;
   const solution=firingSolution(),button=el('orders').querySelector('[data-action=board]');
   const dist=gap(f.player,f.enemy);
-  const speedDiff=Math.round(Math.abs(playerBattleSpeed()-enemyBattleSpeed(f)));
-  const canBoard=dist<=55&&f.boardTimer<=0&&speedDiff<=20&&s.crew>BALANCE.minCrew;
+  const rawSpeedDiff=Math.abs(playerBattleSpeed()-enemyBattleSpeed(f));
+  const speedDiff=Math.ceil(rawSpeedDiff);
+  const canBoard=dist<=55&&f.boardTimer<=0&&rawSpeedDiff<=20&&s.crew>BALANCE.minCrew;
   if(button){
     button.disabled=!canBoard;
     button.textContent=canBoard?'Board [E]':dist>55?'Board ('+Math.round(dist)+'y)':speedDiff>20?'Board (Δspd '+speedDiff+')':'Board ('+Math.ceil(f.boardTimer||0)+'s)';
@@ -730,7 +731,8 @@ function updateStats() {
   const enemyIntent=f.retreating?'Enemy retreating':(f.enemyTelegraph||0)>0?'Enemy aiming '+enemyShotName+'!':'Enemy loading '+enemyShotName+' ('+Math.ceil(f.enemyReload)+'s)';
   const gageHint=hasWeatherGage(f.player,f.enemy)?' · Weather gage (+10%)':'';
   const rakeHint=isRakingAngle(f.player,f.enemy)?' · Raking arc!':'';
-  el('battleStats').textContent='Enemy hull '+Math.ceil(f.h)+'%, sails '+Math.ceil(f.s)+'%, crew '+Math.ceil(f.c)+'% · range '+Math.round(dist)+' · '+(solution.valid?'Aim '+solution.accuracy+'% · '+solution.count+' guns ready'+gageHint+rakeHint:solution.reason)+(f.reload>0?' '+Math.ceil(f.reload)+'s':'')+' · '+enemyIntent;
+  if(s.brig){el('battleStats').textContent=[gageHint.trim().replace(/^· /,''),rakeHint.trim().replace(/^· /,'')].filter(Boolean).join(' · ');}
+  else el('battleStats').textContent='Enemy hull '+Math.ceil(f.h)+'%, sails '+Math.ceil(f.s)+'%, crew '+Math.ceil(f.c)+'% · range '+Math.round(dist)+' · '+(solution.valid?'Aim '+solution.accuracy+'% · '+solution.count+' guns ready'+gageHint+rakeHint:solution.reason)+(f.reload>0?' '+Math.ceil(f.reload)+'s':'')+' · '+enemyIntent;
 }
 function voyageStep(dt) {
   const v=s.voyage;if(typeof stepWeatherCells==='function')stepWeatherCells(dt);sailTraffic(dt);if(s.fight)return;
