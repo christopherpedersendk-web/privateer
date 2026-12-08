@@ -148,10 +148,14 @@ function setCommandReport(title, summary, rows) {
   updateCommandReportDisplay();
 }
 
+// Render authoritative receipt rows; presentation never grants or settles rewards.
+function rewardCardGrid(rows,status='recorded'){
+  const icons={'Captain captured':'♟','Book recovered':'▤','Equipment recovered':'⚓','Passenger rescued':'♟','Naval intelligence':'▧','Bounty paid':'¤','Crew morale':'↑','Cabin find — choice required':'?','Loot decision':'▤','Prize dispatched':'⚑','Expected arrival':'◷','Loss risk':'!','Estimated prize value':'¤','Cash received':'¤','Debt repaid':'¤','Crew returned':'♟','Hull salvaged':'⚒','Rigging restored':'⚒','Sailors recruited':'♟','Hull at end':'⚓','Rigging at end':'⚓','Crew aboard':'♟'};
+  return '<dl class="reward-card-grid" data-reward-status="'+status+'">'+rows.map(([label,value])=>
+    '<div class="reward-card"><span class="reward-icon" aria-hidden="true">'+(Object.hasOwn(icons,label)?icons[label]:'·')+'</span><div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div></div>').join('')+'</dl>';
+}
 function commandReportDetails({summary,rows}) {
-  return '<p>' + commandText(summary) + '</p><dl class="command-readings">' +
-    rows.map(([label,value]) => '<div><dt>' + commandText(label) + '</dt><dd>' +
-      commandText(value) + '</dd></div>').join('') + '</dl>';
+  return '<p>' + commandText(summary) + '</p>'+rewardCardGrid(rows);
 }
 
 function commandReportNext(report){
