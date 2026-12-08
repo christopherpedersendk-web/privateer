@@ -110,7 +110,31 @@ function harbourGoalsPanel(away){
       (!allowed?'<p>Covert access requires an authorised commission or local contribution first.</p>':'<p>Up to '+manifest+' '+goods[good].toLowerCase()+' can be delivered on this run. Ordinary supplies add up to '+manifest*5+' supplies, '+manifest*4+' resistance and '+manifest*2+' support, and reduce British presence by up to '+manifest*3+'. Any accepted contract uses its manifest first; no double credit.</p>'))+
    act('goal-market','Acquire supplies',away)+act('goal-journal','Local missions and alternatives',false)+act('goal-admiralty','Prize donation and naval assistance',false)+'</section>';
 }
+// Relief is distinct from trade and from the original paid liberation manifest.
+function citizenReliefPanel(){
+ const p=strategicPort(s.p);
+ if(!p||p.control!=='liberated'||s.voyage||s.fight||s.smuggle||s.harbour)return '';
+ const rows=[0,1].map(g=>{
+   const need=Math.max(0,100-(g===0?p.supplies:p.support));
+   const count=Math.min(6,s.cargo[g],Math.ceil(need/4));
+   return '<div><strong>'+goods[g]+' · '+s.cargo[g]+' aboard</strong> · '+(g===0?'Civilian supplies '+p.supplies+'/100':'Reconstruction support '+p.support+'/100')+' '+act('citizen-relief-'+g,'Donate '+count+' · no payment',count<=0,'btn-secondary')+(need===0?' <small>Local needs met.</small>':'')+'</div>';
+ }).join('');
+ return '<section class="citizen-relief" aria-label="Citizen relief and reconstruction"><h3>Citizen relief &amp; reconstruction</h3>'+rows+'</section>';
+}
 function harbourGoalAction(a){
+ const relief=/^citizen-relief-([01])$/.exec(a);
+ if(relief){
+   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+   const p=strategicPort(s.p),good=Number(relief[1]);
+   if(!p||p.control!=='liberated')return true;
+   const field=good===0?'supplies':'support',before=p[field];
+   const count=Math.min(6,s.cargo[good],Math.max(0,Math.ceil((100-before)/4)));
+   if(count<=0)return true;
+   s.cargo[good]-=count;p[field]=Math.min(100,before+count*4);p.observed=s.day;
+   logTransaction('HarbourDonation',{port:s.p,good,quantity:count,total:0});
+   const msg='Donated '+count+' '+goods[good].toLowerCase()+' crates at '+ports[s.p]+'.';
+   record(msg);setCommandReport('Citizen relief',msg,[['Cargo donated',count+' '+goods[good]],['Local '+field,before+' → '+p[field]],['Payment','None']]);return true;
+ }
   if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
   if(a==='goal-reports')return livingWorldAction('living-reports');
   const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
