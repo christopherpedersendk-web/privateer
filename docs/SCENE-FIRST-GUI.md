@@ -76,3 +76,14 @@ Added a desktop/mobile scenario checking visible harbour entry and encounter act
 - Restore legacy positional contact counters while retaining contact-ID distance updates for the commissioned campaign.
 
 Previous CI run 48077560387: Node unit/simulation and baseline job passed; Playwright reported 137 passed, one failed (legacy contact counter). The compatibility correction is committed. The new tactical-console regression covers both desktop and mobile, ammunition bounds, firing readiness and reload, incoming chain-shot warning, pause and parley availability. The latest commit requires a complete CI run and visual review. No merge or deployment.
+
+## Phase 6 — graphical victory and reward receipts (2026-12-08)
+
+- Use a dedicated illustrated victory workspace with labelled reward cards and a separate disposition area. Reuse the existing victory artwork; no new art or licence dependency.
+- Distinguish secured rewards, an unclaimed cabin find, and recorded loot decisions. Explicitly identify ransoms, equipment valuations and delivery rewards as not cash received.
+- Present dispatch, scuttle and release as mutually exclusive choices. Show the dispatch estimate, required crew, remaining crew, arrival day and loss risk; the preview calls the same deterministic quote used by actual dispatch. Keep the existing settlement and random-loss rules.
+- Show a capacity-limited salvage preview, and retain actual awarded quantities in the persistent engagement receipt. Do not promise that estimated prize payment or salvage is already received.
+- Reuse the receipt-card layout for immediate and archived command reports, including emergency repairs and prize settlement.
+- Add desktop/mobile coverage of pending loot replacement, secured rewards, exact dispatch quote, no immediate payout and reload persistence, plus a scuttle scenario asserting actual awarded hull/rigging and no second resolution.
+
+Prior tactical-console CI run 48078759541: Node unit/simulation job passed when checked; browser job was still in progress. This phase is committed but has not yet been independently executed or visually inspected. A complete green regression run and screenshot/manual usability review are required before merge. Next: campaign overview, then consolidation and independent UX review.
