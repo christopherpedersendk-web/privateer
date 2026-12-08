@@ -150,6 +150,7 @@ function orders(){
   }
   const planning=docked&&!!s.brig&&tab==='Chart';
   document.body.dataset.planningChart=String(planning);
+  document.body.dataset.portWorkspace=docked&&s.brig?(tab==='HarbourHome'?'home':planning?'chart':'service'):'';
   el('mapTools').hidden=(docked&&!planning)||!!(s.fight||s.harbour||s.smuggle);
   el('water').classList.toggle('sailing',!s.fight&&!s.harbour&&!s.smuggle);
   if(s.fight||s.harbour||!s.voyage)el('lookout').textContent='';
@@ -162,7 +163,7 @@ function orders(){
   if(docked){
     const alerts=typeof crownAlerts==='function'?crownAlerts():[];
     o.innerHTML=
-      harbourCommand()+'<div class="port-dest-row">'
+      harbourCommand()+(s.brig&&tab!=='HarbourHome'?'<button class="harbour-home-link" data-tab="HarbourHome">Harbour overview</button>':'')+'<div class="port-dest-row">'
         +'<label for="dest">Destination</label>'
         +'<select id="dest">'+ports.map((p,i)=>i===s.p?'':'<option value="'+i+'" '+(dest===i?'selected':'')+'>'+p+(strategicPort(i)?' · '+campaignPortLabels[strategicPort(i).control]:'')+'</option>').join('')+'</select>'
       +'</div>'
