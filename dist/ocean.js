@@ -240,6 +240,19 @@ function orders(){
   if(f){
     o.innerHTML=
       '<div class="combat-head"><small>NAVAL ENGAGEMENT</small><h2>'+f.name+' <span class="lv-pill">Lv '+(f.level||1)+'</span></h2></div>'
+      +'<div id="reloadBar" class="reload-wrap" data-state="ready">'
+        +'<div class="reload-head"><span id="reloadLabel">Broadside Ready</span><span id="aimBadge" class="aim-badge"></span></div>'
+        +'<div class="reload-track"><i id="reloadFill" style="width:100%"></i></div>'
+      +'</div>'
+      +'<div id="ammoPills" class="ammo-pills" role="group" aria-label="Ammunition">'
+        +['Round','Chain','Grape','Signal'].map((shortName,i)=>
+          '<button data-action="shot'+i+'" data-shot="'+i+'" aria-pressed="'+(selected===i)+'" class="ammo-pill'+(selected===i?' active':'')+(s.ammo[i]<=0?' empty':'')+'" title="'+shots[i]+' · range '+BALANCE.shotRange[i]+'y">'
+            +'<span class="ammo-name"><kbd>'+(i+1)+'</kbd> '+shortName+'</span>'
+            +'<span class="ammo-meta"><b id="ammoCnt'+i+'">'+s.ammo[i]+'</b> · '+(i===3?'Flare':BALANCE.shotRange[i]+'y')+'</span>'
+          +'</button>'
+        ).join('')
+      +'</div>'
+      +(s.brig?'<div class="battle-readings" aria-label="Tactical readings"><span><small>Range</small><b id="battleRange">—</b></span><span><small>Relative speed</small><b id="battleRelativeSpeed">—</b></span><span id="enemyIntent" data-threat="false"><small>Enemy</small><b id="enemyIntentLabel">—</b></span></div>':'')
       +'<div id="combatHud" class="combat-cards">'
         +'<div class="ship-card ship-player" data-ship="player">'
           +'<div class="ship-card-title"><strong>Your Brig</strong><span id="pGunsInfo">'+effectiveGuns()+' guns</span></div>'
@@ -255,18 +268,6 @@ function orders(){
           +combatBarRow('eCrew','Crew','crew')
           +combatBarRow('eMorale','Morale','morale')
         +'</div>'
-      +'</div>'
-      +'<div id="reloadBar" class="reload-wrap" data-state="ready">'
-        +'<div class="reload-head"><span id="reloadLabel">Broadside Ready</span><span id="aimBadge" class="aim-badge"></span></div>'
-        +'<div class="reload-track"><i id="reloadFill" style="width:100%"></i></div>'
-      +'</div>'
-      +'<div id="ammoPills" class="ammo-pills" role="group" aria-label="Ammunition">'
-        +['Round','Chain','Grape','Signal'].map((shortName,i)=>
-          '<button data-action="shot'+i+'" data-shot="'+i+'" aria-pressed="'+(selected===i)+'" class="ammo-pill'+(selected===i?' active':'')+(s.ammo[i]<=0?' empty':'')+'" title="'+shots[i]+' · range '+BALANCE.shotRange[i]+'y">'
-            +'<span class="ammo-name"><kbd>'+(i+1)+'</kbd> '+shortName+'</span>'
-            +'<span class="ammo-meta"><b id="ammoCnt'+i+'">'+s.ammo[i]+'</b> · '+(i===3?'Flare':BALANCE.shotRange[i]+'y')+'</span>'
-          +'</button>'
-        ).join('')
       +'</div>'
       +'<div class="combat-actions">'
         +'<div id="slotBrace" class="tactical-slot" data-state="ready">'+act('brace','Brace [B]',false,'btn-amber')+'<span class="cd-bar"><i id="cdBrace"></i></span></div>'
@@ -612,10 +613,11 @@ function updateCombatHud(){
   const relPct=f.reload>0?Math.max(0,Math.min(100,Math.round((1-f.reload/maxRel)*100))):100;
   const sol=firingSolution(true);
   const dist=gap(f.player,f.enemy);
-  const speedDiff=Math.round(Math.abs(playerBattleSpeed()-enemyBattleSpeed(f)));
+  const rawSpeedDiff=Math.abs(playerBattleSpeed()-enemyBattleSpeed(f));
+  const speedDiff=Math.round(rawSpeedDiff);
   const braceState=(f.braceTimer||0)>0?'active':(f.braceCooldown||0)>0?'cooldown':'ready';
   const bracePct=braceState==='active'?Math.round((f.braceTimer/BALANCE.braceDuration)*100):braceState==='cooldown'?Math.round((1-f.braceCooldown/BALANCE.braceCooldown)*100):100;
-  const canBoard=dist<=55&&(f.boardTimer||0)<=0&&speedDiff<=20&&s.crew>BALANCE.minCrew;
+  const canBoard=dist<=55&&(f.boardTimer||0)<=0&&rawSpeedDiff<=20&&s.crew>BALANCE.minCrew;
   const boardState=canBoard?'ready':(f.boardTimer||0)>0?'cooldown':'locked';
   const boardPct=boardState==='ready'?100:boardState==='cooldown'?Math.round((1-f.boardTimer/4)*100):Math.max(0,Math.min(100,Math.round((1-Math.max(0,dist-55)/140)*100)));
   const canParley=(f.h<=35||f.c<=35)&&(f.parleyCooldown||0)<=0;
@@ -630,7 +632,8 @@ function updateCombatHud(){
     pGuns,eGuns,relPct,Math.ceil(f.reload*10),(f.braceTimer||0)>0,telegraphUrgent,
     sol.valid,sol.accuracy||0,sol.reason||'',raking,gage,
     selected,...s.ammo,
-    braceState,bracePct,boardState,boardPct,parleyState,parleyPct,closeState
+    braceState,bracePct,boardState,boardPct,parleyState,parleyPct,closeState,
+    Math.round(dist),speedDiff,paused,!!f.retreating,Math.ceil(f.enemyReload||0),Math.ceil((f.enemyTelegraph||0)*10),f.enemyTelegraphShot,f.enemyShot
   ].join('|');
   if(cKey===lastCombatKey)return;
   lastCombatKey=cKey;
@@ -679,7 +682,24 @@ function updateCombatHud(){
     });
   }
   const volleyBtn=el('helm')?.querySelector?.('[data-action=volley]');
-  if(volleyBtn)volleyBtn.disabled=!s.ammo[selected];
+  if(volleyBtn){
+    volleyBtn.disabled=!s.ammo[selected];
+    if(s.brig){
+      const ready=sol.valid&&!paused;
+      volleyBtn.dataset.readiness=ready?'ready':'waiting';
+      volleyBtn.title=paused?'Resume to fire':sol.valid?'Fire '+sol.count+' guns · '+sol.accuracy+'% aim':sol.reason;
+      volleyBtn.textContent=ready?'Fire [Space]':f.reload>0?'Reload '+Math.ceil(f.reload)+'s':'Fire [Space]';
+    }
+  }
+  if(s.brig){
+    const range=el('battleRange'),relative=el('battleRelativeSpeed'),intent=el('enemyIntent'),intentLabel=el('enemyIntentLabel');
+    if(range)range.textContent=Math.round(dist)+' yd';
+    if(relative)relative.textContent=String(speedDiff);
+    const threat=(f.enemyTelegraph||0)>0;
+    const shot=['Round','Chain','Grape'][threat?(f.enemyTelegraphShot||0):(f.enemyShot||0)]||'Shot';
+    if(intent)intent.dataset.threat=String(threat);
+    if(intentLabel)intentLabel.textContent=threat?'Aiming '+shot+' · '+Math.ceil(f.enemyTelegraph*10)/10+'s':f.retreating?'Retreating':'Loading '+shot+' · '+Math.ceil(f.enemyReload||0)+'s';
+  }
   const setSlot=(slotId,cdId,state,pct)=>{
     const sl=el(slotId),cd=el(cdId);
     if(sl&&sl.dataset)sl.dataset.state=state;
@@ -689,7 +709,7 @@ function updateCombatHud(){
   setSlot('slotBoard','cdBoard',boardState,boardPct);
   setSlot('slotParley','cdParley',parleyState,parleyPct);
   setSlot('slotClose','cdClose',closeState,closeState==='active'?100:0);
-  if(s.brig){for(const [id,state,action] of [['slotBoard',boardState,'board'],['slotParley',parleyState,'parley']]){const slot=el(id);if(slot){slot.hidden=state==='locked';const button=slot.querySelector('[data-action="'+action+'"]');if(button)button.disabled=state!=='ready';}}const hint=el('battleDecision');if(hint)hint.textContent=telegraphUrgent?'Enemy preparing a broadside — brace now.':canBoard?'Boarding opportunity: close and matched speed.':canParley?'Enemy weakened — demand surrender.': 'Weaken the enemy or close alongside to board. Disengage if necessary.';}
+  if(s.brig){for(const [id,state,action] of [['slotBoard',boardState,'board'],['slotParley',parleyState,'parley']]){const slot=el(id);if(slot){slot.hidden=state==='locked';const button=slot.querySelector('[data-action="'+action+'"]');if(button){button.disabled=state!=='ready';button.title=action==='board'?(canBoard?'Boarding ready':dist>55?'Close within 55 yards':rawSpeedDiff>20?'Match speed':s.crew<=BALANCE.minCrew?'Not enough crew':'Boarding cooldown'):(canParley?'Demand surrender':'Weaken enemy hull or crew to 35%');}}}const hint=el('battleDecision');if(hint)hint.textContent=telegraphUrgent?'Enemy preparing a broadside — brace now.':canBoard?'Boarding opportunity: close and matched speed.':canParley?'Enemy weakened — demand surrender.': 'Weaken the enemy or close alongside to board. Disengage if necessary.';}
 }
 
 function angleToward(p,a,max){p.angle+=Math.max(-max,Math.min(max,wrap(a-p.angle)))}
