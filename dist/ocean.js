@@ -169,6 +169,7 @@ function orders(){
     helm.innerHTML=helmControls(false);fogHud();return;
   }
   if(docked){
+    mobileEncountersOpen=false;clearTouchHelm();
     const alerts=typeof crownAlerts==='function'?crownAlerts():[];
     o.innerHTML=
       harbourCommand()+(s.brig&&tab!=='HarbourHome'?'<button class="harbour-home-link" data-tab="HarbourHome">Harbour overview</button>':'')+'<div class="port-dest-row">'
@@ -350,6 +351,46 @@ function setSailLevel(level){
   render();
 }
 function setSails(direction){setSailLevel(s.speed+direction*.5);}
+
+// Touch helm: a tap keeps the normal click action; holding uses simulation time.
+let touchHelm=null, suppressHelmClickUntil=0;
+function clearTouchHelm(){touchHelm=null;}
+function stepTouchHelm(dt){
+  const h=touchHelm;
+  if(!h)return;
+  if(paused||document.hidden||s.fight?.surrender||(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour)||document.body.classList.contains('ledger-open')){clearTouchHelm();return;}
+  h.elapsed+=dt;
+  if(h.elapsed<.16)return;
+  h.held=true;
+  const delta=h.direction*2.1*dt;
+  if(s.fogEncounter){s.fogEncounter.player.angle+=delta;s.fogEncounter.target=null;}
+  else if(s.smuggle){s.smuggle.angle+=delta;s.smuggle.target=null;}
+  else turn(delta);
+}
+const touchHelmRoot=el('helm');
+touchHelmRoot.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+  const button=e.target.closest?.('button[data-action="left"],button[data-action="right"]');
+  if(!button||button.disabled||paused)return;
+  touchHelm={id:e.pointerId,direction:button.dataset.action==='left'?-1:1,elapsed:0,held:false};
+  touchHelmRoot.setPointerCapture?.(e.pointerId);
+});
+function endTouchHelm(e){
+  if(touchHelm?.id!==e.pointerId)return;
+  const h=touchHelm;
+  // Capture on the stable root avoids losing hold when an action rerenders buttons.
+  if(e.type==='pointerup'){
+    if(!h.held&&!paused)oceanAction(h.direction<0?'left':'right');
+    suppressHelmClickUntil=performance.now()+400;
+  }
+  clearTouchHelm();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])touchHelmRoot.addEventListener(type,endTouchHelm);
+touchHelmRoot.addEventListener('click',e=>{
+  if(performance.now()<suppressHelmClickUntil&&e.target.closest?.('button[data-action="left"],button[data-action="right"]')){e.preventDefault();e.stopPropagation();}
+},true);
+window.addEventListener('blur',clearTouchHelm);
+document.addEventListener('visibilitychange',clearTouchHelm);
 
 function oceanAction(a){
   if(a==='mobileEncounters'&&s.voyage&&!s.fogEncounter&&!s.fight&&!s.harbour&&!s.smuggle){mobileEncountersOpen=!mobileEncountersOpen;return true;}
@@ -1351,6 +1392,7 @@ function frame(now){
   let dt=Math.min(.05,(now-previous)/1000);previous=now;
   if(!paused&&!document.hidden){
     wavePhase+=dt;
+    stepTouchHelm(dt);
     if(s.fogEncounter)fogStep(dt);
     else if(s.smuggle)smuggleStep(dt);
     else if(s.harbour)harbourStep(dt);
