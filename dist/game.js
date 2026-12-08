@@ -2,7 +2,7 @@ const ports=DENMARK.portNames,goods=['Grain','Timber','Canvas','Coffee'],base=[1
 const fresh=options=>GameSave.fresh(initial,options);
 let firstCommission=GameSave.isFirstVisit();
 let s=GameSave.load(initial);
-initialiseCampaign();migrateProgression();let tab='Market',dest=s.voyage?.dest??s.expeditionBook?.destination??(s.p+1)%ports.length;
+initialiseCampaign();migrateProgression();let tab=s.brig&&!s.voyage&&!s.fight&&!s.harbour&&!s.smuggle?'HarbourHome':'Market',dest=s.voyage?.dest??s.expeditionBook?.destination??(s.p+1)%ports.length;
 if(dest===s.p)dest=(s.p+1)%ports.length;
 const el=id=>document.getElementById(id),hold=()=>OpeningRules.cargoCount(s),price=i=>marketAsk(s.p,i),bid=i=>marketBid(s.p,i);
 function act(name,label,off=false,cls=''){
@@ -121,7 +121,7 @@ function ledgerNavigation(){
     (active?' aria-current="true"':'')+'>'+label+tabBadge(destination)+'</button>';
   if(!s.brig)return ['Market','Tavern','Crew','Shipyard','Armoury','Cabin','Crown','Journal','Logbook','Help','Credits'].map(name=>button(name,name)).join('');
   const groups=[
-    ['Chart',['Chart']],['Harbour',['Market','Tavern','HarbourHome']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
+    ['Chart',['Chart']],['Harbour',['HarbourHome','Market','Tavern']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
     ['Campaign',['CampaignOverview','Crown','Journal','Logbook']]
   ];
   const section=groups.find(([,destinations])=>destinations.includes(tab));
