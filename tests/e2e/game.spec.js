@@ -514,10 +514,14 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await action('sail').click();
   await expect(page.locator('.command-objective')).toContainText('Helsingør');
   await capture('13-sailing');
+  await expect(page.locator('#sailingDetails')).toBeHidden();
   await action('ordersView').click();
-  await expect(page.locator('#sailingOrders')).toBeHidden();
+  await expect(page.locator('#sailingDetails')).toBeVisible();
+  await expect(page.locator('#sailingOrders')).toBeVisible();
   await expect(page.locator('#sea')).toBeVisible();
   await action('ordersView').click();
+  await expect(page.locator('#sailingDetails')).toBeHidden();
+  await expect(page.locator('#sailingOrders')).toBeVisible();
   await expect(action('dock')).toBeVisible({timeout:20000});
   await expect(action('dock')).toContainText('Helsingør');
   await capture('14-blockaded-harbour');
@@ -1220,4 +1224,57 @@ test('F4 keyboard navigation retains focus and primary names with unread prize b
  const campaign=page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true});await campaign.focus();await page.keyboard.press('Enter');await expect(campaign).toBeFocused();await expect(campaign).toHaveAttribute('aria-current','true');
  await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement!==document.body)).toBe(true);
  await page.setViewportSize({width:390,height:844});await expect(campaign).toBeVisible();expect(await page.locator('.command-nav').evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+});
+
+
+test('scene-first harbour, sailing, combat and prize screens retain their essential actions',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  const body=page.locator('body'),orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(body).toHaveAttribute('data-mode','port');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(canvas).toBeHidden();
+  await expect(page.locator('#sceneCampaignProgress')).not.toHaveAttribute('open','');
+  await page.screenshot({path:testInfo.outputPath('scene-harbour-'+viewport.width+'.png')});
+  await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
+  await expect(canvas).toBeVisible();
+  await expect(body).toHaveAttribute('data-planning-chart','true');
+  await expect(orders.locator('[data-action=sail]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-planning-'+viewport.width+'.png')});
+  await orders.locator('[data-action=free]').click();
+  await expect(body).toHaveAttribute('data-mode','sailing');
+  await page.evaluate(()=>{paused=true;render();});
+  const seaBox=await canvas.boundingBox(),dockBox=await orders.boundingBox();
+  expect(seaBox.height).toBeGreaterThan(100);
+  expect(seaBox.y+seaBox.height).toBeLessThanOrEqual(dockBox.y+1);
+  await expect(orders.locator('[data-action=course]')).toBeVisible();
+  if(await orders.locator('#sailingDetails').isVisible())await orders.locator('[data-action=ordersView]').click();
+  await expect(orders.locator('#sailingDetails')).toBeHidden();
+  await expect(orders.locator('#sailingOrders')).toBeVisible();
+  await expect(orders.locator('[data-action=course]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-sailing-'+viewport.width+'.png')});
+  await page.evaluate(()=>{const contact=s.traffic.find(c=>c.kind==='British merchant');engage(contact);paused=true;render();});
+  await expect(body).toHaveAttribute('data-mode','combat');
+  await expect(page.locator('#status .hud-groups')).toBeHidden();
+  await expect(orders.locator('#combatHud')).toBeVisible();
+  await expect(orders.locator('#ammoPills')).toBeVisible();
+  await expect(page.locator('#helm [data-action=volley]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-combat-'+viewport.width+'.png')});
+  await page.evaluate(()=>{s.fight.surrender=true;render();});
+  await expect(body).toHaveAttribute('data-battle-result','true');
+  await expect(canvas).toBeHidden();
+  await expect(orders.locator('[data-action=take]')).toBeVisible();
+  await expect(orders.locator('[data-action=scuttle]')).toBeVisible();
+  await expect(orders.locator('[data-action=release]')).toBeVisible();
+  await expect(page.locator('#status .hud-groups')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-prize-'+viewport.width+'.png')});
+  await orders.locator('[data-action=release]').click();
+  await expect(body).toHaveAttribute('data-battle-result','false');
+  await expect(body).toHaveAttribute('data-mode','sailing');
+  await expect(canvas).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
 });
