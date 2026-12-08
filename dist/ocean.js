@@ -205,6 +205,7 @@ function orders(){
       +(s.smuggle.mission?.port===1&&s.openingOperations?.storm.status==='accepted'?'<p>Storm relief requires four grain and two timber crates; the relief manifest is settled before ordinary supplies.</p>':'')
       +(s.smuggle.mission?.grain?'<p>Maximum ordinary supply payment: '+(s.smuggle.mission.grain*recoveryCargoRate(s.smuggle.mission.port))+' rdl.</p>':'')
       +(s.smuggle.mission?.port===liberationPort&&helsingorDispatchStatus()==='aboard'?'<p>Sealed courier dispatch aboard.</p>':'')
+      +(s.smuggle.awaitingStart?'<p role="status">Survey the route before starting. The countdown is stopped.</p>'+act('smuggleBegin','Begin covert approach',false,'btn-primary'):'')
       +act('smuggleAbort','Abort run',false,'btn-danger')
       +'<p id="seaNote" class="meta"></p>';
     helm.innerHTML=act('left','◀ Port')+act('right','Stbd ▶')+act('pause',paused?'Resume [P]':'Pause [P]');

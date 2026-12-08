@@ -63,6 +63,25 @@ function portConditionStrip(){
   if(supplyDays()<=2)badges.push('<span class="cond-badge cond-danger">🍞 Low Provisions ('+supplyDays()+'d)</span>');
   return badges.length?'<div class="port-conditions">'+badges.join('')+'</div>':'';
 }
+// Badges describe outstanding work, not the lifetime size of the prize ledger.
+function campaignNotices(){
+ const docked=!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour;
+ const rows=[];
+ for(const p of s.prizes||[]){
+   if(!['Awaiting collection','Adjudicated'].includes(p.status))continue;
+   rows.push({title:p.name,detail:p.status+' · '+p.value+' rdl. assessed, not yet paid',next:docked&&s.p===0?'Choose prize disposition below.':'Return to Copenhagen for settlement.',target:'Crown',kind:'Prize'});
+ }
+ for(const p of s.prisoners||[])rows.push({title:p.name,detail:(p.shipName||'Captured captain')+' · ransom '+p.ransom+' rdl.',next:docked?'Choose ransom, handover or interrogation in Cabin.':'Resolve prisoner when docked.',target:'Cabin',kind:'Prisoner'});
+ for(const d of s.dispatches||[])if(!d.filed&&d.verified&&s.day<=d.expires)rows.push({title:'Verified naval intelligence',detail:'Expires day '+d.expires+' · '+(d.expires-s.day)+' days left',next:docked&&s.p===0?'File fresh intelligence below.':'Return to Copenhagen before expiry.',target:'Crown',kind:'Intelligence'});
+ return rows;
+}
+function campaignNoticePanel(){
+ const rows=campaignNotices();
+ return '<section class="campaign-notices" aria-label="Outstanding notifications"><h2>Action required · '+rows.length+'</h2>'+
+ (rows.length?rows.map(r=>'<article><div><small>'+commandText(r.kind)+'</small><strong>'+commandText(r.title)+'</strong><span>'+commandText(r.detail)+'</span><span>'+commandText(r.next)+'</span></div>'+
+ (r.target!==tab?'<button data-tab="'+r.target+'">'+(r.target==='Cabin'?'Manage prisoners':'Open Admiralty')+'</button>':'')+'</article>').join(''):'<p>No outstanding prize, prisoner or intelligence actions.</p>')+
+ '<details><summary>Prizes in transit and past outcomes</summary>'+prizeJournal()+'</details></section>';
+}
 function tabBadge(t){
   if(t==='Crew'&&(s.disease||(s.rats||0)>0||supplyDays()<=2))return '<span class="tab-badge badge-warn">!</span>';
   if(t==='Shipyard'&&(s.hull<maxHull()*.75||s.rigging<75))return '<span class="tab-badge badge-warn">!</span>';
@@ -71,7 +90,7 @@ function tabBadge(t){
     if(n>0)return '<span class="tab-badge">'+n+'</span>';
   }
   if(t==='Crown'||t==='CampaignOverview'){
-    const n=(s.prisoners||[]).length+(s.p===0?(s.prizes||[]).length:0);
+    const n=campaignNotices().length;
     if(n>0)return '<span class="tab-badge">'+n+'</span>';
   }
   if(t==='Tavern'){
@@ -142,7 +161,7 @@ function harbourHomePanel(){
     '<button class="harbour-service" data-tab="'+target+'"><img src="assets/'+asset+'" alt="" loading="lazy"><span class="harbour-service-copy"><strong>'+title+tabBadge(target)+'</strong><small>'+description+'</small></span></button>').join('');
   return '<section class="harbour-home" aria-label="Harbour overview"><div class="harbour-hero"><img src="assets/harbor-'+s.p+'.webp" alt=""><div><h2>'+commandText(ports[s.p])+'</h2><p>'+commandText(portInfo[s.p].faction)+'</p></div></div>'+
     (!ordinaryHarbourAccess(s.p)?'<p class="harbour-closed">Ordinary services are closed. Inspect the chart for authorised operations or sail to a friendly harbour.</p>':'')+
-    '<div class="harbour-services">'+cards+'</div></section>';
+    citizenReliefPanel()+'<div class="harbour-services">'+cards+'</div></section>';
 }
 function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>At sea, H hails the nearest neutral merchant, I intercepts the nearest eligible vessel, and D approaches a nearby harbour or starts its blockade run. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
 function updateCommandSettings(){
@@ -163,13 +182,14 @@ if(tab==='Shipyard'&&s.brig&&!f&&ordinaryHarbourAccess(s.p))content+=maintenance
 if(tab==='Shipyard'&&!s.brig)content+='<p>Hull condition '+Math.round(s.hull)+'/'+maxHull()+'. A repair restores up to 25 points.</p>'+act('repair','Repair · '+repairCost('hull')+' rdl.',f||Math.round(s.hull)>=maxHull()||s.cash<repairCost('hull'),'btn-secondary');
 if(tab==='Help')content+=helmHelp();
 if(tab==='Chart')content=harbourGoalsPanel(!!f)+expeditionPlanner()+f4Details('Maritime encounters',maritimeReportsPanel())+f4Details('Detailed war map',warMapJournal())+(s.brig?f4Details('Exploration log',discoveryPanel(),'exploration-log'):'');
-if(tab==='CampaignOverview'&&s.brig)content=f4WorkspaceLinks()+f4CampaignSummary();
-if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
+if(tab==='CampaignOverview'&&s.brig)content=f4WorkspaceLinks()+campaignNoticePanel()+f4CampaignSummary();
+if(tab==='Crown'&&s.brig)content=f4WorkspaceLinks()+campaignNoticePanel()+openingOperationsPanel(!!f)+livingWorldPanel(!!f)+f4Details('Detailed war map',warMapJournal())+campaignConclusion();
 if(tab==='Journal')content+=(s.brig?'':openingOperationsPanel(!!f)+livingWorldPanel(!!f)+maritimeReportsPanel())+commissionJournal()+campaignChapters()+commandReportHistory()+f4Details('Expedition history and career',expeditionHistory()+careerTimeline(),'f4-career-history')+f4Details('War map archive',warMapJournal(),'f4-war-archive')+campaignConclusion()+f4Details('Prize and service records',prizeJournal(),'f4-prize-history');
 if(tab==='Logbook')content+='<h2>Captain’s log</h2>'+s.logs.map(x=>'<p>'+x+'</p>').join('');
 if(tab==='Market'&&f)content=(s.brig?f4WorkspaceLinks():'')+tabSceneHeader(tab,!!f)+tabEventBanner(tab,!!f)+'<p>Dock to refresh prices and stock. Saved observations and reports follow.</p>';
 content+=campaignPanel(tab,!!f)+progressionPanel(tab,!!f)+(typeof lootHazardsPanel==='function'?lootHazardsPanel(tab,!!f):'')+(typeof systemsPanel==='function'?systemsPanel(tab,!!f):'');
 if(tab==='Crew'&&s.brig)content+=equipmentPanel(!!f);
+if(tab==='Crown'&&!s.brig)content=campaignNoticePanel()+content;
 if(tab==='Crown'&&(!s.brig||!s.warMap))content+=alliedAssignmentsPanel();
 if(tab==='Crown'&&s.rank>=3){
   const prizesCount=(s.events||[]).filter(e=>e&&e.type==='Prize').length;

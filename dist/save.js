@@ -47,7 +47,7 @@ const GameSave = (() => {
       reefs:sm.reefs.map(r=>({x:r.x,y:r.y,r:r.r})),
       crates:sm.crates.map(c=>({x:c.x,y:c.y,taken:!!c.taken,val:Math.floor(number(c.val,0))})),
       patrols:sm.patrols.map(p=>({x:p.x,y:p.y,angle:p.angle,speed:p.speed,range:p.range,arc:p.arc})),
-      target,cove:{x:sm.cove.x,y:sm.cove.y,r:sm.cove.r}
+      awaitingStart:!!sm.awaitingStart,target,cove:{x:sm.cove.x,y:sm.cove.y,r:sm.cove.r}
     };
   }
   function hydrate(raw, stock) {
