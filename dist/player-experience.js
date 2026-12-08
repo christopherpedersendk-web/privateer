@@ -6,7 +6,7 @@ function f4WorkspaceLinks(){
  if(!s.brig)return '';
  const links=tab==='Market'||tab==='Tavern'?[['Market','Trade & preparation'],['Tavern','Tavern and rumours']]:
  ['Shipyard','Crew','Armoury','Cabin'].includes(tab)?[['Shipyard','Ship configuration'],['Crew','Crew, officers & equipment'],['Armoury','Ammunition'],['Cabin','Cabin & prisoners']]:
- ['Crown','Journal','Logbook'].includes(tab)?[['Crown','Missions and navy'],['Journal','Results and career'],['Logbook','Captain’s log']]:[];
+ ['CampaignOverview','Crown','Journal','Logbook'].includes(tab)?[['CampaignOverview','Campaign overview'],['Crown','Missions and navy'],['Journal','Results and career'],['Logbook','Captain’s log']]:[];
  return links.length?'<div class="f4-task-links" aria-label="Related tasks">'+links.filter(([t])=>t!==tab).map(([t,label])=>f4NavButton(t,label)).join('')+'</div>':'';
 }
 function f4Goal(){
@@ -141,7 +141,7 @@ function f4ObjectiveTracker(){
  else if(!docked){step=s.voyage?.dest===goal.port?'Sail to '+ports[goal.port]+' and complete the landing.':'Current voyage to '+ports[s.voyage?.dest??dest]+'. Tracked goal: '+ports[goal.port]+'.';}
  else if(goal.kind==='free'){step=n.recovered.length===6?'Continue your career on the recovered seas.':'Choose a destination or trade at the current harbour. The national campaign remains optional.';action=act('f4-market','Trade and prepare');}
  else if(goal.kind==='final'){if(!s.events.some(e=>e.id==='campaign-final-issued')&&s.p===0){step='Accept the final colours in Copenhagen.';action=act('f4-final','Accept final colours',false,'btn-primary');}else{step='Sail to '+ports[goal.port]+(goal.port===0?' to collect the final colours.':' to complete national recovery.');action=act('f4-depart','Set sail to '+ports[goal.port],s.p===goal.port,'btn-primary');}}
- else if(goal.kind==='national-support'){step='National support '+n.support+'/260 or fleet '+n.ships+'/2. Donate an adjudicated prize or complete support contracts at recovered harbours.';action=act('f4-campaign','View naval support and contracts',false,'btn-primary');}
+ else if(goal.kind==='national-support'){step='National support '+n.support+'/260 or fleet '+n.ships+'/2. Donate an adjudicated prize or complete support contracts at recovered harbours.';action=act('f4-navy','View naval support and contracts',false,'btn-primary');}
  else if(goal.kind==='national-stores'&&s.p===goal.port&&!missing.length){step='Contribute supplies here to restore national stores ('+n.stores+'/300).';action=act('goal-donate-'+goal.port,'Donate supplies',false,'btn-primary');}
  else if(goal.kind==='recovered'){step='Harbour recovered. Choose another objective or contribute local relief.';action=act('f4-next-harbour','Choose next harbour');}
  else if(expired&&goal.kind==='harbour'&&!goal.ready&&goal.local&&!goal.local.ready&&nextReport>s.day){
@@ -177,7 +177,7 @@ function f4CampaignSummary(){
   const favour=s.livingWorld?LivingWorldRules.favour(s,id):null;
   return '<article class="campaign-harbour" data-port="'+id+'" data-control="'+p.control+'" data-tracked="'+(tracked===id)+'"><div class="campaign-harbour-head"><strong>'+commandText(ports[id])+'</strong><span>'+commandText(campaignPortLabels[p.control])+'</span></div><small>'+commandText(q.role)+' · report day '+p.observed+'</small>'+
    '<p><b>'+(free?'Recovered':ready?'Ready for final liberation':met+'/4 ratings met')+'</b>'+(tracked===id?' · Tracked':'')+'</p>'+
-   '<div class="campaign-ratings">'+meter('Supplies',p.supplies,q.supplies)+meter('Resistance',p.resistance,q.resistance)+meter('Danish support',p.support,q.support)+meter('British presence',p.presence,q.presence,true)+'</div>'+
+   f4Details('Readiness ratings','<div class="campaign-ratings">'+meter('Supplies',p.supplies,q.supplies)+meter('Resistance',p.resistance,q.resistance)+meter('Danish support',p.support,q.support)+meter('British presence',p.presence,q.presence,true)+'</div>','campaign-ratings-'+id)+
    (local&&!free?'<small>Local prerequisite: '+(local.ready?'met':'outstanding')+'</small>':'')+
    (favour!==null?'<small>Harbour favour '+favour+'</small>':'')+act('f4-track-'+id,tracked===id?'Inspect tracked goal':'Inspect harbour goal',false,'btn-secondary')+'</article>';
  }).join('');
@@ -200,8 +200,11 @@ function f4CampaignSummary(){
 }
 function f4Action(a){
  if(!s.brig||!a.startsWith('f4-'))return false;
- if(a==='f4-campaign'){tab='Crown';return true;}
- if(a==='f4-goals'||a==='f4-change'){tab='Chart';return true;}
+ if(a==='f4-campaign'||a==='f4-navy'||a==='f4-goals'||a==='f4-change'){
+  tab=a==='f4-campaign'?'CampaignOverview':a==='f4-navy'?'Crown':'Chart';
+  if(!f4Docked()){document.body.classList.add('ledger-open');el('ledgerToggle').setAttribute('aria-expanded','true');el('ledgerToggle').textContent='Close ledger';}
+  return true;
+ }
  if(a==='f4-final'){if(f4Docked())acceptFinalColours();return true;}
  if(a==='f4-next-harbour'){const next=Object.keys(harbourProfiles).map(Number).find(p=>strategicPort(p)?.control!=='liberated');if(next!=null)s.trackedHarbour=next;else s.trackedHarbour=null;tab=next!=null?'Chart':'Crown';return true;}
  if(a==='f4-market'){tab='Market';return true;}
