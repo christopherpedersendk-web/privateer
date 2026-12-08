@@ -692,3 +692,12 @@ body[data-mode="port"] .harbour-service-copy small {font-size:.75rem;}
  body[data-mode="port"] .harbour-service-copy {padding:4px;}
  body[data-mode="port"] .harbour-service-copy small {font-size:.68rem;}
 }
+
+.campaign-notices {padding:8px;border:1px solid #9a8b68;border-radius:5px;margin:6px 0;}
+.campaign-notices h2 {font-size:1.15rem;margin:0 0 6px;}
+.campaign-notices article {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #d5cbb4;}
+.campaign-notices article>div {display:grid;gap:2px;min-width:0;}
+.campaign-notices article small {text-transform:uppercase;font-size:.7rem;}
+.campaign-notices article span {font-size:.85rem;}
+.campaign-notices button {min-height:44px;flex:none;}
+@media(max-width:700px){.campaign-notices article {flex-wrap:wrap;}.campaign-notices article button {width:100%;}}
