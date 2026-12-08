@@ -144,9 +144,14 @@ function victoryRewardRows(f){
 }
 function victoryRewardsPanel(f){
   const rows=victoryRewardRows(f);
-  return '<section class="victory-gains" aria-label="Victory gains"><h3>Victory — rewards secured</h3>'+
-    (rows.length?'<dl class="command-readings">'+rows.map(([label,value])=>'<div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div>').join('')+'</dl>':'<p>The enemy has surrendered. No additional cabin loot or bounty was recovered.</p>')+
-    (rows.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Your gains are aboard. Manage equipment and books in Ship → Crew, officers &amp; equipment, or prisoners in Ship → Cabin &amp; prisoners.</p>':'')+'</section>';
+  const pending=rows.filter(([label])=>label==='Cabin find — choice required');
+  const secured=rows.filter(([label])=>label!=='Cabin find — choice required'&&label!=='Loot decision');
+  const decisions=rows.filter(([label])=>label==='Loot decision');
+  return '<section class="victory-gains" aria-label="Victory gains"><h3>Rewards secured</h3>'+
+    (secured.length?rewardCardGrid(secured,'secured'):'<p>No additional cabin loot or bounty was recovered.</p>')+
+    (pending.length?'<h3>Choice required — not yet aboard</h3>'+rewardCardGrid(pending,'pending'):'')+
+    (decisions.length?rewardCardGrid(decisions,'recorded'):'')+
+    (secured.some(([label])=>['Captain captured','Book recovered','Equipment recovered','Passenger rescued'].includes(label))?'<p class="meta">Manage recovered items or prisoners in the Ship workspace. Ransoms, item values and delivery rewards are not cash received.</p>':'')+'</section>';
 }
 function onEnemySurrender(f) {
   if (!f) return;

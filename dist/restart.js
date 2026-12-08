@@ -29,7 +29,7 @@ restartDialog.addEventListener('close',()=>{
   firstCommission=false;
   commandReport=null;
   chartLayer='navigation';
-  ordersCollapsed=false;
+  ordersCollapsed=true;
   refitDraft=null;refitAuto=true;refitReserve='cargo';refitLocks.clear();refitAdjustment=null;
   s=fresh({
     modular:true,
@@ -43,7 +43,7 @@ restartDialog.addEventListener('close',()=>{
   initialiseCampaign();
   migrateProgression();
   populateTraffic();
-  tab='Market';
+  tab='HarbourHome';
   dest=1;
   selected=0;
   paused=false;

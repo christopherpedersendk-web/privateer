@@ -108,7 +108,7 @@ function clearLine(a,b){let n=Math.ceil(gap(a,b)/2);for(let i=1;i<=n;i++)if(!wat
 function notify(t){tip=t;el('seaNote')&&(el('seaNote').textContent=t)}
 let sailingClockRate=1;
 function travel(plotted=true){sailingClockRate=1;startExpedition(plotted);camera.follow=true;camera.zoom=Math.max(1.25,camera.zoom);const route=DENMARK.lanes[s.p][dest];populateTraffic();s.speed=1;s.voyage={...at(route[0]),angle:bearing(at(route[0]),at(route[1])),dest,auto:plotted,route:plotted?route.slice(1).map(at):[],sailed:0};tip=plotted?'Following the plotted course.':'Free sailing. Tap open water or use the helm.';paused=false;advanceMaritimeReports();record('Cast off from '+ports[s.p]+'.')}
-function arrive(p){s.escortTarget=null;if(p===1)settleOpeningOperation('storm',1);if(p===2)settleOpeningOperation('gold',2);settleRegionalOperation(p);s.fieldRiggingOrder=0;GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
+function arrive(p){s.escortTarget=null;if(p===1)settleOpeningOperation('storm',1);if(p===2)settleOpeningOperation('gold',2);settleRegionalOperation(p);s.fieldRiggingOrder=0;GameAudio.play('dock');camera.follow=true;delete s.harbour;s.p=p;s.voyage=null;s.seaStreak=0;if(s.brig)tab='HarbourHome';dest=(p+1)%ports.length;if(s.expeditionBook)s.expeditionBook.destination=null;s.speed=1;tip='';record('Berthed in '+ports[p]+'.');finishExpedition(p);completeNationalCampaign(p);if(typeof onHarbourArrival==='function')onHarbourArrival(p);trackPrizes();render()}
 function newBattle(){return {h:100,s:100,c:100,morale:100,enemyAmmo:[60,30,30],guns:12,player:{x:W*.30,y:H*.56,angle:-Math.PI/2},enemy:{x:W*.62,y:H*.48,angle:Math.PI/2},balls:[],reload:0,maxReload:4.5,enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:0,braceCooldown:0,parleyCooldown:0,elapsed:0}}
 function engage(c){s.fieldRiggingOrder=0;recordRegionalEncounter(c);s.fight={...newBattle(),name:c.name,kind:c.kind,id:c.id,home:c.home,bountyId:c.bountyId||null,cargo:c.cargo||[],level:captainLevel(c.id),guns:c.kind==='British warship'?20:12};if(s.brig)s.fight.commandStart=commandSnapshot();if(s.openingOperations&&c.kind!=='British merchant'&&Object.hasOwn(regionalCommanders,c.home)){s.fight.rivalEncounter=regionalStrategy().rivals[c.home];s.fight.level=Math.min(10,s.fight.level+rivalPressure(c.home));}s.fight.escortDefence=escortBattleKey(c);if(c.kind==='British merchant')s.fight.c=55;paused=false;smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];clearWakeTrails();shakeTime=0;tip='Manoeuvre for a broadside, or close alongside to board.';record('Engaged '+c.name+'.');render()}
 function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);if(EquipmentRules.pending(s,f)){f.lootDecision='Left '+f.pendingTreasure.name+' aboard (unclaimed).';delete f.pendingTreasure;record(f.lootDecision);}recordRivalOutcome(f,lost);if(!lost&&(f.surrender||!f.h))settleEscortDefence(f);if(!lost&&(f.surrender||!f.h)){recordRegionalPatrolLoss(f);if(s.openingOperations)awardOfficerXp(1,'gunner');}if(c){if(f.surrender||!f.h){let i=s.traffic.indexOf(c);if(s.warMap&&f.home!=null){
@@ -126,7 +126,7 @@ function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);
     ...(start?[['Hull lost',Math.max(0,Math.round(start.hull-end.hull))],['Crew off the brig',Math.max(0,start.crew-end.crew)],['Net ammunition spent',Math.max(0,start.ammunition-end.ammunition)]]:[]),
     ...(prize?[['Prize crew',prize.crew],['Estimated prize value',prize.value+' rdl.'],['Disposition',prize.status]]:[])
   ]);
-  s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.escortTarget=null;if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
+  s.fight=null;flashes=[];smoke=[];rings=[];callouts=[];splinters=[];muzzles=[];shakeTime=0;if(lost){s.escortTarget=null;if(OpeningRules.loseGold(s))record('The sealed Aarhus consignment was lost in the defeat.');s.fieldRiggingOrder=0;s.voyage=null;s.seaStreak=0;s.hull=40;s.rigging=60;s.damagedGuns=0;s.crew=Math.max(6,s.crew);s.p=0;if(s.brig)tab='HarbourHome';delete s.harbour;s.cargo.fill(0);s.cash=Math.floor(s.cash/2);finishExpedition(0,true)}record(msg);tip=msg;render()}
 function course(){let v=s.voyage;delete v.shadow;let route=DENMARK.lanes[v.routeOrigin??s.p][v.dest].map(at);let best=route.findLastIndex(p=>clearLine(v,p));if(best<0){notify('Steer into open water to rejoin the plotted course.');return}v.auto=true;v.route=route.slice(best);notify('Following the plotted course.')}
 
 function combatBarRow(id,label,stat){
@@ -140,6 +140,7 @@ function orders(){
   const docked=!s.voyage&&!s.fight&&!s.smuggle;
   document.body.dataset.mode=docked?'port':s.harbour||s.smuggle?'approach':s.fight?'combat':'sailing';
   document.body.dataset.submode=s.smuggle?'smuggle':s.harbour?'harbour':'';
+  document.body.dataset.battleResult=String(!!s.fight?.surrender);
   el('portName').textContent=ports[s.p];
   const portArt=el('portPicture').querySelector('img');
   if(docked&&s.brig&&portArt){
@@ -149,6 +150,7 @@ function orders(){
   }
   const planning=docked&&!!s.brig&&tab==='Chart';
   document.body.dataset.planningChart=String(planning);
+  document.body.dataset.portWorkspace=docked&&s.brig?(tab==='HarbourHome'?'home':planning?'chart':'service'):'';
   el('mapTools').hidden=(docked&&!planning)||!!(s.fight||s.harbour||s.smuggle);
   el('water').classList.toggle('sailing',!s.fight&&!s.harbour&&!s.smuggle);
   if(s.fight||s.harbour||!s.voyage)el('lookout').textContent='';
@@ -161,7 +163,7 @@ function orders(){
   if(docked){
     const alerts=typeof crownAlerts==='function'?crownAlerts():[];
     o.innerHTML=
-      harbourCommand()+'<div class="port-dest-row">'
+      harbourCommand()+(s.brig&&tab!=='HarbourHome'?'<button class="harbour-home-link" data-tab="HarbourHome">Harbour overview</button>':'')+'<div class="port-dest-row">'
         +'<label for="dest">Destination</label>'
         +'<select id="dest">'+ports.map((p,i)=>i===s.p?'':'<option value="'+i+'" '+(dest===i?'selected':'')+'>'+p+(strategicPort(i)?' · '+campaignPortLabels[strategicPort(i).control]:'')+'</option>').join('')+'</select>'
       +'</div>'
@@ -214,23 +216,25 @@ function orders(){
     return;
   }
   if(f?.surrender){
-    const req=requiredCrew(f),rem=s.crew-req;
+    const quote=prizeDispatchQuote(f),req=quote.crew,rem=s.crew-req;
     const sal=typeof scuttleSalvagePreview==='function'?scuttleSalvagePreview(f):null;
-    const salLine=sal?'<p class="meta">Scuttle salvage: +'+sal.hullGain+' hull · +'+sal.rigGain+'% rigging · +'+sal.crewGain+' crew · +'+sal.shotGain+' shot</p>':'';
+    const salvage=sal?[['Hull','+'+sal.hullGain+' points'],['Rigging','+'+sal.rigGain+'%'],['Crew','+'+sal.crewGain],['Ammunition','Up to +'+sal.shotGain+' rounds']]:[];
+    const pending=EquipmentRules.pending(s,f);
     o.innerHTML=
-      '<div class="mode-head"><small>STRUCK COLOURS</small><h2>'+f.name+'</h2></div>'
-      +'<div class="prize-card">'
-        +'<div><span>Hull</span><b>'+Math.ceil(f.h)+'%</b></div>'
-        +'<div><span>Valuation</span><b>'+prizeValue(f)+' rdl.</b></div>'
+      '<section class="victory-hero"><img src="assets/banner-victory.webp" alt=""><div><small>STRUCK COLOURS</small><h2>'+commandText(f.name)+'</h2><p>'+commandText(f.kind)+' · Enemy surrendered</p></div></section>'
+      +'<div class="victory-workspace"><div class="victory-acquisitions">'+victoryRewardsPanel(f)+pendingLootPanel()+'</div>'
+      +'<section class="victory-disposition" aria-label="Choose prize disposition"><h3>Choose the ship’s fate</h3>'
+      +(pending?'<p class="victory-pending-note">Resolve the cabin find first if you want to keep it. Choosing a disposition now leaves it aboard.</p>':'')
+      +'<article class="victory-option"><h4>Dispatch prize</h4><div class="prize-card">'
+        +'<div><span>Estimated value</span><b>'+quote.value+' rdl.</b></div>'
         +'<div><span>Prize crew</span><b>'+req+' (leaves '+rem+')</b></div>'
-      +'</div>'
-      +victoryRewardsPanel(f)+pendingLootPanel()+salLine
-      +'<p class="meta">Keep at least six sailors aboard your brig to dispatch a prize.</p>'
-      +'<div class="prize-actions">'
-        +act('take','Send prize to Copenhagen',rem<6,'btn-primary')
-        +act('scuttle','Scuttle &amp; salvage',false,'btn-amber')
-        +act('release','Release ship',false,'btn-secondary')
-      +'</div>'
+        +'<div><span>Enemy hull</span><b>'+Math.ceil(f.h)+'%</b></div>'
+      +'</div><p>Arrival day '+(s.day+quote.days)+' · '+Math.round(quote.risk*100)+'% loss risk. Payment not yet received; settlement in Copenhagen required.</p>'
+      +(rem<BALANCE.minCrew?'<p class="victory-pending-note">At least six sailors must remain aboard your brig.</p>':'')
+      +act('take','Send prize to Copenhagen',rem<BALANCE.minCrew,'btn-primary')+'</article>'
+      +'<article class="victory-option"><h4>Scuttle &amp; salvage</h4><p>Immediate salvage preview, subject to available capacity. No prize settlement.</p>'
+      +rewardCardGrid(salvage,'preview')+act('scuttle','Scuttle &amp; salvage',false,'btn-amber')+'</article>'
+      +'<article class="victory-option"><h4>Release ship</h4><p>No prize payment or scuttle salvage. Already secured gains remain aboard.</p>'+act('release','Release ship',false,'btn-secondary')+'</article></section></div>'
       +'<p id="seaNote" class="meta"></p>';
     notify(tip);
     return;
@@ -238,6 +242,19 @@ function orders(){
   if(f){
     o.innerHTML=
       '<div class="combat-head"><small>NAVAL ENGAGEMENT</small><h2>'+f.name+' <span class="lv-pill">Lv '+(f.level||1)+'</span></h2></div>'
+      +'<div id="reloadBar" class="reload-wrap" data-state="ready">'
+        +'<div class="reload-head"><span id="reloadLabel">Broadside Ready</span><span id="aimBadge" class="aim-badge"></span></div>'
+        +'<div class="reload-track"><i id="reloadFill" style="width:100%"></i></div>'
+      +'</div>'
+      +'<div id="ammoPills" class="ammo-pills" role="group" aria-label="Ammunition">'
+        +['Round','Chain','Grape','Signal'].map((shortName,i)=>
+          '<button data-action="shot'+i+'" data-shot="'+i+'" aria-pressed="'+(selected===i)+'" class="ammo-pill'+(selected===i?' active':'')+(s.ammo[i]<=0?' empty':'')+'" title="'+shots[i]+' · range '+BALANCE.shotRange[i]+'y">'
+            +'<span class="ammo-name"><kbd>'+(i+1)+'</kbd> '+shortName+'</span>'
+            +'<span class="ammo-meta"><b id="ammoCnt'+i+'">'+s.ammo[i]+'</b> · '+(i===3?'Flare':BALANCE.shotRange[i]+'y')+'</span>'
+          +'</button>'
+        ).join('')
+      +'</div>'
+      +(s.brig?'<div class="battle-readings" aria-label="Tactical readings"><span><small>Range</small><b id="battleRange">—</b></span><span><small>Relative speed</small><b id="battleRelativeSpeed">—</b></span><span id="enemyIntent" data-threat="false"><small>Enemy</small><b id="enemyIntentLabel">—</b></span></div>':'')
       +'<div id="combatHud" class="combat-cards">'
         +'<div class="ship-card ship-player" data-ship="player">'
           +'<div class="ship-card-title"><strong>Your Brig</strong><span id="pGunsInfo">'+effectiveGuns()+' guns</span></div>'
@@ -253,18 +270,6 @@ function orders(){
           +combatBarRow('eCrew','Crew','crew')
           +combatBarRow('eMorale','Morale','morale')
         +'</div>'
-      +'</div>'
-      +'<div id="reloadBar" class="reload-wrap" data-state="ready">'
-        +'<div class="reload-head"><span id="reloadLabel">Broadside Ready</span><span id="aimBadge" class="aim-badge"></span></div>'
-        +'<div class="reload-track"><i id="reloadFill" style="width:100%"></i></div>'
-      +'</div>'
-      +'<div id="ammoPills" class="ammo-pills" role="group" aria-label="Ammunition">'
-        +['Round','Chain','Grape','Signal'].map((shortName,i)=>
-          '<button data-action="shot'+i+'" data-shot="'+i+'" aria-pressed="'+(selected===i)+'" class="ammo-pill'+(selected===i?' active':'')+(s.ammo[i]<=0?' empty':'')+'" title="'+shots[i]+' · range '+BALANCE.shotRange[i]+'y">'
-            +'<span class="ammo-name"><kbd>'+(i+1)+'</kbd> '+shortName+'</span>'
-            +'<span class="ammo-meta"><b id="ammoCnt'+i+'">'+s.ammo[i]+'</b> · '+(i===3?'Flare':BALANCE.shotRange[i]+'y')+'</span>'
-          +'</button>'
-        ).join('')
       +'</div>'
       +'<div class="combat-actions">'
         +'<div id="slotBrace" class="tactical-slot" data-state="ready">'+act('brace','Brace [B]',false,'btn-amber')+'<span class="cd-bar"><i id="cdBrace"></i></span></div>'
@@ -284,26 +289,31 @@ function orders(){
     updateSpeedReadout();
     return;
   }
+  const repairControls=act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')+
+    act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary');
   o.innerHTML=
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
-    +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingOrders">'+(ordersCollapsed?'Show orders':'Hide orders')+'</button>':'')
-    +'<div id="sailingOrders">'+commandAtSea(v)
-    +'<div class="sail-actions">'
-      +act('course','Plot course',false,'btn-secondary')
-      +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
-      +(s.brig?'<details id="rationOptions" class="sailing-options"><summary id="rationSummary">Stores and rationing</summary>'+act('halfRations',s.halfRations?'Restore full rations [R]':'Use half rations [R]',false,'btn-amber')+'</details>':act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber'))
-      +act('fieldRiggingCrew','Mend rigging to 60%',!FieldRiggingRules.canOrder(s,false),'btn-secondary')
-      +act('fieldRiggingCanvas','Use 1 canvas · repair to 80%',!FieldRiggingRules.canOrder(s,true),'btn-secondary')
-      +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
-      +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
+    +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingDetails">'+(ordersCollapsed?'Show details':'Hide details')+'</button>':'')
+    +'<div id="sailingOrders">'
+    +'<div class="sailing-priority"><span id="dockPrompt"></span>'
       +(v.clearPort!=null&&ordinaryHarbourAccess(v.clearPort)&&gap(v,at(DENMARK.ports[v.clearPort]))>12?act('enterAgain','Enter '+ports[v.clearPort],false,'btn-primary'):'')
-      +'<span id="dockPrompt"></span>'
+      +(s.brig?repairControls+act('course','Plot course',false,'btn-secondary'):'')
     +'</div>'
+    +(s.brig?'<div class="sailing-secondary-scroll"><div id="sailingBriefing"></div>':'')
+    +'<div id="contacts" class="contacts-list" aria-label="Nearby vessels"></div>'
     +'<div id="maritimeActions" aria-label="Nearby maritime encounters"></div>'
     +'<div id="escortActions" aria-label="Nearby allied transports"></div>'
-    +'<div id="contacts" class="contacts-list"></div>'
+    +'<div class="sail-actions">'
+      +(s.brig?'':act('course','Plot course',false,'btn-secondary'))
+      +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
+      +(s.brig?'<details id="rationOptions" class="sailing-options"><summary id="rationSummary">Stores and rationing</summary>'+act('halfRations',s.halfRations?'Restore full rations [R]':'Use half rations [R]',false,'btn-amber')+'</details>':act('halfRations',s.halfRations?'Full rations [R]':'Half rations [R]',false,'btn-amber'))
+      +(s.brig?'':repairControls)
+      +'<span id="riggingRepairStatus" class="meta" aria-live="off"></span>'
+      +(s.livingWorld?.operations.some(e=>e.status==='accepted'&&!e.intel&&LivingWorldRules.spec(e).kind==='intel')?act('living-scout','Scout local approaches',!regionalScoutTarget(),'btn-secondary'):'')
+    +'</div>'
+    +'<div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
     +'<div id="horizonStrip" class="horizon-strip"></div>'
-    +'<p id="seaNote" class="meta"></p></div>';
+    +'<p id="seaNote" class="meta"></p>'+(s.brig?'</div>':'')+'</div>';
   helm.innerHTML=helmControls(false);
   notify(tip);
   updateSailingHud();
@@ -420,7 +430,9 @@ function updateDockPrompt(v){
     const closed=near&&!covert&&!ordinaryHarbourAccess(near.i);
     const label=covert?'Run blockade at ':closed?'Closed: ':'Enter ';
     slot.innerHTML=near?act('dock',label+ports[near.i],closed,'btn-primary')+
-      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+blockadeBriefing(near.i):''):'';
+      (covert?act('blockadeShore','Take the coastal approach',false,'btn-secondary')+(s.brig?'':blockadeBriefing(near.i)):''):'';
+    const briefing=el('sailingBriefing');
+    if(briefing)briefing.innerHTML=covert?blockadeBriefing(near.i):'';
   }
 }
 
@@ -512,6 +524,7 @@ function updateSailingHud(){
     return;
   }
   if(!s.voyage||s.fight||s.smuggle)return;
+  updateDockPrompt(s.voyage);
   updateMaritimeActions();
   updateEscortActions();
   const scout=el('orders').querySelector('[data-action="living-scout"]');
@@ -528,7 +541,7 @@ function updateSailingHud(){
   const lowProv=tel.provisionsDays<=2||tel.provisionsDays<Math.ceil(tel.estDays);
   const wxTag=tel.inFog?'<span class="route-pill route-fog">Fog</span>'
     :tel.inSquall?'<span class="route-pill route-squall">Squall</span>':'';
-  const routeKey=[tel.destPort,Math.round(tel.distRemaining),tel.estDays,tel.provisionsDays,lowProv,!!s.voyage.auto,tel.inFog,tel.inSquall].join('|');
+  const routeKey=[tel.destPort,Math.round(tel.distRemaining),tel.estDays,tel.provisionsDays,lowProv,!!s.voyage.auto,tel.inFog,tel.inSquall,tel.weather.id,Math.round(tel.windDeg/45)%8].join('|');
   if(routeBar&&routeKey!==lastRouteKey){
     lastRouteKey=routeKey;
     routeBar.innerHTML=
@@ -536,24 +549,25 @@ function updateSailingHud(){
       +'<span class="route-seg"><small>Dist</small><b>'+Math.round(tel.distRemaining)+' nm</b></span>'
       +'<span class="route-seg"><small>ETA</small><b>'+tel.estDays.toFixed(1)+' d</b></span>'
       +'<span class="route-seg route-prov'+(lowProv?' prov-warn':'')+'"><small>Food</small><b>'+tel.provisionsDays+' d</b></span>'
-      +wxTag;
+      +wxTag+(s.brig?'<span class="route-seg route-weather"><small>Wind / sea</small><b>'+['N','NE','E','SE','S','SW','W','NW'][Math.round(tel.windDeg/45)%8]+' · '+commandText(tel.weather.label)+'</b></span>':'');
   }
   const cEl=el('contacts');
   if(cEl&&cEl.style){
-    const near=(s.traffic||[]).filter(c=>!campaignPatrolUnavailable(c)&&gap(s.voyage,c)<65&&!c.cooldown).slice(0,6);
-    const cr=near.map((c,idx)=>'c'+idx+' '+Math.round(gap(s.voyage,c))).join(' ');
-    if(cEl.style.counterReset!==cr)cEl.style.counterReset=cr;
+    const near=(s.traffic||[]).filter(c=>contactInRange(c,s.voyage));
+    // Legacy chart styles and regression probes still consume these positional counters.
+    if(!s.brig){const counters=near.slice(0,6).map((c,i)=>'c'+i+' '+Math.round(gap(s.voyage,c))).join(' ');if(cEl.style.counterReset!==counters)cEl.style.counterReset=counters;}
     if(cEl.querySelectorAll){
       const dirs=['E','SE','S','SW','W','NW','N','NE'];
-      const nodes=cEl.querySelectorAll('.contact-dist');
-      near.forEach((c,idx)=>{
-        const node=nodes[idx];if(!node)return;
-        const dist=Math.round(gap(s.voyage,c));
-        const ang=bearing(s.voyage,c);
+      for(const card of cEl.querySelectorAll('.contact-card')){
+        const contact=near.find(c=>'contact-'+c.id===card.dataset.action);
+        const node=card.querySelector('.contact-dist');
+        if(!contact||!node)continue;
+        const dist=Math.round(gap(s.voyage,contact));
+        const ang=bearing(s.voyage,contact);
         const dir=dirs[((Math.round(ang/(Math.PI/4))%8)+8)%8];
-        const html=dist+' nm · '+dir+(c.chasing?' <span class="closing-pill">Closing!</span>':'');
+        const html=dist+' nm · '+dir+(contact.chasing?' <span class="closing-pill">Closing!</span>':'');
         if(node._lastHtml!==html){node._lastHtml=html;node.innerHTML=html;}
-      });
+      }
     }
   }
   const hEl=el('horizonStrip');
@@ -608,10 +622,11 @@ function updateCombatHud(){
   const relPct=f.reload>0?Math.max(0,Math.min(100,Math.round((1-f.reload/maxRel)*100))):100;
   const sol=firingSolution(true);
   const dist=gap(f.player,f.enemy);
-  const speedDiff=Math.round(Math.abs(playerBattleSpeed()-enemyBattleSpeed(f)));
+  const rawSpeedDiff=Math.abs(playerBattleSpeed()-enemyBattleSpeed(f));
+  const speedDiff=Math.round(rawSpeedDiff);
   const braceState=(f.braceTimer||0)>0?'active':(f.braceCooldown||0)>0?'cooldown':'ready';
   const bracePct=braceState==='active'?Math.round((f.braceTimer/BALANCE.braceDuration)*100):braceState==='cooldown'?Math.round((1-f.braceCooldown/BALANCE.braceCooldown)*100):100;
-  const canBoard=dist<=55&&(f.boardTimer||0)<=0&&speedDiff<=20&&s.crew>BALANCE.minCrew;
+  const canBoard=dist<=55&&(f.boardTimer||0)<=0&&rawSpeedDiff<=20&&s.crew>BALANCE.minCrew;
   const boardState=canBoard?'ready':(f.boardTimer||0)>0?'cooldown':'locked';
   const boardPct=boardState==='ready'?100:boardState==='cooldown'?Math.round((1-f.boardTimer/4)*100):Math.max(0,Math.min(100,Math.round((1-Math.max(0,dist-55)/140)*100)));
   const canParley=(f.h<=35||f.c<=35)&&(f.parleyCooldown||0)<=0;
@@ -626,7 +641,8 @@ function updateCombatHud(){
     pGuns,eGuns,relPct,Math.ceil(f.reload*10),(f.braceTimer||0)>0,telegraphUrgent,
     sol.valid,sol.accuracy||0,sol.reason||'',raking,gage,
     selected,...s.ammo,
-    braceState,bracePct,boardState,boardPct,parleyState,parleyPct,closeState
+    braceState,bracePct,boardState,boardPct,parleyState,parleyPct,closeState,
+    Math.round(dist),speedDiff,paused,!!f.retreating,Math.ceil(f.enemyReload||0),Math.ceil((f.enemyTelegraph||0)*10),f.enemyTelegraphShot,f.enemyShot
   ].join('|');
   if(cKey===lastCombatKey)return;
   lastCombatKey=cKey;
@@ -675,7 +691,24 @@ function updateCombatHud(){
     });
   }
   const volleyBtn=el('helm')?.querySelector?.('[data-action=volley]');
-  if(volleyBtn)volleyBtn.disabled=!s.ammo[selected];
+  if(volleyBtn){
+    volleyBtn.disabled=!s.ammo[selected];
+    if(s.brig){
+      const ready=sol.valid&&!paused;
+      volleyBtn.dataset.readiness=ready?'ready':'waiting';
+      volleyBtn.title=paused?'Resume to fire':sol.valid?'Fire '+sol.count+' guns · '+sol.accuracy+'% aim':sol.reason;
+      volleyBtn.textContent=ready?'Fire [Space]':f.reload>0?'Reload '+Math.ceil(f.reload)+'s':'Fire [Space]';
+    }
+  }
+  if(s.brig){
+    const range=el('battleRange'),relative=el('battleRelativeSpeed'),intent=el('enemyIntent'),intentLabel=el('enemyIntentLabel');
+    if(range)range.textContent=Math.round(dist)+' yd';
+    if(relative)relative.textContent=String(speedDiff);
+    const threat=(f.enemyTelegraph||0)>0;
+    const shot=['Round','Chain','Grape'][threat?(f.enemyTelegraphShot||0):(f.enemyShot||0)]||'Shot';
+    if(intent)intent.dataset.threat=String(threat);
+    if(intentLabel)intentLabel.textContent=threat?'Aiming '+shot+' · '+Math.ceil(f.enemyTelegraph*10)/10+'s':f.retreating?'Retreating':'Loading '+shot+' · '+Math.ceil(f.enemyReload||0)+'s';
+  }
   const setSlot=(slotId,cdId,state,pct)=>{
     const sl=el(slotId),cd=el(cdId);
     if(sl&&sl.dataset)sl.dataset.state=state;
@@ -685,7 +718,7 @@ function updateCombatHud(){
   setSlot('slotBoard','cdBoard',boardState,boardPct);
   setSlot('slotParley','cdParley',parleyState,parleyPct);
   setSlot('slotClose','cdClose',closeState,closeState==='active'?100:0);
-  if(s.brig){for(const [id,state,action] of [['slotBoard',boardState,'board'],['slotParley',parleyState,'parley']]){const slot=el(id);if(slot){slot.hidden=state==='locked';const button=slot.querySelector('[data-action="'+action+'"]');if(button)button.disabled=state!=='ready';}}const hint=el('battleDecision');if(hint)hint.textContent=telegraphUrgent?'Enemy preparing a broadside — brace now.':canBoard?'Boarding opportunity: close and matched speed.':canParley?'Enemy weakened — demand surrender.': 'Weaken the enemy or close alongside to board. Disengage if necessary.';}
+  if(s.brig){for(const [id,state,action] of [['slotBoard',boardState,'board'],['slotParley',parleyState,'parley']]){const slot=el(id);if(slot){slot.hidden=state==='locked';const button=slot.querySelector('[data-action="'+action+'"]');if(button){button.disabled=state!=='ready';button.title=action==='board'?(canBoard?'Boarding ready':dist>55?'Close within 55 yards':rawSpeedDiff>20?'Match speed':s.crew<=BALANCE.minCrew?'Not enough crew':'Boarding cooldown'):(canParley?'Demand surrender':'Weaken enemy hull or crew to 35%');}}}const hint=el('battleDecision');if(hint)hint.textContent=telegraphUrgent?'Enemy preparing a broadside — brace now.':canBoard?'Boarding opportunity: close and matched speed.':canParley?'Enemy weakened — demand surrender.': 'Weaken the enemy or close alongside to board. Disengage if necessary.';}
 }
 
 function angleToward(p,a,max){p.angle+=Math.max(-max,Math.min(max,wrap(a-p.angle)))}

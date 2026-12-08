@@ -9,7 +9,7 @@ const chartLayers = {
   weather: 'Weather'
 };
 let chartLayer = 'navigation';
-let ordersCollapsed = false;
+let ordersCollapsed = true;
 let commandReport = null;
 
 function commandText(value) {
@@ -38,7 +38,7 @@ function commandWarning() {
   const docked = !s.voyage;
   const link = (tab, text) => docked ? ' ' + act('command-open-' + tab,text) : '';
   if (s.hull <= maxHull() * .3) return 'Hull critically damaged. ' +
-    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Market', 'Repairs');
+    (docked ? 'Repair before departure.' : 'Make for a friendly harbour.') + link('Shipyard', 'Repairs');
   if (supplyDays() <= 2) return 'Provisions cover ' + supplyDays() + ' more days. ' +
     (docked ? 'Buy stores before sailing.' : 'Seek a harbour or order half rations with R.') + link('Crew', 'Stores');
   if (s.crew < Math.floor(Math.max(0, mountedGuns() - s.damagedGuns) / 2) * 3)
@@ -148,10 +148,14 @@ function setCommandReport(title, summary, rows) {
   updateCommandReportDisplay();
 }
 
+// Render authoritative receipt rows; presentation never grants or settles rewards.
+function rewardCardGrid(rows,status='recorded'){
+  const icons={'Captain captured':'♟','Book recovered':'▤','Equipment recovered':'⚓','Passenger rescued':'♟','Naval intelligence':'▧','Bounty paid':'¤','Crew morale':'↑','Cabin find — choice required':'?','Loot decision':'▤','Prize dispatched':'⚑','Expected arrival':'◷','Loss risk':'!','Estimated prize value':'¤','Cash received':'¤','Debt repaid':'¤','Crew returned':'♟','Hull salvaged':'⚒','Rigging restored':'⚒','Sailors recruited':'♟','Hull at end':'⚓','Rigging at end':'⚓','Crew aboard':'♟'};
+  return '<dl class="reward-card-grid" data-reward-status="'+status+'">'+rows.map(([label,value])=>
+    '<div class="reward-card"><span class="reward-icon" aria-hidden="true">'+(Object.hasOwn(icons,label)?icons[label]:'·')+'</span><div><dt>'+commandText(label)+'</dt><dd>'+commandText(value)+'</dd></div></div>').join('')+'</dl>';
+}
 function commandReportDetails({summary,rows}) {
-  return '<p>' + commandText(summary) + '</p><dl class="command-readings">' +
-    rows.map(([label,value]) => '<div><dt>' + commandText(label) + '</dt><dd>' +
-      commandText(value) + '</dd></div>').join('') + '</dl>';
+  return '<p>' + commandText(summary) + '</p>'+rewardCardGrid(rows);
 }
 
 function commandReportNext(report){
@@ -167,8 +171,13 @@ function commandReportNext(report){
 function commandReportPanel() {
   if (!s.brig || !s.unreadCommandReports || !s.commandReports.length) return '';
   const latest=s.commandReports[0],earlier=s.commandReports.slice(1,s.unreadCommandReports),next=commandReportNext(latest);
-  return '<section class="passage-report"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
-    commandReportDetails(latest)+'<div class="report-next"><span>Next step</span>'+act('report-open-'+next[0],next[1],false,'btn-primary')+'</div>'+(earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
+  const headlineLabels=new Set(['Captain captured','Book recovered','Equipment recovered','Passenger rescued','Cabin find — choice required','Bounty paid','Cash received','Prize dispatched','Hull salvaged','Rigging restored','Sailors recruited','Crew morale','Naval intelligence','Loot decision']);
+  const headlines=latest.rows.filter(([label])=>headlineLabels.has(label)).map(([label,value])=>
+    '<span><b>'+commandText(label)+':</b> '+commandText(String(value).split(' · ')[0])+'</span>').join('');
+  return '<section class="passage-report compact-receipt"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
+    '<p class="receipt-summary">'+commandText(latest.summary)+'</p>'+(headlines?'<div class="receipt-headlines" aria-label="Key outcomes">'+headlines+'</div>':'')+
+    '<div class="receipt-actions">'+act('report-open-'+next[0],next[1],false,'btn-primary')+'<details id="receiptDetails"><summary>All results ('+latest.rows.length+')</summary>'+rewardCardGrid(latest.rows)+'</details></div>'+
+    (earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
 }
 
 function commandReportHistory() {

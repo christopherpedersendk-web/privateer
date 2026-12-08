@@ -372,8 +372,12 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');
   if(box){
-    const cards=near.map(c=>act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+
-      c.name+' · '+c.kind+' · captain '+captainLevel(c.id))+campaignContactActions(c)).join('');
+    const ordered=s.brig?near.slice().sort((a,b)=>Number(!!b.chasing)-Number(!!a.chasing)||a.id-b.id):near;
+    const cards=ordered.map(c=>{
+      const content=act('contact-'+c.id,(c.kind==='Neutral merchant'?'Hail ':'Intercept ')+
+        c.name+' · '+c.kind+' · captain '+captainLevel(c.id))+campaignContactActions(c);
+      return s.brig?'<div class="sailing-contact'+(c.chasing?' pursuing':'')+'">'+content+'</div>':content;
+    }).join('');
     // The telemetry updater owns the live distance within each card.
     if(box.dataset.cards!==cards){
       box.dataset.cards=cards;

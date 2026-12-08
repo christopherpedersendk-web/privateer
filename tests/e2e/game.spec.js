@@ -457,7 +457,7 @@ test.describe('Kattegat Privateer browser E2E', () => {
 
 test('commissioned command deck connects readiness, chart layers and transactional refits', async ({ page }, testInfo) => {
   const action = name => page.locator('[data-action="' + name + '"]');
-  const selectArea = async name => {await page.locator('.command-nav').getByRole('button',{name:['Admiralty','Journal'].includes(name)?'Campaign':name,exact:true}).click();if(name==='Journal')await page.locator('#panel [data-tab=Journal]').click();};
+  const selectArea = async name => {await page.locator('.command-nav').getByRole('button',{name:['Admiralty','Journal'].includes(name)?'Campaign':name,exact:true}).click();if(name==='Journal')await page.locator('#panel [data-tab=Journal]').click();if(name==='Admiralty')await page.locator('#panel [data-tab=Crown]').click();if(name==='Harbour')await page.locator('#panel .harbour-service[data-tab=Market]').click();};
   const capture = name => page.screenshot({path:testInfo.outputPath(name + '.png')});
   await page.goto('/');
   await page.locator('#newGame').click();
@@ -466,7 +466,9 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await page.locator('#brigName').fill('Øresund Star');
   await capture('02-naming');
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-port-workspace','home');
   await capture('03-harbour');
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   await page.getByText('Prepare next voyage', { exact:true }).click();
   await expect(page.locator('#f4-voyage-preparation')).toContainText('24 sailors');
   await capture('04-preparation');
@@ -514,10 +516,14 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await action('sail').click();
   await expect(page.locator('.command-objective')).toContainText('Helsingør');
   await capture('13-sailing');
+  await expect(page.locator('#sailingDetails')).toBeHidden();
   await action('ordersView').click();
-  await expect(page.locator('#sailingOrders')).toBeHidden();
+  await expect(page.locator('#sailingDetails')).toBeVisible();
+  await expect(page.locator('#sailingOrders')).toBeVisible();
   await expect(page.locator('#sea')).toBeVisible();
   await action('ordersView').click();
+  await expect(page.locator('#sailingDetails')).toBeHidden();
+  await expect(page.locator('#sailingOrders')).toBeVisible();
   await expect(action('dock')).toBeVisible({timeout:20000});
   await expect(action('dock')).toContainText('Helsingør');
   await capture('14-blockaded-harbour');
@@ -679,6 +685,7 @@ test('sails to the Helsingør blockade and retreats without losing its grain man
   await page.goto('/');
   await page.locator('#newGame').click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   await action('buy0').click();
   await page.locator('#dest').selectOption('1');
   await action('sail').click();
@@ -703,9 +710,10 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('#newGame').click();
   await page.locator('#brigName').fill('Øresund Star');
   await page.locator('#restartDialog button[value=restart]').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('acceptHelsingorDispatch').click();
   await page.getByRole('button',{name:'Harbour',exact:true}).click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for (let i = 0; i < 10; i++) await action('work').click();
   for (let i = 0; i < 22; i++) {
     await expect(action('buy0')).toBeEnabled();
@@ -758,6 +766,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await expect(page.locator('#commandReport')).toContainText('Helsingør is free');
   await page.screenshot({path:testInfo.outputPath('23-liberated-harbour.png')});
   await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for (let i = 0; i < 4; i++) await action('buy0').click();
   await action('helsingorRelief').click();
   await expect(page.locator('#notice')).toContainText('Helsingør harbour council');
@@ -839,6 +848,7 @@ for (const career of [
       }
       await page.getByRole('button', { name: 'Harbour', exact: true }).click();
     }
+    await page.locator('#panel .harbour-service[data-tab=Market]').click();
     const fit = await readShip();
     expect(fit).toMatchObject({ crew: career.crew, guns: career.guns, hold: career.hold, cash: 300 - career.outfitCost });
     for (let i = 0; i < 6; i++) await action('buy0').click();
@@ -902,6 +912,8 @@ test('Release E quotes and executes selected market quantity and persists the ex
   await page.goto('/');
   await page.getByRole('button', { name: 'Start commission' }).click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
+  await page.locator('#market-quantity-0 summary').click();
   const quantity = page.getByLabel('Qty Grain', { exact: true });
   await quantity.fill('3');
   const quote = await page.locator('#tradeQuote0').innerText();
@@ -970,7 +982,7 @@ test('Release E recovered fleet can commission a 160-SSU hull and conclude the c
   await page.getByRole('button', { name: 'Ship', exact: true }).click();
   await action('brig-expand').click();
   await expect(page.locator('#panel')).toContainText('100/160 SSU allocated');
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('acceptFinalColours').click();
   await expect(page.locator('#panel')).toContainText('Carry the final Admiralty colours');
   await page.locator('#dest').selectOption('2');
@@ -1016,6 +1028,7 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await page.getByRole('button',{name:'Start commission'}).click();
   await page.locator('#restartDialog button[value=restart]').click();
   await action('f4-accept-storm').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for(let i=0;i<4;i++)await action('buy0').click();
   for(let i=0;i<2;i++)await action('buy1').click();
   await action('sail').click();
@@ -1048,7 +1061,7 @@ test('F1 charter may take one mission while captain carries the other',async({pa
   await page.locator('#restartDialog button[value=restart]').click();
   const action=name=>page.locator('[data-action="'+name+'"]');
   await action('f4-accept-gold').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('opening-delegate-gold-charter').click();
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
   await expect(page.locator('#status [data-gauge=purse]')).toContainText('150');
@@ -1063,7 +1076,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
  for(let i=0;i<6;i++)await action('work').click();
- await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  await action('living-reports').click();
  const panel=page.locator('#panel');
  await expect(panel).toContainText('Rebuild the coastal landing');
@@ -1072,7 +1085,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await expect(page.locator('#dest')).toHaveValue('2');
  await expect(panel).toContainText('55 rdl. contribution');
  await page.reload();
- await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  await expect(panel).toContainText('Accepted');
 });
 
@@ -1086,8 +1099,8 @@ test('F2 officer candidates show contrasting traits and require an installed cab
 
 test('F2 Admiralty reports actual charter assignment after reload',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
- await page.locator('[data-action="f4-accept-gold"]').click();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
- await page.reload();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('[data-action="f4-accept-gold"]').click();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
+ await page.reload();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  const assignments=page.locator('section[aria-label="Allied transport assignments"]').first();
  await expect(assignments).toContainText('Chartered merchant');await expect(assignments).toContainText('Aarhus');await expect(assignments).toContainText('expected day 5');
 });
@@ -1096,6 +1109,7 @@ test('F2 distress boat is encountered and assisted using normal sailing controls
  test.setTimeout(80000);
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
+ await page.locator('#panel .harbour-service[data-tab=Market]').click();
  await action('buy2').click();await action('f4-accept-storm').click();await action('sail').click();
  await expect(action('maritime-assist-1')).toBeVisible({timeout:20000});
  await page.locator('#sailGauge button[data-action="trim1"]').click();
@@ -1118,8 +1132,10 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
  expect(await page.evaluate(()=>s.brig.layout.guns)).toBe(10);
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;render();});
  const before=await page.evaluate(()=>({cash:s.cash,total:fullRefitCost()}));
- await expect(action('repairAll')).toHaveCount(0);
+ await expect(action('repairAll')).toHaveCount(1);
  await page.getByRole('button',{name:'Harbour',exact:true}).click();
+ await expect(action('repairAll')).toHaveCount(0);
+ await panel.locator('.harbour-service[data-tab=Shipyard]').click();
  await expect(action('repairAll')).toHaveCount(1);
  await expect(action('repairRig')).toHaveCount(0);await expect(action('repairGuns')).toHaveCount(0);
  await action('repairAll').click();
@@ -1176,6 +1192,7 @@ test('F4 voyage preparation shows exact quote and executes once from the harbour
  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;render();});
  const before=await page.evaluate(()=>({cash:s.cash,quote:f4PreparationQuote()}));const prep=page.locator('[aria-label="Voyage preparation"]');
+ await page.locator('#panel .harbour-service[data-tab=Market]').click();
  await page.getByText('Prepare next voyage',{exact:true}).click();
  await expect(prep).toContainText('All repairs');await prep.locator('[data-action=f4-prepare]').click();
  expect(await page.evaluate(()=>({cash:s.cash,hull:s.hull,rigging:s.rigging,guns:s.damagedGuns}))).toEqual({cash:before.cash-before.quote.total,hull:100,rigging:100,guns:0});
@@ -1195,8 +1212,9 @@ test('victory reveals actual captured captain and book immediately, and prize di
 test('F4 ship presets are visible and advanced refit is optional, crew and equipment share a workspace',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();const panel=page.locator('#panel');
- await expect(panel.locator('[aria-label="Ship role and capabilities"]')).toBeVisible();await expect(panel.locator('[data-action=brig-preset-privateer]')).toBeVisible();await expect(panel.locator('[data-action=brig-more-guns]')).toBeHidden();
- await panel.locator('#f4-advanced-refit summary').click();await expect(panel.locator('[data-action=brig-more-guns]')).toBeVisible();
+ await expect(panel.locator('[aria-label="Ship role and capabilities"]')).toBeVisible();await expect(panel.locator('[data-action=brig-preset-privateer]')).toBeVisible();await expect(panel.locator('[data-action=brig-more-guns]')).toBeVisible();
+ await expect(panel.locator('[data-action=brig-auto]')).toBeHidden();
+ await panel.locator('#f4-advanced-refit summary').click();await expect(panel.locator('[data-action=brig-auto]')).toBeVisible();
  await panel.locator('[data-tab=Crew]').click();await expect(panel.locator('[aria-label="Personal equipment"]')).toBeVisible();await expect(panel.locator('#f4-officer-hiring summary')).toBeVisible();
 });
 test('F4 report next action opens existing workspace without altering funds, route or receipt',async({page})=>{
@@ -1220,4 +1238,422 @@ test('F4 keyboard navigation retains focus and primary names with unread prize b
  const campaign=page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true});await campaign.focus();await page.keyboard.press('Enter');await expect(campaign).toBeFocused();await expect(campaign).toHaveAttribute('aria-current','true');
  await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement!==document.body)).toBe(true);
  await page.setViewportSize({width:390,height:844});await expect(campaign).toBeVisible();expect(await page.locator('.command-nav').evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+});
+
+
+test('scene-first harbour, sailing, combat and prize screens retain their essential actions',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  const body=page.locator('body'),orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(body).toHaveAttribute('data-mode','port');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(canvas).toBeHidden();
+  await expect(page.locator('#sceneCampaignProgress')).not.toHaveAttribute('open','');
+  await page.screenshot({path:testInfo.outputPath('scene-harbour-'+viewport.width+'.png')});
+  await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
+  await expect(canvas).toBeVisible();
+  await expect(body).toHaveAttribute('data-planning-chart','true');
+  await expect(orders.locator('[data-action=sail]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-planning-'+viewport.width+'.png')});
+  await orders.locator('[data-action=free]').click();
+  await expect(body).toHaveAttribute('data-mode','sailing');
+  await page.evaluate(()=>{paused=true;render();});
+  const seaBox=await canvas.boundingBox(),dockBox=await orders.boundingBox();
+  expect(seaBox.height).toBeGreaterThan(100);
+  expect(seaBox.y+seaBox.height).toBeLessThanOrEqual(dockBox.y+1);
+  await expect(orders.locator('[data-action=course]')).toBeVisible();
+  if(await orders.locator('#sailingDetails').isVisible())await orders.locator('[data-action=ordersView]').click();
+  await expect(orders.locator('#sailingDetails')).toBeHidden();
+  await expect(orders.locator('#sailingOrders')).toBeVisible();
+  await expect(orders.locator('[data-action=course]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-sailing-'+viewport.width+'.png')});
+  await page.evaluate(()=>{const contact=s.traffic.find(c=>c.kind==='British merchant');engage(contact);paused=true;render();});
+  await expect(body).toHaveAttribute('data-mode','combat');
+  await expect(page.locator('#status .hud-groups')).toBeHidden();
+  await expect(orders.locator('#combatHud')).toBeVisible();
+  await expect(orders.locator('#ammoPills')).toBeVisible();
+  await expect(page.locator('#helm [data-action=volley]')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-combat-'+viewport.width+'.png')});
+  await page.evaluate(()=>{s.fight.surrender=true;render();});
+  await expect(body).toHaveAttribute('data-battle-result','true');
+  await expect(canvas).toBeHidden();
+  await expect(orders.locator('[data-action=take]')).toBeVisible();
+  await expect(orders.locator('[data-action=scuttle]')).toBeVisible();
+  await expect(orders.locator('[data-action=release]')).toBeVisible();
+  await expect(page.locator('#status .hud-groups')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('scene-prize-'+viewport.width+'.png')});
+  await orders.locator('[data-action=release]').click();
+  await expect(body).toHaveAttribute('data-battle-result','false');
+  await expect(body).toHaveAttribute('data-mode','sailing');
+  await expect(canvas).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('GUI harbour overview gives direct access to six services without changing campaign state',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  const panel=page.locator('#panel'),home=page.locator('#orders [data-tab=HarbourHome]');
+  const state=()=>page.evaluate(()=>({cash:s.cash,day:s.day,cargo:s.cargo.slice(),layout:{...s.brig.layout},p:s.p}));
+  const before=await state();
+  await expect(page.locator('body')).toHaveAttribute('data-port-workspace','home');
+  await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  await expect(panel.locator('.harbour-hero img')).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('harbour-home-'+viewport.width+'.png')});
+  for(const name of ['Market','Shipyard','Crew','Tavern','Crown','Chart']){
+   await panel.locator('.harbour-service[data-tab="'+name+'"]').click();
+   await expect(page.locator('body')).toHaveAttribute('data-port-workspace',name==='Chart'?'chart':'service');
+   if(name==='Chart')await expect(page.locator('#sea')).toBeVisible();
+   else await expect(page.locator('.deck .chart')).toBeHidden();
+   if(name==='Market'){
+    await expect(panel.locator('.market-table')).toBeVisible();
+    await expect(panel.locator('#market-quantity-0 input')).toBeHidden();
+    await expect(panel.locator('[data-action=buy0]')).toBeEnabled();
+    await expect(panel.locator('[data-action=repairAll]')).toHaveCount(0);
+   }
+   if(name==='Shipyard')await expect(panel.locator('[data-action=repairAll]')).toHaveCount(1);
+   await expect(home).toBeVisible();
+   await home.click();
+   await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  }
+  expect(await state()).toEqual(before);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('visual brig workshop previews module changes, auto-balances and commits only valid layouts',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();
+  const panel=page.locator('#panel'),workshop=panel.locator('.brig-workshop'),action=name=>panel.locator('[data-action="'+name+'"]');
+  const snapshot=()=>page.evaluate(()=>({brig:JSON.stringify(s.brig),cash:s.cash,day:s.day,crew:s.crew,ammo:s.ammo.slice()}));
+  const before=await snapshot();
+  await expect(workshop.locator('.workshop-module')).toHaveCount(9);
+  await expect(workshop.locator('.workshop-allocation')).toContainText('100/100 SSU');
+  await expect(action('brig-confirm')).toBeDisabled();
+  await action('brig-more-guns').click();
+  await expect(workshop.locator('[data-module=guns]')).toContainText('10');
+  await expect(workshop.locator('[data-module=cargo]')).toContainText('28');
+  await expect(workshop.locator('.workshop-allocation')).toContainText('100/100 SSU');
+  await expect(panel.locator('.refit-space')).toContainText('Automatically freed 4 SSU');
+  await expect(workshop.locator('.brig-plan')).toHaveCount(2);
+  expect(await snapshot()).toEqual(before);
+  await expect(action('brig-confirm')).toBeEnabled();
+  await page.screenshot({path:testInfo.outputPath('brig-workshop-'+viewport.width+'.png')});
+  await action('brig-reset').click();
+  expect(await snapshot()).toEqual(before);
+  await action('brig-preset-blockadeRunner').click();
+  await expect(panel.locator('.refit-status')).toContainText('Unload or reassign excess crew');
+  await expect(action('brig-confirm')).toBeDisabled();
+  expect(await snapshot()).toEqual(before);
+  await action('brig-reset').click();
+  await action('brig-more-guns').click();
+  const quote=await page.evaluate(()=>({fee:currentRefit().fee,days:currentRefit().days,cash:s.cash,day:s.day}));
+  await action('brig-confirm').click();
+  expect(await page.evaluate(()=>({guns:s.brig.layout.guns,cargo:s.brig.layout.cargo,cash:s.cash,day:s.day}))).toEqual({guns:10,cargo:28,cash:quote.cash-quote.fee,day:quote.day+quote.days});
+  await expect(action('brig-confirm')).toBeDisabled();
+  await page.reload();
+  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();
+  await expect(workshop.locator('[data-module=guns]')).toContainText('10');
+  await expect(workshop.locator('[data-module=cargo]')).toContainText('28');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('sailing priority actions and live contact distances remain available with details collapsed',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.locator('[data-action=free]').click();
+  await page.evaluate(()=>{paused=true;render();});
+  const orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(orders.locator('#sailingDetails')).toBeHidden();
+  await expect(page.locator('#routeBar .route-weather')).toBeVisible();
+  const bounds=await canvas.boundingBox();
+  await page.evaluate(()=>{
+    const v=s.voyage;
+    const c=s.traffic.find(c=>c.kind==='British merchant');
+    Object.assign(c,{x:v.x+20,y:v.y,cooldown:0,chasing:false});
+    sailTraffic(0);updateSailingHud();
+  });
+  const contact=orders.locator('.sailing-contact').filter({has:page.locator('.contact-card', {hasText:'British merchant'})}).first();
+  await expect(contact.locator('.contact-dist')).toContainText('20 nm');
+  await expect(contact.locator('[data-action^=contact-shadow-]')).toBeVisible();
+  await expect(contact.locator('[data-action^=contact-avoid-]')).toBeVisible();
+  const after=await canvas.boundingBox();
+  expect(Math.abs(after.height-bounds.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.width-bounds.width)).toBeLessThanOrEqual(1);
+  await page.evaluate(()=>{Object.assign(s.voyage,at(DENMARK.ports[0]));updateSailingHud();});
+  const dock=orders.locator('#dockPrompt [data-action=dock]');
+  await expect(dock).toBeVisible();
+  await expect(dock).toContainText('Copenhagen');
+  expect(await dock.evaluate(n=>n.getBoundingClientRect().top>=document.querySelector('#orders').getBoundingClientRect().top-1)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('sailing-priority-'+viewport.width+'.png')});
+  await dock.click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode','approach');
+ }
+});
+
+
+test('tactical combat console exposes live firing solution, reload and enemy broadside warning',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.locator('[data-action=free]').click();
+  await page.evaluate(()=>{
+    engage(s.traffic.find(c=>c.kind==='British merchant'));
+    paused=true;render();
+    const f=s.fight;
+    Object.assign(f.player,{x:300,y:300,angle:0});
+    Object.assign(f.enemy,{x:300,y:400,angle:0});
+    f.reload=2;f.maxReload=4;f.enemyTelegraph=1.5;f.enemyTelegraphShot=1;f.braceTimer=0;f.braceCooldown=0;
+    updateStats();updateCombatHud();
+  });
+  const orders=page.locator('#orders'),fire=page.locator('#helm [data-action=volley]');
+  await expect(orders.locator('#battleRange')).toHaveText('100 yd');
+  await expect(orders.locator('#enemyIntent')).toHaveAttribute('data-threat','true');
+  await expect(orders.locator('#enemyIntentLabel')).toContainText('Aiming Chain');
+  await expect(orders.locator('#slotBrace')).toHaveClass(/brace-urgent/);
+  await expect(orders.locator('#reloadBar')).toHaveAttribute('data-state','reloading');
+  await expect(fire).toHaveAttribute('data-readiness','waiting');
+  for(const pill of await orders.locator('#ammoPills button').all()){
+    const box=await pill.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(32);
+    expect(box.y+box.height).toBeLessThanOrEqual(viewport.height+1);
+  }
+  const shot=await page.evaluate(()=>{
+    const f=s.fight;f.reload=0;f.enemyTelegraph=0;selected=0;
+    paused=false;updateCombatHud();
+    const solution=firingSolution(true);
+    const button=document.querySelector('#helm [data-action=volley]');
+    const result={valid:solution.valid,readiness:button.dataset.readiness,reason:button.title};
+    paused=true;updateCombatHud();
+    return result;
+  });
+  expect(shot.valid).toBe(true);
+  expect(shot.readiness).toBe('ready');
+  expect(shot.reason).toContain('guns');
+  await expect(fire).toHaveAttribute('data-readiness','waiting');
+  await expect(fire).toHaveAttribute('title','Resume to fire');
+  await page.evaluate(()=>{s.fight.h=30;updateStats();updateCombatHud();});
+  await expect(orders.locator('[data-action=parley]')).toBeEnabled();
+  await expect(orders.locator('[data-action=battleDisengage]')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+  await page.screenshot({path:testInfo.outputPath('tactical-console-'+viewport.width+'.png')});
+ }
+});
+
+
+test('victory cards distinguish secured loot, unclaimed finds and pending prize payment',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='Reward test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  await page.evaluate(()=>{
+    s.fight={...newBattle(),id:9801,name:'HMS Reward',kind:'British warship',level:4,surrender:true,h:50,s:75,victoryMorale:6};
+    s.prisoners.push({id:'cap-9801',name:'Captain Finch',shipName:'HMS Reward',kind:'British warship',level:4,ransom:220,service:33,capturedDay:s.day});
+    for(let i=0;i<6;i++)EquipmentRules.admit(s,{id:'workshop-book-'+i,type:'book',name:'Stored book '+i,stat:'sailing',bonus:.05,value:75});
+    s.fight.pendingTreasure={id:'tr-9801',type:'instrument',name:'Brass Sextant',stat:'sailing',bonus:.08,value:110};
+    render();
+  });
+  const orders=page.locator('#orders'),secured=orders.locator('[data-reward-status=secured]'),pending=orders.locator('[data-reward-status=pending]');
+  await expect(secured).toContainText('Captain Finch');
+  await expect(secured).not.toContainText('Brass Sextant');
+  await expect(pending).toContainText('Brass Sextant');
+  await expect(orders.locator('.victory-pending-note')).toContainText('leaves it aboard');
+  await expect(page.locator('#sea')).toBeHidden();
+  const before=await page.evaluate(()=>({cash:s.cash,crew:s.crew,prizes:s.prizes.length,day:s.day,quote:prizeDispatchQuote(s.fight)}));
+  await expect(orders.locator('.victory-option').first()).toContainText(before.quote.value+' rdl.');
+  await expect(orders.locator('.victory-option').first()).toContainText(Math.round(before.quote.risk*100)+'% loss risk');
+  await expect(orders.locator('.victory-option').first()).toContainText('Payment not yet received');
+  expect(await page.evaluate(()=>s.treasures.some(t=>t.id==='tr-9801'))).toBe(false);
+  await page.screenshot({path:testInfo.outputPath('victory-pending-'+viewport.width+'.png')});
+  await orders.locator('[data-action=gear-replace-workshop-book-0]').click();
+  await expect(secured).toContainText('Brass Sextant');
+  await expect(pending).toHaveCount(0);
+  expect(await page.evaluate(()=>({cash:s.cash,crew:s.crew,count:s.treasures.length}))).toEqual({cash:before.cash,crew:before.crew,count:6});
+  await orders.locator('[data-action=take]').click();
+  const after=await page.evaluate(()=>({cash:s.cash,crew:s.crew,prizes:s.prizes.length,prize:s.prizes.find(p=>p.id==='prize-9801')}));
+  expect(after.cash).toBe(before.cash);
+  expect(after.crew).toBe(before.crew-before.quote.crew);
+  expect(after.prizes).toBe(before.prizes+1);
+  expect(after.prize.due).toBe(before.day+before.quote.days);
+  expect(after.prize.risk).toBe(before.quote.risk);
+  expect(after.prize.value).toBe(before.quote.value);
+  const report=page.locator('#commandReport');
+  await expect(report).toContainText('Brass Sextant');
+  await expect(report).toContainText('payment not yet received');
+  await page.reload();
+  await expect(report).toContainText('Brass Sextant');
+  expect(await page.evaluate(()=>s.prizes.filter(p=>p.id==='prize-9801').length)).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+test('scuttle receipt reports actual salvage and cannot resolve the same encounter twice',async({page})=>{
+ await page.goto('/');
+ await page.locator('#newGame').click();
+ await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await page.evaluate(()=>{
+  s.fight={...newBattle(),id:9802,name:'Salvage merchant',kind:'British merchant',level:1,surrender:true,h:50,s:75};
+  s.hull=90;s.rigging=90;s.crew=crewCapacity()-2;render();
+ });
+ const before=await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length}));
+ await page.locator('#orders [data-action=scuttle]').click();
+ const after=await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length,rows:s.commandReports[0].rows}));
+ expect(after.hull).toBeGreaterThan(before.hull);
+ expect(after.rigging).toBeGreaterThan(before.rigging);
+ expect(after.cash).toBe(before.cash);
+ expect(after.prizes).toBe(before.prizes);
+ expect(after.rows).toContainEqual(['Hull salvaged','+'+(after.hull-before.hull)+' hull points']);
+ expect(after.rows).toContainEqual(['Rigging restored','+'+(after.rigging-before.rigging)+'% rigging']);
+ await expect(page.locator('#commandReport')).toContainText('Hull salvaged');
+ await page.evaluate(()=>resolvePrize('scuttle'));
+ expect(await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length}))).toEqual({hull:after.hull,rigging:after.rigging,crew:after.crew,cash:after.cash,prizes:after.prizes});
+});
+
+
+test('campaign overview uses real harbour and national progress and opens operational destinations',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  const panel=page.locator('#panel'),overview=panel.locator('[aria-label="Campaign overview"]');
+  const before=await page.evaluate(()=>({cash:s.cash,day:s.day,crew:s.crew,cargo:s.cargo.slice(),port:s.p,warMap:JSON.stringify(s.warMap.ports)}));
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await expect(overview).toBeVisible();
+  await expect(overview.locator('.campaign-harbour')).toHaveCount(6);
+  await expect(overview.locator('.campaign-steps li')).toHaveCount(5);
+  await expect(overview.locator('[data-step-state=next]')).toHaveCount(1);
+  await expect(overview.locator('.campaign-priorities article')).toHaveCount(2);
+  await expect(overview.getByRole('meter',{name:'Harbours liberated',exact:true})).toHaveAttribute('value','0');
+  await expect(overview.locator('#campaign-ratings-1')).not.toHaveAttribute('open','');
+  await overview.locator('#campaign-ratings-1 summary').click();
+  await expect(overview.locator('#campaign-ratings-1 meter')).toHaveCount(4);
+  await page.screenshot({path:testInfo.outputPath('campaign-dashboard-'+viewport.width+'.png')});
+  await overview.locator('[data-action=f4-track-2]').click();
+  await expect(panel.locator('[aria-label="Harbour goals"]')).toContainText('Aarhus');
+  expect(await page.evaluate(()=>s.trackedHarbour)).toBe(2);
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await expect(overview.locator('[data-port="2"]')).toHaveAttribute('data-tracked','true');
+  await panel.locator('[data-tab=Crown]').click();
+  await expect(panel.locator('[aria-label="Regional opportunities"]')).toBeVisible();
+  await expect(overview).toHaveCount(0);
+  expect(await page.evaluate(()=>({cash:s.cash,day:s.day,crew:s.crew,cargo:s.cargo.slice(),port:s.p,warMap:JSON.stringify(s.warMap.ports)}))).toEqual(before);
+  await page.locator('#orders [data-action=free]').click();
+  await page.evaluate(()=>{paused=true;render();});
+  await page.locator('#sceneCampaignProgress summary').click();
+  await page.locator('#sceneCampaignProgress [data-action=f4-campaign]').click();
+  await expect(page.locator('body')).toHaveClass(/ledger-open/);
+  await expect(overview).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('stabilization: harbour hub is the default, priority controls survive crowded encounters and receipts are compact',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:360,height:740}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='Stabilization '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  const body=page.locator('body'),panel=page.locator('#panel'),orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(body).toHaveAttribute('data-port-workspace','home');
+  await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  await page.screenshot({path:testInfo.outputPath('stabilized-harbour-'+viewport.width+'.png')});
+  await panel.locator('.harbour-service[data-tab=Market]').click();
+  await expect(panel.locator('.market-table')).toBeVisible();
+  await page.reload();
+  await expect(body).toHaveAttribute('data-port-workspace','home');
+  await orders.locator('[data-action=free]').click();
+  await page.evaluate(()=>{
+    paused=true; s.voyage.stopped=true; Object.assign(s.voyage,at(DENMARK.ports[0])); s.rigging=45;
+    for(const c of s.traffic)c.cooldown=100;
+    let i=0;
+    for(const c of s.traffic.filter(c=>c.kind==='British merchant'||c.kind==='Neutral merchant').slice(0,4)){
+      Object.assign(c,{x:s.voyage.x+15+i*8,y:s.voyage.y,cooldown:0,chasing:false});i++;
+    }
+    render();sailTraffic(0);updateSailingHud();
+  });
+  const priority=orders.locator('.sailing-priority'),scroll=orders.locator('.sailing-secondary-scroll');
+  const dock=priority.locator('[data-action=dock]'),repair=priority.locator('[data-action=fieldRiggingCrew]');
+  await expect(dock).toBeEnabled();await expect(repair).toBeEnabled();
+  expect(await scroll.locator('.sailing-contact').count()).toBeGreaterThanOrEqual(2);
+  const before=await canvas.boundingBox(),priorityBefore=await priority.boundingBox();
+  await scroll.evaluate(n=>n.scrollTop=n.scrollHeight);
+  const priorityAfter=await priority.boundingBox(),after=await canvas.boundingBox();
+  expect(priorityAfter).toEqual(priorityBefore);
+  expect(after).toEqual(before);
+  for(const action of [dock,repair]){
+    const rect=await action.boundingBox();
+    expect(rect.y).toBeGreaterThanOrEqual(priorityAfter.y-1);
+    expect(rect.y+rect.height).toBeLessThanOrEqual(priorityAfter.y+priorityAfter.height+1);
+  }
+  await scroll.evaluate(n=>n.scrollTop=0);
+  await page.screenshot({path:testInfo.outputPath('stabilized-crowded-sailing-'+viewport.width+'.png')});
+  await page.evaluate(()=>{setCommandReport('Engagement report','Prize dispatched.',[['Captain captured','Captain Finch · aboard'],['Book recovered','Soundings Atlas · value 75 rdl.'],['Estimated prize value','200 rdl. · payment not yet received']]);render();});
+  const report=page.locator('#commandReport');
+  await expect(report.locator('.receipt-headlines')).toContainText('Captain Finch');
+  await expect(report.locator('.receipt-headlines')).toContainText('Soundings Atlas');
+  await expect(report.locator('#receiptDetails')).not.toHaveAttribute('open','');
+  await report.locator('#receiptDetails summary').click();
+  await expect(report.locator('#receiptDetails')).toHaveAttribute('open','');
+  await expect(report.locator('#receiptDetails')).toContainText('payment not yet received');
+  await report.locator('#receiptDetails summary').click();
+  await page.screenshot({path:testInfo.outputPath('stabilized-receipt-'+viewport.width+'.png')});
+  await report.locator('[data-action=dismissCommandReport]').click();
+  await expect(report).toBeHidden();
+  // Fixture only for the arrival transition; normal berthing is covered by the existing voyage tests.
+  await page.evaluate(()=>arrive(0));
+  await expect(body).toHaveAttribute('data-port-workspace','home');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
 });
