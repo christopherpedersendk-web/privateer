@@ -92,9 +92,9 @@ body[data-mode="sailing"] #seaNote { font-size:.75rem; }
 body[data-mode="sailing"] #routeBar { max-width:100%; }
 
 /* Combat and approach use their own telemetry; avoid duplicating the general HUD. */
-body[data-mode="combat"] #status .hud-groups,
-body[data-mode="combat"] #status .locker { display:none; }
-body[data-mode="combat"] #status:has(#hazards:empty) { display:none; }
+body[data-commissioned="true"][data-mode="combat"]:not([data-battle-result="true"]) #status .hud-groups,
+body[data-commissioned="true"][data-mode="combat"] #status .locker { display:none; }
+body[data-commissioned="true"][data-mode="combat"]:not([data-battle-result="true"]) #status:has(#hazards:empty) { display:none; }
 body[data-mode="combat"] .deck { grid-template-columns:minmax(0,1fr) minmax(17rem,24rem); }
 body[data-mode="combat"] #orders { gap:4px; padding:6px 8px; }
 body[data-mode="combat"] .combat-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
@@ -164,4 +164,20 @@ body:not([data-mode="port"]) #panel { flex:1 1 auto; }
   body[data-mode="port"] #ledger { min-height:12rem; }
   body[data-mode="port"][data-planning-chart="true"] .deck { min-height:13rem; }
   body[data-mode="sailing"] .deck { min-height:10rem; }
+}
+
+/* A fixed-height dock prevents live contacts from moving the navigation canvas. */
+body[data-mode="sailing"] #orders,
+body[data-commissioned="true"][data-mode="sailing"] #orders {
+  height:clamp(5.5rem,15dvh,8rem); max-height:clamp(5.5rem,15dvh,8rem);
+  align-content:start;
+}
+body[data-mode="sailing"] .sailing-secondary:empty { display:none; }
+body[data-mode="port"] .harbour-command .harbour-opportunity { display:none; } /* duplicate of tracked goal and chart workspace */
+body[data-mode="port"] .port-dest-row select { min-width:0; max-width:100%; }
+@media(max-width:700px) {
+  body[data-mode="sailing"] #orders,body[data-commissioned="true"][data-mode="sailing"] #orders {
+    height:clamp(6.5rem,19dvh,10rem); max-height:clamp(6.5rem,19dvh,10rem);
+  }
+  body[data-mode="sailing"] #helm { flex-wrap:wrap; }
 }
