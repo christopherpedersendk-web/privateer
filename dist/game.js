@@ -146,10 +146,11 @@ function harbourHomePanel(){
 }
 function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Sail across the battle boundary to retreat.</p><p>At sea, H hails the nearest neutral merchant, I intercepts the nearest eligible vessel, and D approaches a nearby harbour or starts its blockade run. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
 function updateCommandSettings(){
-  const target=el(s.brig?'settingsAudio':'headerSound');
+  const compact=typeof matchMedia==='function'&&matchMedia('(max-width:700px)').matches;
+  const target=el(s.brig||compact?'settingsAudio':'headerSound');
   const controls=el('soundControls');
   if(controls.parentElement!==target)target.append(controls);
-  el('settingsToggle').hidden=!s.brig;
+  el('settingsToggle').hidden=!s.brig&&!compact;
   el('newGame').textContent=firstCommission?'Start commission':'New game';
 }
 function render(){const focused=document.activeElement,focusKey=focused?.dataset?.action??focused?.dataset?.tab,focusKind=focused?.dataset?.action?'action':'tab',focusRegion=focused?.closest?.('#tabs,#panel,#objectiveTracker,#commandReport,#orders,#helm')?.id;const openDetails=typeof document.querySelectorAll==='function'?[...document.querySelectorAll('#panel details[id][open]')].map(e=>e.id):[];observeMarket();try{localStorage.kattegatVoyage=JSON.stringify(s)}catch{}const f=s.fight||s.voyage||s.smuggle||s.harbour;if(f&&tab==='HarbourHome')tab='Chart';updateHUD();orders();renderCommandContext();updateCommandSettings();el('tabs').innerHTML=ledgerNavigation();
