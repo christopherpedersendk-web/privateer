@@ -121,7 +121,7 @@ function ledgerNavigation(){
     (active?' aria-current="true"':'')+'>'+label+tabBadge(destination)+'</button>';
   if(!s.brig)return ['Market','Tavern','Crew','Shipyard','Armoury','Cabin','Crown','Journal','Logbook','Help','Credits'].map(name=>button(name,name)).join('');
   const groups=[
-    ['Chart',['Chart']],['Harbour',['HarbourHome','Market','Tavern']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
+    ['Chart',['Chart']],['Harbour',[f4Docked()?'HarbourHome':'Market','Market','Tavern']],['Ship',['Shipyard','Crew','Armoury','Cabin']],
     ['Campaign',['CampaignOverview','Crown','Journal','Logbook']]
   ];
   const section=groups.find(([,destinations])=>destinations.includes(tab));
