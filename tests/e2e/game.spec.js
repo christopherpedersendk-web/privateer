@@ -457,7 +457,7 @@ test.describe('Kattegat Privateer browser E2E', () => {
 
 test('commissioned command deck connects readiness, chart layers and transactional refits', async ({ page }, testInfo) => {
   const action = name => page.locator('[data-action="' + name + '"]');
-  const selectArea = async name => {await page.locator('.command-nav').getByRole('button',{name:['Admiralty','Journal'].includes(name)?'Campaign':name,exact:true}).click();if(name==='Journal')await page.locator('#panel [data-tab=Journal]').click();};
+  const selectArea = async name => {await page.locator('.command-nav').getByRole('button',{name:['Admiralty','Journal'].includes(name)?'Campaign':name,exact:true}).click();if(name==='Journal')await page.locator('#panel [data-tab=Journal]').click();if(name==='Admiralty')await page.locator('#panel [data-tab=Crown]').click();if(name==='Harbour')await page.locator('#panel .harbour-service[data-tab=Market]').click();};
   const capture = name => page.screenshot({path:testInfo.outputPath(name + '.png')});
   await page.goto('/');
   await page.locator('#newGame').click();
@@ -466,7 +466,9 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await page.locator('#brigName').fill('Øresund Star');
   await capture('02-naming');
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-port-workspace','home');
   await capture('03-harbour');
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   await page.getByText('Prepare next voyage', { exact:true }).click();
   await expect(page.locator('#f4-voyage-preparation')).toContainText('24 sailors');
   await capture('04-preparation');
@@ -683,6 +685,7 @@ test('sails to the Helsingør blockade and retreats without losing its grain man
   await page.goto('/');
   await page.locator('#newGame').click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   await action('buy0').click();
   await page.locator('#dest').selectOption('1');
   await action('sail').click();
@@ -710,6 +713,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('acceptHelsingorDispatch').click();
   await page.getByRole('button',{name:'Harbour',exact:true}).click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for (let i = 0; i < 10; i++) await action('work').click();
   for (let i = 0; i < 22; i++) {
     await expect(action('buy0')).toBeEnabled();
@@ -762,6 +766,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await expect(page.locator('#commandReport')).toContainText('Helsingør is free');
   await page.screenshot({path:testInfo.outputPath('23-liberated-harbour.png')});
   await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for (let i = 0; i < 4; i++) await action('buy0').click();
   await action('helsingorRelief').click();
   await expect(page.locator('#notice')).toContainText('Helsingør harbour council');
@@ -843,6 +848,7 @@ for (const career of [
       }
       await page.getByRole('button', { name: 'Harbour', exact: true }).click();
     }
+    await page.locator('#panel .harbour-service[data-tab=Market]').click();
     const fit = await readShip();
     expect(fit).toMatchObject({ crew: career.crew, guns: career.guns, hold: career.hold, cash: 300 - career.outfitCost });
     for (let i = 0; i < 6; i++) await action('buy0').click();
@@ -906,6 +912,7 @@ test('Release E quotes and executes selected market quantity and persists the ex
   await page.goto('/');
   await page.getByRole('button', { name: 'Start commission' }).click();
   await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   await page.locator('#market-quantity-0 summary').click();
   const quantity = page.getByLabel('Qty Grain', { exact: true });
   await quantity.fill('3');
@@ -1021,6 +1028,7 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await page.getByRole('button',{name:'Start commission'}).click();
   await page.locator('#restartDialog button[value=restart]').click();
   await action('f4-accept-storm').click();
+  await page.locator('#panel .harbour-service[data-tab=Market]').click();
   for(let i=0;i<4;i++)await action('buy0').click();
   for(let i=0;i<2;i++)await action('buy1').click();
   await action('sail').click();
@@ -1101,6 +1109,7 @@ test('F2 distress boat is encountered and assisted using normal sailing controls
  test.setTimeout(80000);
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
+ await page.locator('#panel .harbour-service[data-tab=Market]').click();
  await action('buy2').click();await action('f4-accept-storm').click();await action('sail').click();
  await expect(action('maritime-assist-1')).toBeVisible({timeout:20000});
  await page.locator('#sailGauge button[data-action="trim1"]').click();
@@ -1126,7 +1135,7 @@ test('F3.1 live refit automatically reallocates reserve and ship maintenance has
  await expect(action('repairAll')).toHaveCount(1);
  await page.getByRole('button',{name:'Harbour',exact:true}).click();
  await expect(action('repairAll')).toHaveCount(0);
- await panel.getByRole('button',{name:'Repair & refit',exact:true}).click();
+ await panel.locator('.harbour-service[data-tab=Shipyard]').click();
  await expect(action('repairAll')).toHaveCount(1);
  await expect(action('repairRig')).toHaveCount(0);await expect(action('repairGuns')).toHaveCount(0);
  await action('repairAll').click();
@@ -1183,6 +1192,7 @@ test('F4 voyage preparation shows exact quote and executes once from the harbour
  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.evaluate(()=>{s.hull=75;s.rigging=50;s.damagedGuns=2;s.grain=0;s.ammo[0]=0;render();});
  const before=await page.evaluate(()=>({cash:s.cash,quote:f4PreparationQuote()}));const prep=page.locator('[aria-label="Voyage preparation"]');
+ await page.locator('#panel .harbour-service[data-tab=Market]').click();
  await page.getByText('Prepare next voyage',{exact:true}).click();
  await expect(prep).toContainText('All repairs');await prep.locator('[data-action=f4-prepare]').click();
  expect(await page.evaluate(()=>({cash:s.cash,hull:s.hull,rigging:s.rigging,guns:s.damagedGuns}))).toEqual({cash:before.cash-before.quote.total,hull:100,rigging:100,guns:0});
@@ -1294,7 +1304,6 @@ test('GUI harbour overview gives direct access to six services without changing 
   const panel=page.locator('#panel'),home=page.locator('#orders [data-tab=HarbourHome]');
   const state=()=>page.evaluate(()=>({cash:s.cash,day:s.day,cargo:s.cargo.slice(),layout:{...s.brig.layout},p:s.p}));
   const before=await state();
-  await home.click();
   await expect(page.locator('body')).toHaveAttribute('data-port-workspace','home');
   await expect(panel.locator('.harbour-service')).toHaveCount(6);
   await expect(panel.locator('.harbour-hero img')).toBeVisible();
@@ -1459,7 +1468,10 @@ test('victory cards distinguish secured loot, unclaimed finds and pending prize 
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='Reward test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   await page.evaluate(()=>{
     s.fight={...newBattle(),id:9801,name:'HMS Reward',kind:'British warship',level:4,surrender:true,h:50,s:75,victoryMorale:6};
