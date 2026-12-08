@@ -635,3 +635,33 @@ button,select,summary {touch-action:manipulation;}
  body[data-mode="sailing"] header #settingsToggle[hidden] {display:none;}
  body[data-mode="sailing"] #helm :is([data-action="left"],[data-action="right"]) {touch-action:none;user-select:none;-webkit-user-select:none;}
 }
+
+/* Desktop navigation cockpit: tall chart, right-hand contextual action rail.
+   Keep the world camera and controls independent of contact list growth. */
+@media(min-width:1000px) and (min-height:500px){
+ body[data-mode="sailing"]:not([data-submode="fog"]) .deck {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,19vw,300px);
+  grid-template-rows:minmax(0,1fr);gap:6px;min-height:0;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) #orders {
+  display:flex;flex-direction:column;align-items:stretch;align-self:stretch;
+  height:auto;max-height:none;min-height:0;overflow:hidden;padding:7px;gap:5px;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) #sailingOrders {
+  display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;gap:5px;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) .sailing-priority {
+  flex:none;max-height:none;overflow:visible;
+ }
+ body[data-mode="sailing"]:not([data-submode="fog"]) #sailingEncounterDrawer {
+  display:flex;flex:1;min-height:0;flex-direction:column;gap:5px;overflow:auto;
+ }
+ body[data-mode="sailing"] #sailingEncounterDrawer>* {flex:none;min-width:0;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #contacts {display:flex;flex-direction:column;overflow:visible;gap:5px;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #contacts:empty {display:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .sailing-contact {display:flex;flex-direction:column;flex:none;width:100%;min-width:0;}
+ body[data-mode="sailing"] #sailingEncounterDrawer .contact-card {width:100%;min-width:0;flex:none;}
+ body[data-mode="sailing"] #sailingEncounterDrawer #horizonStrip {flex-direction:column;}
+ body[data-mode="sailing"] .chart {min-height:0;height:100%;}
+ body[data-mode="sailing"] #water {min-height:0;flex:1;}
+}
