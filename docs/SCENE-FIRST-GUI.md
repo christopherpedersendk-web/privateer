@@ -30,3 +30,14 @@ Run npm test and npm ci / npx playwright install chromium / npm run test:e2e. Th
 5. Independent UX review: compare task completion steps, scroll distances, canvas area, interaction accessibility, normal gameplay and regression results against main.
 
 No deployment, merge, or release approval is implied.
+
+## Phase 2 — harbour service navigation and market simplification (2026-12-08)
+
+- Add the illustrated Harbour overview with direct Market, Shipyard, Crew, Tavern, Admiralty and Chart destinations using existing assets and tab handlers.
+- Preserve the existing default Market and four primary ledger destinations for compatibility during this iteration. Harbour overview is available in one click from each docked workspace; making it the default arrival screen is a follow-up UX decision.
+- Remove redundant static harbour and service artwork from active service workspaces; retain the artwork in the hub.
+- Put market transactions first, keep single/bulk buy/sell visible, and disclose custom quantities on demand. Existing transaction and pricing functions are unchanged.
+- Move the commissioned ship's ordinary maintenance panel into Shipyard alongside brig configuration; retain the existing combined voyage preparation shortcut. Redirect the critical hull warning and market repair link to Shipyard.
+- Fix phase 1 CI findings: restore mobile port hit-area minimum to 36px, restore mobile combat canvas minimum, and reset voyage detail disclosure to collapsed on restart.
+
+Phase 1 CI (run 48068465419): Node unit/simulation and baseline job passed; Playwright 132 passed, 3 failed. The failures were the detail-collapse reset, mobile port hit area and mobile combat canvas size. Corrections are committed; the revised branch must pass a new complete CI run before merge. Added harbour navigation, state preservation and market disclosure coverage, and retained the actual repair/quantity transaction assertions under the new layout. No new release or deployment is authorised by this document.
