@@ -25,3 +25,8 @@ Arrow left/right steer, up/down raise/lower sails, and space fires. Touch contro
 ## Review evidence
 
 See `docs/BASELINE.md`, `docs/RELEASE-CANDIDATE.md` and `docs/test-results.txt`. Soundtrack provenance and licences are in `dist/music/CREDITS.md` and linked from in-game Credits.
+
+
+## Next development milestones
+
+All contributors should follow the [Living World & Exploration roadmap](docs/LIVING-WORLD-ROADMAP.md) for P0/P1 priorities, dependencies, architectural contracts and release gates. Preserve the scene-first GUI baseline; develop gameplay changes in separate reviewed PRs.
