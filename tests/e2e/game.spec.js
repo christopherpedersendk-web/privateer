@@ -1246,7 +1246,10 @@ test('scene-first harbour, sailing, combat and prize screens retain their essent
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   const body=page.locator('body'),orders=page.locator('#orders'),canvas=page.locator('#sea');
   await expect(body).toHaveAttribute('data-mode','port');
   await expect(page.locator('#panel')).toBeVisible();
@@ -1299,7 +1302,10 @@ test('GUI harbour overview gives direct access to six services without changing 
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   const panel=page.locator('#panel'),home=page.locator('#orders [data-tab=HarbourHome]');
   const state=()=>page.evaluate(()=>({cash:s.cash,day:s.day,cargo:s.cargo.slice(),layout:{...s.brig.layout},p:s.p}));
@@ -1335,7 +1341,10 @@ test('visual brig workshop previews module changes, auto-balances and commits on
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();
   const panel=page.locator('#panel'),workshop=panel.locator('.brig-workshop'),action=name=>panel.locator('[data-action="'+name+'"]');
   const snapshot=()=>page.evaluate(()=>({brig:JSON.stringify(s.brig),cash:s.cash,day:s.day,crew:s.crew,ammo:s.ammo.slice()}));
@@ -1378,7 +1387,10 @@ test('sailing priority actions and live contact distances remain available with 
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   await page.locator('[data-action=free]').click();
   await page.evaluate(()=>{paused=true;render();});
@@ -1416,7 +1428,10 @@ test('tactical combat console exposes live firing solution, reload and enemy bro
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   await page.locator('[data-action=free]').click();
   await page.evaluate(()=>{
@@ -1543,7 +1558,10 @@ test('campaign overview uses real harbour and national progress and opens operat
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.locator('#newGame').click();
+  const shipName='GUI test '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
   await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
   await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
   const panel=page.locator('#panel'),overview=panel.locator('[aria-label="Campaign overview"]');
   const before=await page.evaluate(()=>({cash:s.cash,day:s.day,crew:s.crew,cargo:s.cargo.slice(),port:s.p,warMap:JSON.stringify(s.warMap.ports)}));
@@ -1573,6 +1591,69 @@ test('campaign overview uses real harbour and national progress and opens operat
   await page.locator('#sceneCampaignProgress [data-action=f4-campaign]').click();
   await expect(page.locator('body')).toHaveClass(/ledger-open/);
   await expect(overview).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('stabilization: harbour hub is the default, priority controls survive crowded encounters and receipts are compact',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:360,height:740}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  const shipName='Stabilization '+viewport.width;
+  await page.locator('#brigName').fill(shipName);
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect.poll(()=>page.evaluate(()=>s.commission?.shipName)).toBe(shipName);
+  const body=page.locator('body'),panel=page.locator('#panel'),orders=page.locator('#orders'),canvas=page.locator('#sea');
+  await expect(body).toHaveAttribute('data-port-workspace','home');
+  await expect(panel.locator('.harbour-service')).toHaveCount(6);
+  await page.screenshot({path:testInfo.outputPath('stabilized-harbour-'+viewport.width+'.png')});
+  await panel.locator('.harbour-service[data-tab=Market]').click();
+  await expect(panel.locator('.market-table')).toBeVisible();
+  await page.reload();
+  await expect(body).toHaveAttribute('data-port-workspace','home');
+  await orders.locator('[data-action=free]').click();
+  await page.evaluate(()=>{
+    paused=true; s.voyage.stopped=true; Object.assign(s.voyage,at(DENMARK.ports[0])); s.rigging=45;
+    for(const c of s.traffic)c.cooldown=100;
+    let i=0;
+    for(const c of s.traffic.filter(c=>c.kind==='British merchant'||c.kind==='Neutral merchant').slice(0,4)){
+      Object.assign(c,{x:s.voyage.x+15+i*8,y:s.voyage.y,cooldown:0,chasing:false});i++;
+    }
+    render();sailTraffic(0);updateSailingHud();
+  });
+  const priority=orders.locator('.sailing-priority'),scroll=orders.locator('.sailing-secondary-scroll');
+  const dock=priority.locator('[data-action=dock]'),repair=priority.locator('[data-action=fieldRiggingCrew]');
+  await expect(dock).toBeEnabled();await expect(repair).toBeEnabled();
+  expect(await scroll.locator('.sailing-contact').count()).toBeGreaterThanOrEqual(2);
+  const before=await canvas.boundingBox(),priorityBefore=await priority.boundingBox();
+  await scroll.evaluate(n=>n.scrollTop=n.scrollHeight);
+  const priorityAfter=await priority.boundingBox(),after=await canvas.boundingBox();
+  expect(priorityAfter).toEqual(priorityBefore);
+  expect(after).toEqual(before);
+  for(const action of [dock,repair]){
+    const rect=await action.boundingBox();
+    expect(rect.y).toBeGreaterThanOrEqual(priorityAfter.y-1);
+    expect(rect.y+rect.height).toBeLessThanOrEqual(priorityAfter.y+priorityAfter.height+1);
+  }
+  await scroll.evaluate(n=>n.scrollTop=0);
+  await page.screenshot({path:testInfo.outputPath('stabilized-crowded-sailing-'+viewport.width+'.png')});
+  await page.evaluate(()=>{setCommandReport('Engagement report','Prize dispatched.',[['Captain captured','Captain Finch · aboard'],['Book recovered','Soundings Atlas · value 75 rdl.'],['Estimated prize value','200 rdl. · payment not yet received']]);render();});
+  const report=page.locator('#commandReport');
+  await expect(report.locator('.receipt-headlines')).toContainText('Captain Finch');
+  await expect(report.locator('.receipt-headlines')).toContainText('Soundings Atlas');
+  await expect(report.locator('#receiptDetails')).not.toHaveAttribute('open','');
+  await report.locator('#receiptDetails summary').click();
+  await expect(report.locator('#receiptDetails')).toHaveAttribute('open','');
+  await expect(report.locator('#receiptDetails')).toContainText('payment not yet received');
+  await report.locator('#receiptDetails summary').click();
+  await page.screenshot({path:testInfo.outputPath('stabilized-receipt-'+viewport.width+'.png')});
+  await report.locator('[data-action=dismissCommandReport]').click();
+  await expect(report).toBeHidden();
+  // Fixture only for the arrival transition; normal berthing is covered by the existing voyage tests.
+  await page.evaluate(()=>arrive(0));
+  await expect(body).toHaveAttribute('data-port-workspace','home');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
  }
 });
