@@ -707,7 +707,7 @@ test('merchant liberates Helsingør and expands the same brig through normal con
   await page.locator('#newGame').click();
   await page.locator('#brigName').fill('Øresund Star');
   await page.locator('#restartDialog button[value=restart]').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('acceptHelsingorDispatch').click();
   await page.getByRole('button',{name:'Harbour',exact:true}).click();
   for (let i = 0; i < 10; i++) await action('work').click();
@@ -975,7 +975,7 @@ test('Release E recovered fleet can commission a 160-SSU hull and conclude the c
   await page.getByRole('button', { name: 'Ship', exact: true }).click();
   await action('brig-expand').click();
   await expect(page.locator('#panel')).toContainText('100/160 SSU allocated');
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('acceptFinalColours').click();
   await expect(page.locator('#panel')).toContainText('Carry the final Admiralty colours');
   await page.locator('#dest').selectOption('2');
@@ -1053,7 +1053,7 @@ test('F1 charter may take one mission while captain carries the other',async({pa
   await page.locator('#restartDialog button[value=restart]').click();
   const action=name=>page.locator('[data-action="'+name+'"]');
   await action('f4-accept-gold').click();
-  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
   await action('opening-delegate-gold-charter').click();
   await expect(page.locator('#status [data-gauge=hold]')).toContainText('0/32');
   await expect(page.locator('#status [data-gauge=purse]')).toContainText('150');
@@ -1068,7 +1068,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await page.locator('#restartDialog button[value=restart]').click();
  const action=name=>page.locator('[data-action="'+name+'"]');
  for(let i=0;i<6;i++)await action('work').click();
- await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  await action('living-reports').click();
  const panel=page.locator('#panel');
  await expect(panel).toContainText('Rebuild the coastal landing');
@@ -1077,7 +1077,7 @@ test('F1 missed opening offers leave recoverable regional missions and local cam
  await expect(page.locator('#dest')).toHaveValue('2');
  await expect(panel).toContainText('55 rdl. contribution');
  await page.reload();
- await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  await expect(panel).toContainText('Accepted');
 });
 
@@ -1091,8 +1091,8 @@ test('F2 officer candidates show contrasting traits and require an installed cab
 
 test('F2 Admiralty reports actual charter assignment after reload',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Start commission'}).click();await page.locator('#restartDialog button[value=restart]').click();
- await page.locator('[data-action="f4-accept-gold"]').click();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
- await page.reload();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+ await page.locator('[data-action="f4-accept-gold"]').click();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();await page.locator('[data-action="opening-delegate-gold-charter"]').click();
+ await page.reload();await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();await page.locator('#panel [data-tab=Crown]').click();
  const assignments=page.locator('section[aria-label="Allied transport assignments"]').first();
  await expect(assignments).toContainText('Chartered merchant');await expect(assignments).toContainText('Aarhus');await expect(assignments).toContainText('expected day 5');
 });
@@ -1523,4 +1523,44 @@ test('scuttle receipt reports actual salvage and cannot resolve the same encount
  await expect(page.locator('#commandReport')).toContainText('Hull salvaged');
  await page.evaluate(()=>resolvePrize('scuttle'));
  expect(await page.evaluate(()=>({hull:s.hull,rigging:s.rigging,crew:s.crew,cash:s.cash,prizes:s.prizes.length}))).toEqual({hull:after.hull,rigging:after.rigging,crew:after.crew,cash:after.cash,prizes:after.prizes});
+});
+
+
+test('campaign overview uses real harbour and national progress and opens operational destinations',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+  const panel=page.locator('#panel'),overview=panel.locator('[aria-label="Campaign overview"]');
+  const before=await page.evaluate(()=>({cash:s.cash,day:s.day,crew:s.crew,cargo:s.cargo.slice(),port:s.p,warMap:JSON.stringify(s.warMap.ports)}));
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await expect(overview).toBeVisible();
+  await expect(overview.locator('.campaign-harbour')).toHaveCount(6);
+  await expect(overview.locator('.campaign-steps li')).toHaveCount(5);
+  await expect(overview.locator('[data-step-state=next]')).toHaveCount(1);
+  await expect(overview.locator('.campaign-priorities article')).toHaveCount(2);
+  await expect(overview.getByRole('meter',{name:'Harbours liberated',exact:true})).toHaveAttribute('value','0');
+  await expect(overview.locator('#campaign-ratings-1')).not.toHaveAttribute('open','');
+  await overview.locator('#campaign-ratings-1 summary').click();
+  await expect(overview.locator('#campaign-ratings-1 meter')).toHaveCount(4);
+  await page.screenshot({path:testInfo.outputPath('campaign-dashboard-'+viewport.width+'.png')});
+  await overview.locator('[data-action=f4-track-2]').click();
+  await expect(panel.locator('[aria-label="Harbour goals"]')).toContainText('Aarhus');
+  expect(await page.evaluate(()=>s.trackedHarbour)).toBe(2);
+  await page.locator('.command-nav').getByRole('button',{name:'Campaign',exact:true}).click();
+  await expect(overview.locator('[data-port="2"]')).toHaveAttribute('data-tracked','true');
+  await panel.locator('[data-tab=Crown]').click();
+  await expect(panel.locator('[aria-label="Regional opportunities"]')).toBeVisible();
+  await expect(overview).toHaveCount(0);
+  expect(await page.evaluate(()=>({cash:s.cash,day:s.day,crew:s.crew,cargo:s.cargo.slice(),port:s.p,warMap:JSON.stringify(s.warMap.ports)}))).toEqual(before);
+  await page.locator('#orders [data-action=free]').click();
+  await page.evaluate(()=>{paused=true;render();});
+  await page.locator('#sceneCampaignProgress summary').click();
+  await page.locator('#sceneCampaignProgress [data-action=f4-campaign]').click();
+  await expect(page.locator('body')).toHaveClass(/ledger-open/);
+  await expect(overview).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
 });
