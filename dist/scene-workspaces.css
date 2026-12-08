@@ -457,3 +457,45 @@ body[data-commissioned="true"][data-mode="sailing"] .sailing-contact .contact-op
   }
   body[data-commissioned="true"][data-mode="sailing"] .orders-toggle {min-height:30px;font-size:.72rem;}
 }
+
+/* Outcome notifications should not compete with the map or the active service. */
+body[data-commissioned="true"] #commandReport:has(.compact-receipt) {max-height:14dvh;}
+body[data-commissioned="true"] #commandReport:has(.compact-receipt details[open]) {max-height:27dvh;}
+.compact-receipt .report-heading {gap:4px;}
+.compact-receipt .report-heading h3 {font-size:.88rem;margin:0;}
+.compact-receipt .report-heading button {min-height:32px;font-size:.73rem;}
+.compact-receipt .receipt-summary {font-size:.78rem;margin:0;}
+.receipt-headlines {display:flex;gap:4px 10px;overflow-x:auto;font-size:.75rem;white-space:nowrap;min-width:0;}
+.receipt-headlines>span {flex:none;}
+.receipt-actions {display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;}
+.receipt-actions>button {min-height:32px;font-size:.75rem;}
+.receipt-actions details {flex:1 1 8rem;min-width:0;}
+.receipt-actions details[open] {flex-basis:100%;}
+.receipt-actions summary {cursor:pointer;font-size:.78rem;}
+@media(max-width:700px) {
+  body[data-commissioned="true"][data-mode="port"]:is([data-port-workspace="home"],[data-port-workspace="service"]) #orders {
+    grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;
+  }
+  body[data-commissioned="true"][data-mode="port"][data-port-workspace="home"] .harbour-command {display:none;}
+  body[data-commissioned="true"][data-mode="port"][data-port-workspace="service"] .harbour-command {
+    grid-column:1;grid-row:auto;
+  }
+  body[data-commissioned="true"][data-mode="port"][data-port-workspace="service"] .harbour-home-link {
+    grid-column:2;grid-row:auto;font-size:.72rem;padding:3px 6px;
+  }
+  body[data-commissioned="true"][data-mode="port"]:is([data-port-workspace="home"],[data-port-workspace="service"]) .port-meta {display:none;}
+  body[data-commissioned="true"][data-mode="port"]:is([data-port-workspace="home"],[data-port-workspace="service"]) .port-actions {grid-template-columns:repeat(3,minmax(0,1fr));}
+  body[data-commissioned="true"][data-mode="port"] #tabs {padding:3px;gap:3px;}
+  body[data-commissioned="true"][data-mode="port"] #panel {padding:.4rem;}
+  body[data-commissioned="true"][data-mode="port"] .harbour-service img {height:52px;}
+  body[data-commissioned="true"][data-mode="port"] .harbour-hero img {height:84px;}
+  body[data-commissioned="true"][data-mode="port"] .harbour-hero {min-height:84px;}
+  body[data-commissioned="true"] #commandReport:has(.compact-receipt) {max-height:17dvh;}
+  body[data-commissioned="true"] #commandReport:has(.compact-receipt details[open]) {max-height:28dvh;}
+}
+@media(min-width:361px) and (max-width:440px) {
+  body[data-commissioned="true"][data-mode="port"] header {grid-template-columns:minmax(0,1fr) auto auto;}
+  body[data-commissioned="true"][data-mode="port"] header b {grid-column:1;grid-row:1;font-size:14px;white-space:normal;}
+  body[data-commissioned="true"][data-mode="port"] header #settingsToggle {grid-column:2;grid-row:1;}
+  body[data-commissioned="true"][data-mode="port"] header #newGame {grid-column:3;grid-row:1;}
+}
