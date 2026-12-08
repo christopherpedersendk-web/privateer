@@ -116,10 +116,14 @@ function brigPanel(away){
   const capability=(label,value,max)=>'<div><span>'+label+'</span><meter aria-label="'+label+'" min="0" max="'+Math.max(max,value,1)+'" value="'+value+'">'+value+'</meter><strong>'+value+'</strong></div>';
   const roleOptions=Object.entries({merchant:'Merchant',blockadeRunner:'Blockade runner',privateer:'Privateer'});
   const selectedRole=roleOptions.find(([key])=>Object.keys(refitModules).every(k=>s.brig.layout[k]===ShipLayoutRules.preset(key)[k]))?.[1]??'Custom';
+    const confirmation='<div class="workshop-confirmation"><p class="refit-status" role="status">'+commandText(preview)+(away?' Refitting requires a harbour.':s.cash<fee?' Insufficient funds for this refit.':'')+'</p>'+
+    '<p class="refit-space" aria-live="polite">'+(refitAdjustment?commandText(refitAdjustment):'Auto-balance '+(refitAuto?'on':'off')+' · reserve: '+refitModules[refitReserve])+'</p>'+
+    '<div class="workshop-commit"><strong>'+fee+' rdl. · '+days+' days</strong>'+
+    act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee,'btn-primary')+'</div></div>';
   const workshop= '<section class="brig-workshop" aria-label="Interactive brig workshop"><h3>Brig workshop</h3>'+
     '<div class="workshop-allocation'+(free<0?' over-capacity':'')+'"><strong>'+allocated+'/'+current.total+' SSU</strong>'+
     '<meter aria-label="Allocated ship space" min="0" max="'+Math.max(current.total,allocated,1)+'" value="'+allocated+'">'+allocated+'</meter>'+
-    '<span>'+(free>=0?free+' free':(-free)+' over capacity')+'</span></div>'+schematic+
+    '<span>'+(free>=0?free+' free':(-free)+' over capacity')+'</span></div>'+confirmation+schematic+
     '<div class="workshop-module-grid">'+Object.entries(refitModules).map(([key,label])=>workshopModuleCard(key,label,proposed,current.total)).join('')+'</div></section>';
   const advanced='<h3>Space allocation settings</h3>'+refitSettings()+
     '<div class="workshop-locks">'+Object.entries(refitModules).map(([key,label])=>act('brig-lock-'+key,(refitLocks.has(key)?'Unlock ':'Lock ')+label,false,refitLocks.has(key)?'active':'')).join('')+'</div>'+
@@ -130,10 +134,7 @@ function brigPanel(away){
     '<section class="ship-role" aria-label="Ship role and capabilities"><h3>Current role: '+selectedRole+'</h3><div class="ship-capabilities">'+
     capability('Cargo crates',current.capacity.cargo,current.total)+capability('Mounted guns',s.brig.layout.guns,24)+capability('Crew capacity',current.capacity.crew,60)+capability('Sailing performance',Math.round(100*sailingFitFactor(s.brig.layout.guns,s.brig.layout.sailingFit)),115)+'</div>'+
     '<p>Choose a role to preview a new configuration. Nothing changes until confirmed.</p><div class="role-options">'+roleOptions.map(([key,label])=>act('brig-preset-'+key,'Preview '+label.toLowerCase(),false,'btn-secondary')).join('')+'</div></section>'+
-    workshop+'<div class="workshop-confirmation"><p class="refit-status" role="status">'+commandText(preview)+(away?' Refitting requires a harbour.':s.cash<fee?' Insufficient funds for this refit.':'')+'</p>'+
-    '<p class="refit-space" aria-live="polite">'+(refitAdjustment?commandText(refitAdjustment):'Auto-balance '+(refitAuto?'on':'off')+' · reserve: '+refitModules[refitReserve])+'</p>'+
-    (fee?comparison:'')+'<div class="workshop-commit"><strong>'+fee+' rdl. · '+days+' days</strong>'+
-    act('brig-reset','Reset proposal',!fee)+act('brig-confirm','Confirm refit',away||!report.ok||!fee||s.cash<fee,'btn-primary')+'</div></div>'+
+    workshop+(fee?'<div class="workshop-comparison">'+comparison+'</div>':'')+
     f4Details('Advanced allocation, locks and unloading',advanced,'f4-advanced-refit')+
     '<h3>Hull expansion</h3><p>'+expansionNote+'</p>'+
     (expansion?'<p>'+expansion.space+' SSU after reconstruction. '+expansion.cash+' rdl., '+expansion.timber+' timber crates and '+expansion.days+' days.</p>'+act('brig-expand','Commission expansion',away||!expansion.affordable):'');
