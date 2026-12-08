@@ -432,7 +432,7 @@ function oceanAction(a){
 }
 document.addEventListener('change',e=>{if(e.target.id==='load'){selected=+e.target.value;s.selectedShot=selected;render()}});
 function steerChart(t){if(paused)return;if(s.fogEncounter){s.fogEncounter.target={x:Math.max(20,Math.min(880,t.x)),y:Math.max(20,Math.min(610,t.y))};return;}if(s.smuggle){s.smuggle.target=t;return}
-  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;if(s.brig&&Object.hasOwn(harbourProfiles,i))s.trackedHarbour=i;if(s.warMap)expeditionBook().destination=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
+  if(s.harbour){s.harbour.target=t;return}if(s.fight){s.fight.closing=false;delete s.fight.intent;delete s.fight.disengaging;s.fight.player.target=t;return}if(!s.voyage){let i=DENMARK.ports.map((p,i)=>({i,d:gap(at(p),t)})).sort((a,b)=>a.d-b.d).find(p=>p.d<18/camera.scale)?.i;if(i>=0&&i!==s.p){dest=i;if(s.brig&&Object.hasOwn(harbourProfiles,i))s.trackedHarbour=i;if(s.warMap)expeditionBook().destination=i;render()}return}if(!water(t.x,t.y)){notify('Choose a point on the water.');return}delete s.voyage.shadow;s.voyage.auto=false;s.voyage.route=[t];notify('Steering to your waypoint.')}
 function sailingShortcut(key){
   if(s.fogEncounter)return;
   if(key==='d'){
@@ -1158,6 +1158,7 @@ function draw(){
     ctx.translate((Math.random()-.5)*mag,(Math.random()-.5)*mag);
   }
   battleWater();
+  ctx.save();const bc=battleCamera(f);ctx.scale(bc.scale,bc.scale);ctx.translate(-bc.x,-bc.y);
   let p=f.player;
   // Range-accurate broadside arc preview (BALANCE.shotRange[selected], ±0.34 rad)
   if(!f.surrender){
@@ -1339,8 +1340,10 @@ function draw(){
   }
   for(let o of flashes){ctx.fillStyle=o.raking?'#fff07c':'#ffce70';ctx.beginPath();ctx.arc(o.x,o.y,4+o.t*34,0,Math.PI*2);ctx.fill()}
   for(const c of callouts){ctx.save();ctx.globalAlpha=Math.min(1,c.t/c.max*1.4);ctx.textAlign='center';ctx.font='bold 16px Georgia';ctx.fillStyle='#ffe878';ctx.strokeStyle='#3a2410';ctx.lineWidth=3;ctx.strokeText(c.text,c.x,c.y);ctx.fillText(c.text,c.x,c.y);ctx.restore();}
+  ctx.restore();
   drawWeatherOverlay(W,H);
   drawWindCompass(W-56,56,40);
+  if(!f.surrender){ctx.save();ctx.fillStyle='rgba(12,28,30,.85)';ctx.fillRect(12,12,240,40);ctx.fillStyle='#fff4d8';ctx.font='bold 14px Georgia';ctx.fillText('Separation: '+Math.round(gap(f.player,f.enemy))+' / '+BattleEscapeRules.distance+' yd',20,29);ctx.font='12px Georgia';ctx.fillText(f.escapeTime>0?'Breaking contact: '+f.escapeTime.toFixed(1)+' / 3 s':f.retreating?'Enemy attempting escape':'Open water · no fixed boundary',20,44);ctx.restore();}
   if(paused)drawPauseOverlay(W,H);
   ctx.restore();
 }
