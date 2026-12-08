@@ -55,6 +55,8 @@ function campaignPanel(name,away){
 }
 
 function campaignAction(a){
+  if(a.startsWith('fog-start-')){startFog(s.traffic.find(c=>c.id===Number(a.slice(10))));return true;}
+  if(s.fogEncounter){if(a==='fog-withdraw'){finishFog(s.fogEncounter.mode==='evade'?'caught':'withdrawn');return true;}return false;}
   if(discoveryAction(a)||openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
@@ -280,6 +282,83 @@ function updateShadowCourse(voyage){
   voyage.route=canFollow?[trailing]:[];
   voyage.stopped=!canFollow;
 }
+// Fog encounter uses a local tactical plane; the real voyage position is retained.
+// Saved contact snapshot allows a combat transition even after traffic regeneration.
+const FogRules=Object.freeze({
+ duration:24, width:900,height:630,
+ hydrate(raw){
+  if(!raw||!['hunt','evade'].includes(raw.mode)||!raw.contact||!Number.isSafeInteger(raw.contact.id))return null;
+  const kind=raw.contact.kind;
+  if(raw.mode==='hunt'?kind!=='British merchant':!['British warship','British privateer'].includes(kind))return null;
+  const n=(v,d,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):d;
+  const point=(p,x,y)=>({x:n(p?.x,x,20,880),y:n(p?.y,y,20,610),angle:n(p?.angle,0,-1e6,1e6)});
+  const contact={id:raw.contact.id,name:String(raw.contact.name||kind).slice(0,100),kind,home:Number.isInteger(raw.contact.home)?raw.contact.home:null,cargo:[0,1,2,3].map(i=>n(raw.contact.cargo?.[i],0,0,100))};
+  return {mode:raw.mode,contact,player:point(raw.player,240,315),enemy:point(raw.enemy,600,315),remaining:n(raw.remaining,24,0,24),lost:n(raw.lost,0,0,8),collision:n(raw.collision,0,0,2),signal:n(raw.signal,0,0,360),pulse:n(raw.pulse,0,0,3),target:raw.target?point(raw.target,240,315):null,hazards:(Array.isArray(raw.hazards)?raw.hazards:[]).slice(0,7).map(p=>({...point(p,450,315),r:n(p.r,20,12,40)}))};
+ }
+});
+function fogAvailable(c){
+ return !!(s.brig&&s.voyage&&!s.fogEncounter&&!s.fight&&!s.harbour&&!s.smuggle&&c&&!c.cooldown&&!campaignPatrolUnavailable(c)&&gap(c,s.voyage)<65&&clearLine(s.voyage,c)&&(localWeather(s.voyage).visMult??1)<.85&&['British merchant','British privateer','British warship'].includes(c.kind));
+}
+function startFog(c){
+ if(paused||!fogAvailable(c))return false;
+ const mode=c.kind==='British merchant'?'hunt':'evade';
+ const hazards=Array.from({length:6},(_,i)=>({x:330+(i%3)*115+(random()-.5)*40,y:110+Math.floor(i/3)*350+(random()-.5)*50,r:18+random()*14}));
+ s.fogEncounter=FogRules.hydrate({mode,contact:c,player:{x:240,y:315,angle:0},enemy:{x:mode==='hunt'?620:90,y:315,angle:0},hazards,remaining:24,pulse:0});
+ s.voyage.route=[];s.voyage.auto=false;s.voyage.stopped=true;delete s.voyage.shadow;
+ sailingClockRate=1;keys.clear();record(mode==='hunt'?'Entered fog to hunt a merchant.':'Entered fog to evade a patrol.');return true;
+}
+function fogRadius(){return 105*(1+Math.min(.4,Math.max(0,instrumentBonus('lookout'))));}
+function finishFog(outcome){
+ const f=s.fogEncounter;if(!f)return;
+ delete s.fogEncounter;keys.clear();
+ const c=s.traffic.find(c=>c.id===f.contact.id&&c.kind===f.contact.kind)||f.contact;
+ const combat=outcome==='intercept'||outcome==='caught';
+ if(combat){engage(c);return;}
+ c.cooldown=Math.max(c.cooldown||0,25);c.chasing=false;delete c.lastSighting;c.searchRemaining=0;
+ const msg=outcome==='escaped'?'Patrol evaded in the fog.':outcome==='lost'?'Merchant disappeared into the fog.':'Fog encounter abandoned.';
+ record(msg);notify(msg);setCommandReport('Fog encounter',msg,[['Outcome',outcome],['Hull',Math.round(s.hull)+' points']]);render();
+}
+function fogStep(dt){
+ const f=s.fogEncounter;if(!f||dt<=0)return;
+ f.remaining=Math.max(0,f.remaining-dt);f.collision=Math.max(0,f.collision-dt);f.pulse-=dt;
+ if(keys.has('ArrowLeft')){f.player.angle-=2*dt;f.target=null;}
+ if(keys.has('ArrowRight')){f.player.angle+=2*dt;f.target=null;}
+ if(f.target)f.player.angle=bearing(f.player,f.target);
+ const speed=75*s.speed*(s.rigging/100)*(1+Math.min(.3,Math.max(0,officerBonus('navigator'))));
+ const step=Math.min(speed*dt,f.target?gap(f.player,f.target):Infinity);
+ const p={x:Math.max(20,Math.min(880,f.player.x+Math.cos(f.player.angle)*step)),y:Math.max(20,Math.min(610,f.player.y+Math.sin(f.player.angle)*step))};
+ if(f.hazards.some(h=>gap(h,p)<h.r+9)){
+  if(!f.collision){s.hull=Math.max(1,s.hull-4);f.collision=2;notify('Debris or reef struck · 4 hull damage. Turn away.');}
+ }else Object.assign(f.player,p);
+ if(f.target&&gap(f.player,f.target)<3)f.target=null;
+ const d=gap(f.player,f.enemy),detect=150*(.55+.45*s.speed);
+ if(f.mode==='hunt'){
+  if(d<detect)f.enemy.angle=bearing(f.player,f.enemy);
+ }else if(d<detect){f.enemy.angle=bearing(f.enemy,f.player);f.lost=0;}
+ else f.lost=Math.min(8,f.lost+dt);
+ const es=f.mode==='hunt'?31:49;
+ const ep={x:Math.max(20,Math.min(880,f.enemy.x+Math.cos(f.enemy.angle)*es*dt)),y:Math.max(20,Math.min(610,f.enemy.y+Math.sin(f.enemy.angle)*es*dt))};
+ if(f.hazards.some(h=>gap(h,ep)<h.r+8))f.enemy.angle+=Math.PI/2;else Object.assign(f.enemy,ep);
+ if(f.pulse<=0){f.pulse=3;f.signal=(Math.round(bearing(f.player,f.enemy)*180/Math.PI/45)*45+360)%360;}
+ if(gap(f.player,f.enemy)<30){finishFog(f.mode==='hunt'?'intercept':'caught');return;}
+ if(f.mode==='evade'&&f.lost>=8){finishFog('escaped');return;}
+ if(f.remaining<=0)finishFog(f.mode==='hunt'?'lost':'caught');
+}
+function fogHud(){
+ const f=s.fogEncounter;if(!f)return;
+ const node=el('fogReadout');
+ if(node)node.textContent=Math.ceil(f.remaining)+'s · '+(f.pulse>2?'Sound: '+['E','SE','S','SW','W','NW','N','NE'][Math.round(f.signal/45)%8]:'Listen…')+(f.mode==='evade'?' · Unseen '+Math.floor(f.lost)+'/8s':'');
+}
+function drawFog(){
+ const f=s.fogEncounter;if(!f)return;
+ ctx.fillStyle='#536b72';ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.beginPath();ctx.arc(f.player.x,f.player.y,fogRadius(),0,Math.PI*2);ctx.clip();
+ ctx.fillStyle='#315b63';ctx.fillRect(0,0,W,H);
+ for(const h of f.hazards){ctx.fillStyle='#807c68';ctx.beginPath();ctx.arc(h.x,h.y,h.r,0,Math.PI*2);ctx.fill();}
+ ship(f.enemy,true,1,{kind:f.contact.kind,speed:1});
+ ctx.restore();ship(f.player,false,1,{speed:s.speed});
+ ctx.strokeStyle='#c1d5d4';ctx.beginPath();ctx.arc(f.player.x,f.player.y,fogRadius(),0,Math.PI*2);ctx.stroke();
+}
 function campaignContactActions(contact){
   if(!s.warMap)return '';
   const risk=contact.kind==='Neutral merchant'?'Neutral · lawful hail':
@@ -288,7 +367,7 @@ function campaignContactActions(contact){
       (regionalCommanders[contact.home]?' · '+regionalCommanders[contact.home]:'');
   return '<div class="contact-options"><small>'+risk+'</small>'+
     act('contact-shadow-'+contact.id,'Shadow '+contact.name,false,'btn-secondary')+
-    act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+'</div>';
+    act('contact-avoid-'+contact.id,'Avoid '+contact.name,false,'btn-secondary')+(fogAvailable(contact)?act('fog-start-'+contact.id,contact.kind==='British merchant'?'Hunt in fog':'Evade in fog',false,'btn-secondary'):'')+'</div>';
 }
 // The Øresund–Aarhus shipping lane stays contested even after Danish patrols return.
 const aarhusPatrolLane=DENMARK.lanes[0][2];
