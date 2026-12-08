@@ -1657,3 +1657,27 @@ test('stabilization: harbour hub is the default, priority controls survive crowd
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
  }
 });
+
+
+test('combat redraw clears previous frames, including after camera movement and shake',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>{
+   travel(false);engage({id:9904,name:'Render regression',kind:'British warship'});
+   paused=true;shakeTime=0;draw();
+ });
+ const result=await page.evaluate(()=>{
+   const pixels=()=>Array.from(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+   const originalRandom=Math.random;
+   Math.random=()=>.75;
+   try{
+     shakeTime=.18;
+     draw();
+     const before=pixels();
+     draw();
+     const after=pixels();
+     return {same:before.every((x,i)=>x===after[i]),opaque:after.every((x,i)=>i%4!==3||x===255)};
+   }finally{Math.random=originalRandom;shakeTime=0;}
+ });
+ expect(result.opaque).toBe(true);
+ expect(result.same).toBe(true);
+});
