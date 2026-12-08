@@ -10,6 +10,31 @@ permissions:
   contents: read
 
 jobs:
+  review-source:
+    name: Exact source snapshot for independent review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Archive tracked repository source
+        run: |
+          git rev-parse HEAD > REVIEW-COMMIT.txt
+          git archive --format=zip --output=review-source.zip HEAD
+
+      - name: Upload source and commit reference
+        uses: actions/upload-artifact@v7
+        with:
+          name: review-source
+          path: |
+            review-source.zip
+            REVIEW-COMMIT.txt
+          retention-days: 7
+
   unit-tests:
     name: Node unit & simulation tests
     runs-on: ubuntu-latest
@@ -54,3 +79,12 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+      - name: Upload browser review screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-review-screenshots
+          path: test-results/**/*.png
+          if-no-files-found: warn
+          retention-days: 7
