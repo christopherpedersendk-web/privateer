@@ -57,7 +57,7 @@ restartDialog.addEventListener('close',()=>{
   if(GameAudio.setSeaAmbience)GameAudio.setSeaAmbience(0,'breeze');
   tip='';
   camera.follow=true;
-  camera.zoom=1.25;
+  camera.zoom=navigationZoom;
   document.body.classList.remove('ledger-open');
   el('ledgerToggle').textContent='Ledger';
   el('ledgerToggle').setAttribute('aria-expanded','false');
