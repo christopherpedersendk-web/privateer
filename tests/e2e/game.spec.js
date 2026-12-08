@@ -1202,8 +1202,9 @@ test('victory reveals actual captured captain and book immediately, and prize di
 test('F4 ship presets are visible and advanced refit is optional, crew and equipment share a workspace',async({page})=>{
  await page.goto('/');await page.locator('#newGame').click();await page.locator('#restartDialog button[value=restart]').click();await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();const panel=page.locator('#panel');
- await expect(panel.locator('[aria-label="Ship role and capabilities"]')).toBeVisible();await expect(panel.locator('[data-action=brig-preset-privateer]')).toBeVisible();await expect(panel.locator('[data-action=brig-more-guns]')).toBeHidden();
- await panel.locator('#f4-advanced-refit summary').click();await expect(panel.locator('[data-action=brig-more-guns]')).toBeVisible();
+ await expect(panel.locator('[aria-label="Ship role and capabilities"]')).toBeVisible();await expect(panel.locator('[data-action=brig-preset-privateer]')).toBeVisible();await expect(panel.locator('[data-action=brig-more-guns]')).toBeVisible();
+ await expect(panel.locator('[data-action=brig-auto]')).toBeHidden();
+ await panel.locator('#f4-advanced-refit summary').click();await expect(panel.locator('[data-action=brig-auto]')).toBeVisible();
  await panel.locator('[data-tab=Crew]').click();await expect(panel.locator('[aria-label="Personal equipment"]')).toBeVisible();await expect(panel.locator('#f4-officer-hiring summary')).toBeVisible();
 });
 test('F4 report next action opens existing workspace without altering funds, route or receipt',async({page})=>{
@@ -1314,6 +1315,49 @@ test('GUI harbour overview gives direct access to six services without changing 
    await expect(panel.locator('.harbour-service')).toHaveCount(6);
   }
   expect(await state()).toEqual(before);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
+ }
+});
+
+
+test('visual brig workshop previews module changes, auto-balances and commits only valid layouts',async({page},testInfo)=>{
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.locator('#newGame').click();
+  await page.locator('#restartDialog button[value=restart]').click();
+  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();
+  const panel=page.locator('#panel'),workshop=panel.locator('.brig-workshop'),action=name=>panel.locator('[data-action="'+name+'"]');
+  const snapshot=()=>page.evaluate(()=>({brig:JSON.stringify(s.brig),cash:s.cash,day:s.day,crew:s.crew,ammo:s.ammo.slice()}));
+  const before=await snapshot();
+  await expect(workshop.locator('.workshop-module')).toHaveCount(9);
+  await expect(workshop.locator('.workshop-allocation')).toContainText('100/100 SSU');
+  await expect(action('brig-confirm')).toBeDisabled();
+  await action('brig-more-guns').click();
+  await expect(workshop.locator('[data-module=guns]')).toContainText('10');
+  await expect(workshop.locator('[data-module=cargo]')).toContainText('28');
+  await expect(workshop.locator('.workshop-allocation')).toContainText('100/100 SSU');
+  await expect(panel.locator('.refit-space')).toContainText('Automatically freed 4 SSU');
+  await expect(workshop.locator('.brig-plan')).toHaveCount(2);
+  expect(await snapshot()).toEqual(before);
+  await expect(action('brig-confirm')).toBeEnabled();
+  await page.screenshot({path:testInfo.outputPath('brig-workshop-'+viewport.width+'.png')});
+  await action('brig-reset').click();
+  expect(await snapshot()).toEqual(before);
+  await action('brig-preset-blockadeRunner').click();
+  await expect(panel.locator('.refit-status')).toContainText('Unload or reassign excess crew');
+  await expect(action('brig-confirm')).toBeDisabled();
+  expect(await snapshot()).toEqual(before);
+  await action('brig-reset').click();
+  await action('brig-more-guns').click();
+  const quote=await page.evaluate(()=>({fee:currentRefit().fee,days:currentRefit().days,cash:s.cash,day:s.day}));
+  await action('brig-confirm').click();
+  expect(await page.evaluate(()=>({guns:s.brig.layout.guns,cargo:s.brig.layout.cargo,cash:s.cash,day:s.day}))).toEqual({guns:10,cargo:28,cash:quote.cash-quote.fee,day:quote.day+quote.days});
+  await expect(action('brig-confirm')).toBeDisabled();
+  await page.reload();
+  await page.locator('.command-nav').getByRole('button',{name:'Ship',exact:true}).click();
+  await expect(workshop.locator('[data-module=guns]')).toContainText('10');
+  await expect(workshop.locator('[data-module=cargo]')).toContainText('28');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);
  }
 });
