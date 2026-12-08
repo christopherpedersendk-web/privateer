@@ -65,3 +65,14 @@ Phase 2 run 48073754984: Node unit/simulation and baseline job passed when check
 Previous complete CI run 48074361124: Node tests passed; Playwright reported 135 passed, one flaky harbour test and one failed mobile ammunition-position test. The changes above address these findings but have not yet been verified by the new complete run.
 
 Added a desktop/mobile scenario checking visible harbour entry and encounter actions with voyage details collapsed, live distance, stable canvas bounds and transition into harbour approach. No new patrol/evasion gameplay or balance changes are included. Manual screenshot inspection and normal-player interaction remain required before release.
+
+## Phase 5 — tactical combat console (2026-12-08)
+
+- Place the reload/firing solution and four ammunition selectors above secondary ship condition and tactical details; maintain the existing action dispatchers and HUD identifiers.
+- Add live range, relative speed and enemy intent readings, including incoming broadside warning and countdown. Keep existing brace warning and cooldown.
+- Visually distinguish fire-ready and waiting states in the helm. Preserve existing firing guards and player feedback when firing is unavailable; the empty-ammunition button remains disabled.
+- Use the exact existing boarding speed threshold for the UI, rather than a rounded speed difference. Do not change damage, range, cooldowns, surrender or retreat rules.
+- Remove redundant prose repeating the ship bars; keep weather-gage and raking information.
+- Restore legacy positional contact counters while retaining contact-ID distance updates for the commissioned campaign.
+
+Previous CI run 48077560387: Node unit/simulation and baseline job passed; Playwright reported 137 passed, one failed (legacy contact counter). The compatibility correction is committed. The new tactical-console regression covers both desktop and mobile, ammunition bounds, firing readiness and reload, incoming chain-shot warning, pause and parley availability. The latest commit requires a complete CI run and visual review. No merge or deployment.
