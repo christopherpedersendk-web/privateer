@@ -53,8 +53,8 @@ ok;
 `);
 scenario('T07 sink, retreat, enemy escape and surrender resolve once',`
 travel(false);engage({id:501,name:'Test',kind:'British warship'});s.fight.h=0;battleStep(0);var ok=!s.fight&&s.prizes.length===0&&s.standing===0;
-engage({id:502,name:'Test',kind:'British warship'});s.fight.player.x=-1;battleStep(0);ok=ok&&!s.fight&&!!s.voyage;
-engage({id:503,name:'Test',kind:'British warship'});s.fight.h=20;s.fight.enemy.x=-5;battleStep(0);ok=ok&&!s.fight;
+engage({id:502,name:'Test',kind:'British warship'});s.fight.player.x=s.fight.enemy.x-700;s.fight.escapeTime=2.99;battleStep(.05);ok=ok&&!s.fight&&!!s.voyage;
+engage({id:503,name:'Test',kind:'British warship'});s.fight.h=20;s.fight.enemy.x=s.fight.player.x-700;s.fight.escapeTime=2.99;battleStep(.05);ok=ok&&!s.fight;
 engage({id:504,name:'Test',kind:'British warship'});s.fight.c=0;battleStep(0);ok&&s.fight.surrender&&s.dispatches.length===1;
 `);
 scenario('T08 capture crew guard, travel, loss, settlement idempotency across reload',`
@@ -381,4 +381,23 @@ var ok=FogRules.hydrate({mode:'hunt',contact:c})===null;
 s.fogEncounter=FogRules.hydrate({mode:'evade',contact:c,player:{x:700,y:500},enemy:{x:100,y:100},remaining:.01});
 fogStep(.05);
 ok&&!s.fogEncounter&&s.fight?.id===c.id;
+`);
+
+scenario('Dynamic battle: crossing former screen edge is not escape and enemy is not clamped',`
+travel(false);engage({id:9901,name:'Open water test',kind:'British warship'});
+s.fight.player.x=-50;s.fight.enemy.x=-100;
+battleStep(.05);!!s.fight&&s.fight.player.x<0&&s.fight.enemy.x<0&&!s.fight.escapeTime;
+`);
+scenario('Dynamic battle: separation timer resets on reacquisition and resolves either retreat',`
+var f={player:{x:0,y:0},enemy:{x:700,y:0},retreating:true};
+var ok=BattleEscapeRules.advance(f,2)===null&&f.escapeTime===2;
+f.enemy.x=400;ok=ok&&BattleEscapeRules.advance(f,.1)===null&&f.escapeTime===0;
+f.enemy.x=700;ok=ok&&BattleEscapeRules.advance(f,3)==='enemy';
+f.disengaging=true;ok&&BattleEscapeRules.advance(f,3)==='player';
+`);
+scenario('Dynamic battle: camera frames separated ships and reverses input coordinates',`
+var f={player:{x:-250,y:1400},enemy:{x:430,y:1600}},b=battleCamera(f);
+var p=battlePoint((f.player.x-b.x)*b.scale,(f.player.y-b.y)*b.scale,f);
+Math.abs(p.x-f.player.x)<.001&&Math.abs(p.y-f.player.y)<.001&&b.scale>0&&b.scale<=1&&
+(f.enemy.x-b.x)*b.scale<W&&(f.enemy.y-b.y)*b.scale<H;
 `);
