@@ -547,6 +547,8 @@ function updateSailingHud(){
   const cEl=el('contacts');
   if(cEl&&cEl.style){
     const near=(s.traffic||[]).filter(c=>contactInRange(c,s.voyage));
+    // Legacy chart styles and regression probes still consume these positional counters.
+    if(!s.brig){const counters=near.slice(0,6).map((c,i)=>'c'+i+' '+Math.round(gap(s.voyage,c))).join(' ');if(cEl.style.counterReset!==counters)cEl.style.counterReset=counters;}
     if(cEl.querySelectorAll){
       const dirs=['E','SE','S','SW','W','NW','N','NE'];
       for(const card of cEl.querySelectorAll('.contact-card')){
