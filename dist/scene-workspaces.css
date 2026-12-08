@@ -181,3 +181,12 @@ body[data-mode="port"] .port-dest-row select { min-width:0; max-width:100%; }
   }
   body[data-mode="sailing"] #helm { flex-wrap:wrap; }
 }
+
+/* CI regression fixes: retain mobile minimum hit area and tactical canvas. */
+@media(max-width:700px) {
+  body[data-mode="port"] .port-actions button { min-height:36px; }
+  body[data-mode="combat"]:not([data-battle-result="true"]) .chart { min-height:270px; flex:1 0 270px; }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #water { min-height:175px; }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #sea { max-width:100%; max-height:100%; }
+  body[data-mode="combat"]:not([data-battle-result="true"]) #orders { flex:1 1 0; min-height:0; }
+}
