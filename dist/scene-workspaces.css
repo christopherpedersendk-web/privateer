@@ -1,0 +1,167 @@
+/* Scene-first GUI: presentation only. Existing actions, canvas and state remain authoritative. */
+main { width:100%; max-width:none; }
+body[data-mode="port"] .deck,
+body[data-commissioned="true"][data-mode="port"] .deck {
+  height:auto; flex:none; display:grid;
+  grid-template-columns: minmax(100px, 13rem) minmax(0,1fr);
+  gap:6px; align-items:stretch;
+}
+body[data-mode="port"] .deck .chart { min-height:0; height:auto; }
+body[data-mode="port"] #portPicture { min-height:0; height:100%; }
+body[data-mode="port"] #portPicture img { position:absolute; inset:0; }
+body[data-mode="port"] #orders,
+body[data-commissioned="true"][data-mode="port"] #orders {
+  display:grid; grid-template-columns:minmax(10rem,1fr) minmax(12rem,1fr) minmax(15rem,1.3fr);
+  align-items:center; gap:4px 12px; max-height:none; overflow:visible; padding:6px 10px;
+}
+body[data-mode="port"] .harbour-command { grid-row:span 2; }
+body[data-mode="port"] .harbour-command p { font-size:.75rem; margin:2px 0; }
+body[data-mode="port"] .harbour-command h2 { font-size:1.2rem; }
+body[data-mode="port"] .harbour-opportunity { grid-column:1/-1; }
+body[data-mode="port"] .port-dest-row { grid-column:2; grid-row:1; }
+body[data-mode="port"] .port-meta { grid-column:2; grid-row:2; }
+body[data-mode="port"] .port-actions { grid-column:3; grid-row:1/span 2; }
+body[data-mode="port"] .port-actions button { min-height:36px; }
+body[data-mode="port"] .crown-alert { grid-column:1/-1; font-size:.8rem; }
+body[data-mode="port"] #ledger { flex:1 1 0; min-height:0; }
+body[data-mode="port"] #panel { flex:1 1 auto; min-height:0; overflow:auto; }
+body[data-mode="port"] .tab-scene { margin:0 0 .4rem; }
+body[data-mode="port"] .tab-scene .scene-thumb { max-height:72px; width:min(24%, 12rem); object-fit:cover; }
+body[data-mode="port"] .tab-scene .scene-meta p { font-size:.8rem; }
+body[data-mode="port"] .f4-task-links { margin-bottom:.3rem; padding-bottom:.25rem; }
+body[data-mode="port"] #tabs { mask-image:none; -webkit-mask-image:none; }
+body[data-mode="port"] .command-nav { width:100%; }
+body[data-mode="port"] .command-nav button { flex:1 1 0; }
+body[data-mode="port"] #portName { font-size:1rem; left:5px; bottom:5px; padding:3px 7px; }
+
+/* Voyage planning is a chart-first workspace, not a thumbnail above a long ledger. */
+body[data-mode="port"][data-planning-chart="true"] .deck,
+body[data-commissioned="true"][data-mode="port"][data-planning-chart="true"] .deck {
+  flex: 2 1 0; min-height:0; height:auto;
+  grid-template-columns:minmax(0,1fr) minmax(14rem,22rem);
+}
+body[data-mode="port"][data-planning-chart="true"] .deck .chart { height:100%; }
+body[data-mode="port"][data-planning-chart="true"] #water { display:grid; }
+body[data-mode="port"][data-planning-chart="true"] #orders { display:flex; flex-direction:column; align-items:stretch; overflow:auto; }
+body[data-mode="port"][data-planning-chart="true"] #ledger { flex:1 1 0; min-height:0; }
+
+/* Objectives: keep the current actionable goal, put long-term detail behind disclosure. */
+#objectiveTracker { grid-template-columns:minmax(0,1fr) minmax(11rem,25%); align-items:start; padding:.3rem .6rem; }
+#objectiveTracker .f4-objective { font-size:.82rem; gap:.2rem .45rem; }
+#objectiveTracker .f4-objective>strong { flex-basis:auto; }
+#objectiveTracker .f4-next { flex-basis:auto; }
+#objectiveTracker .f4-long { display:block; font-size:.8rem; }
+#objectiveTracker .f4-long summary { cursor:pointer; padding:.25rem 0; }
+#objectiveTracker .f4-long progress { display:block; margin:.3rem 0; width:100%; }
+#objectiveTracker .f4-long span { display:block; margin:.25rem 0; }
+body:is([data-mode="combat"],[data-mode="approach"]) #objectiveTracker { display:none; }
+
+/* Under way: a full-width chart with a small, non-overlapping action dock.
+   Contacts, landing and route actions never disappear when details are collapsed. */
+body[data-mode="sailing"] .deck {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:4px;
+}
+body[data-mode="sailing"] .chart { height:auto; min-height:0; }
+body[data-mode="sailing"] #orders,
+body[data-commissioned="true"][data-mode="sailing"] #orders {
+  position:static; width:auto; max-height:min(26dvh,12rem); min-height:0;
+  display:grid; grid-template-columns:minmax(7rem,auto) minmax(0,1fr);
+  grid-template-rows:auto auto; align-items:start;
+  padding:4px 8px; gap:3px 8px; overflow:auto; box-shadow:none; border-radius:5px;
+  background:var(--teal-deep); backdrop-filter:none;
+}
+body[data-mode="sailing"] .sail-head { grid-column:1; grid-row:1; align-self:center; }
+body[data-mode="sailing"] .sail-head small { display:none; }
+body[data-mode="sailing"] .sail-head h2 { font-size:.9rem; }
+body[data-mode="sailing"] .orders-toggle { grid-column:1; grid-row:2; min-height:34px; }
+body[data-mode="sailing"] #sailingOrders { display:grid; grid-column:2; grid-row:1/span 2; gap:3px; min-width:0; }
+body[data-mode="sailing"][data-orders-collapsed="true"] #sailingOrders { display:grid; }
+body[data-mode="sailing"][data-orders-collapsed="true"] .sailing-secondary { display:none; }
+body[data-mode="sailing"] .sailing-secondary { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
+body[data-mode="sailing"] .sailing-secondary p { font-size:.75rem; }
+body[data-mode="sailing"] .sailing-options summary { color:var(--ink-on-dark); }
+body[data-mode="sailing"] .sail-actions { gap:4px; }
+body[data-mode="sailing"] .sail-actions button { flex:0 1 auto; min-height:34px; }
+body[data-mode="sailing"] .contacts-list { display:flex; flex-direction:row; overflow-x:auto; min-width:0; }
+body[data-mode="sailing"] .contacts-list:empty { display:none; }
+body[data-mode="sailing"] .contact-card { width:auto; min-width:min(16rem,85%); flex:0 0 auto; padding:4px 7px; }
+body[data-mode="sailing"] .contact-ship-wrap { display:none; }
+body[data-mode="sailing"] #horizonStrip:not(:empty) { display:flex; flex-wrap:wrap; gap:4px 9px; font-size:.75rem; }
+body[data-mode="sailing"] #seaNote:empty { display:none; }
+body[data-mode="sailing"] #seaNote { font-size:.75rem; }
+body[data-mode="sailing"] #routeBar { max-width:100%; }
+
+/* Combat and approach use their own telemetry; avoid duplicating the general HUD. */
+body[data-mode="combat"] #status .hud-groups,
+body[data-mode="combat"] #status .locker { display:none; }
+body[data-mode="combat"] #status:has(#hazards:empty) { display:none; }
+body[data-mode="combat"] .deck { grid-template-columns:minmax(0,1fr) minmax(17rem,24rem); }
+body[data-mode="combat"] #orders { gap:4px; padding:6px 8px; }
+body[data-mode="combat"] .combat-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+body[data-mode="combat"] .ship-card { min-width:0; padding:5px; }
+body[data-mode="combat"] .cbar { grid-template-columns: minmax(2.4rem,auto) minmax(1rem,1fr) auto; font-size:.7rem; gap:3px; }
+body[data-mode="combat"] .ship-card-title { flex-wrap:wrap; font-size:.75rem; }
+body[data-mode="combat"] #helm button[data-action="volley"] { font-weight:750; min-width:6rem; }
+body[data-mode="combat"] .combat-keys { display:none; }
+body[data-mode="approach"] .deck { grid-template-columns:minmax(0,1fr) minmax(12rem,20rem); }
+body[data-mode="approach"] #orders { align-self:stretch; }
+/* After surrender, the battlefield is no longer actionable. Give the outcome its own workspace. */
+body[data-battle-result="true"] .deck { display:flex; flex-direction:column; }
+body[data-battle-result="true"] .deck .chart { display:none; }
+body[data-battle-result="true"] #orders { flex:1 1 auto; width:100%; max-height:none; overflow:auto; padding:clamp(10px,2vw,24px); }
+body[data-battle-result="true"] #orders .prize-card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+body[data-battle-result="true"] #orders .prize-actions { display:flex; flex-wrap:wrap; gap:8px; }
+body[data-battle-result="true"] #orders .prize-actions button { min-height:44px; flex:1 1 10rem; }
+
+/* Ledger is an explicit overlay at sea, and service navigation in harbour. */
+body.ledger-open:not([data-mode="port"]) #ledger,
+body[data-commissioned="true"].ledger-open:not([data-mode="port"]) #ledger {
+  inset:4px; width:auto; height:auto; max-height:none;
+}
+body:not([data-mode="port"]) #panel { flex:1 1 auto; }
+
+@media(max-width:900px) {
+  body[data-mode="port"] .deck,body[data-commissioned="true"][data-mode="port"] .deck { grid-template-columns:minmax(80px,7rem) minmax(0,1fr); }
+  body[data-mode="port"] #orders,body[data-commissioned="true"][data-mode="port"] #orders { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  body[data-mode="port"] .harbour-command { grid-row:auto; grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; }
+  body[data-mode="port"] .port-dest-row { grid-row:auto; grid-column:1/-1; }
+  body[data-mode="port"] .port-meta { grid-row:auto; grid-column:1/-1; }
+  body[data-mode="port"] .port-actions { grid-row:auto; grid-column:1/-1; }
+  body[data-mode="combat"] .combat-cards { grid-template-columns:1fr; }
+}
+@media(max-width:700px) {
+  body[data-mode="port"] main { overflow:hidden; }
+  body[data-mode="port"] .deck,body[data-commissioned="true"][data-mode="port"] .deck { display:block; }
+  body[data-mode="port"] .deck .chart { display:none; }
+  body[data-mode="port"] #orders,body[data-commissioned="true"][data-mode="port"] #orders { max-height:none; padding:4px 6px; gap:3px; }
+  body[data-mode="port"] .harbour-command .command-kicker { display:none; }
+  body[data-mode="port"] .harbour-command p { font-size:.7rem; }
+  body[data-mode="port"] .port-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body[data-mode="port"] .port-actions button { font-size:.75rem; min-height:34px; }
+  body[data-mode="port"][data-planning-chart="true"] .deck,body[data-commissioned="true"][data-mode="port"][data-planning-chart="true"] .deck { display:flex; flex-direction:column; min-height:0; flex:2 1 0; }
+  body[data-mode="port"][data-planning-chart="true"] .deck .chart { display:flex; flex:1 1 0; height:auto; min-height:80px; }
+  body[data-mode="port"][data-planning-chart="true"] #orders { display:grid; max-height:22dvh; overflow:auto; }
+  #objectiveTracker { grid-template-columns:1fr; max-height:24dvh; overflow:auto; gap:3px; }
+  #objectiveTracker .f4-long { order:1; }
+  body[data-mode="sailing"] #orders,body[data-commissioned="true"][data-mode="sailing"] #orders { grid-template-columns:minmax(0,1fr); max-height:26dvh; padding:4px; }
+  body[data-mode="sailing"] .sail-head { display:none; }
+  body[data-mode="sailing"] .orders-toggle { grid-row:auto; grid-column:1; justify-self:start; }
+  body[data-mode="sailing"] #sailingOrders { grid-row:auto; grid-column:1; }
+  body[data-mode="sailing"] .contact-card { min-width:12rem; }
+  body[data-mode="combat"] .deck,body[data-mode="approach"] .deck { display:flex; flex-direction:column; }
+  body[data-mode="combat"] .chart { flex:1 1 0; min-height:100px; }
+  body[data-mode="combat"] #water { min-height:0; }
+  body[data-mode="combat"] #orders { flex:0 1 auto; max-height:48dvh; min-height:0; overflow:auto; }
+  body[data-mode="combat"] .combat-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body[data-mode="combat"] .combat-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body[data-mode="approach"] .chart { flex:1 1 0; min-height:100px; }
+  body[data-mode="approach"] #orders { max-height:24dvh; overflow:auto; }
+  body[data-battle-result="true"] #orders { max-height:none; }
+  body[data-mode="port"] #ledger,body[data-commissioned="true"][data-mode="port"] #ledger { min-height:0; }
+}
+@media(max-height:650px) {
+  body[data-mode="port"] main { overflow:auto; }
+  body[data-mode="port"] #ledger { min-height:12rem; }
+  body[data-mode="port"][data-planning-chart="true"] .deck { min-height:13rem; }
+  body[data-mode="sailing"] .deck { min-height:10rem; }
+}
