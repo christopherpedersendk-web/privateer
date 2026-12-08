@@ -355,3 +355,30 @@ var b=DiscoveryRules.hydrate({known:{'anholt-haven':{status:'confirmed',day:2},'
 var known=DiscoveryRules.disclosed(b,8);
 known.length===1&&known[0].id==='anholt-haven'&&known[0].stale&&!DiscoveryRules.visible({x:1,y:1},{x:1,y:1},32,()=>false);
 `);
+
+scenario('P0 fog: saved hunt restores contact and collision damage, intercept enters ordinary combat',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British merchant');
+s.fogEncounter=FogRules.hydrate({mode:'hunt',contact:c,player:{x:240,y:315,angle:0},enemy:{x:620,y:315,angle:0},hazards:[{x:245,y:315,r:20}],remaining:20});
+s.speed=1;paused=false;var before=s.hull;fogStep(.05);
+var ok=s.hull===before-4&&!s.fight;
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok=ok&&saved.fogEncounter?.contact.id===c.id&&saved.fogEncounter.remaining<20&&saved.hull===s.hull;
+s.fogEncounter.enemy={...s.fogEncounter.player};s.fogEncounter.hazards=[];fogStep(.05);
+ok&&!s.fogEncounter&&s.fight?.id===c.id&&s.hull===before-4;
+`);
+scenario('P0 fog: evasion completes without combat or prize and preserves real voyage',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship'),v=s.voyage,cash=s.cash,prizes=s.prizes.length;
+s.fogEncounter=FogRules.hydrate({mode:'evade',contact:c,player:{x:700,y:500,angle:0},enemy:{x:100,y:100,angle:0},lost:7.99,remaining:20});
+fogStep(.05);
+!s.fogEncounter&&!s.fight&&s.voyage===v&&s.cash===cash&&s.prizes.length===prizes&&c.cooldown>=25;
+`);
+scenario('P0 fog: timeout invokes existing combat for failed escape and rejects invalid saves',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship');
+var ok=FogRules.hydrate({mode:'hunt',contact:c})===null;
+s.fogEncounter=FogRules.hydrate({mode:'evade',contact:c,player:{x:700,y:500},enemy:{x:100,y:100},remaining:.01});
+fogStep(.05);
+ok&&!s.fogEncounter&&s.fight?.id===c.id;
+`);
