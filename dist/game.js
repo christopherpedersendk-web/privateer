@@ -70,7 +70,7 @@ function tabBadge(t){
     const n=(s.treasures||[]).filter(x=>x&&x.type==='book'&&!x.studied).length+(s.guests||[]).filter(g=>g&&s.day<=g.deadline).length;
     if(n>0)return '<span class="tab-badge">'+n+'</span>';
   }
-  if(t==='Crown'){
+  if(t==='Crown'||t==='CampaignOverview'){
     const n=(s.prisoners||[]).length+(s.p===0?(s.prizes||[]).length:0);
     if(n>0)return '<span class="tab-badge">'+n+'</span>';
   }
