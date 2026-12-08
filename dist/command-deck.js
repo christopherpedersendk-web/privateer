@@ -171,8 +171,13 @@ function commandReportNext(report){
 function commandReportPanel() {
   if (!s.brig || !s.unreadCommandReports || !s.commandReports.length) return '';
   const latest=s.commandReports[0],earlier=s.commandReports.slice(1,s.unreadCommandReports),next=commandReportNext(latest);
-  return '<section class="passage-report"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
-    commandReportDetails(latest)+'<div class="report-next"><span>Next step</span>'+act('report-open-'+next[0],next[1],false,'btn-primary')+'</div>'+(earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
+  const headlineLabels=new Set(['Captain captured','Book recovered','Equipment recovered','Passenger rescued','Cabin find — choice required','Bounty paid','Cash received','Prize dispatched','Hull salvaged','Rigging restored','Sailors recruited','Crew morale','Naval intelligence','Loot decision']);
+  const headlines=latest.rows.filter(([label])=>headlineLabels.has(label)).map(([label,value])=>
+    '<span><b>'+commandText(label)+':</b> '+commandText(String(value).split(' · ')[0])+'</span>').join('');
+  return '<section class="passage-report compact-receipt"><div class="report-heading"><h3>' + commandText(latest.title) + '</h3>'+act('dismissCommandReport','Dismiss report')+'</div>'+
+    '<p class="receipt-summary">'+commandText(latest.summary)+'</p>'+(headlines?'<div class="receipt-headlines" aria-label="Key outcomes">'+headlines+'</div>':'')+
+    '<div class="receipt-actions">'+act('report-open-'+next[0],next[1],false,'btn-primary')+'<details id="receiptDetails"><summary>All results ('+latest.rows.length+')</summary>'+rewardCardGrid(latest.rows)+'</details></div>'+
+    (earlier.length?'<details><summary>Other recent results ('+earlier.length+')</summary>'+earlier.map(report=>'<section><h3>'+commandText(report.title)+'</h3>'+commandReportDetails(report)+'</section>').join('')+'</details>':'')+'</section>';
 }
 
 function commandReportHistory() {
