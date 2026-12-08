@@ -140,6 +140,7 @@ function orders(){
   const docked=!s.voyage&&!s.fight&&!s.smuggle;
   document.body.dataset.mode=docked?'port':s.harbour||s.smuggle?'approach':s.fight?'combat':'sailing';
   document.body.dataset.submode=s.smuggle?'smuggle':s.harbour?'harbour':'';
+  document.body.dataset.battleResult=String(!!s.fight?.surrender);
   el('portName').textContent=ports[s.p];
   const portArt=el('portPicture').querySelector('img');
   if(docked&&s.brig&&portArt){
@@ -286,8 +287,8 @@ function orders(){
   }
   o.innerHTML=
     '<div class="sail-head"><small>UNDER WAY</small><h2>'+(v.auto?'Passage to '+ports[v.dest]:'Free sailing')+'</h2></div>'
-    +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingOrders">'+(ordersCollapsed?'Show orders':'Hide orders')+'</button>':'')
-    +'<div id="sailingOrders">'+commandAtSea(v)
+    +(s.brig?'<button class="orders-toggle" data-action="ordersView" aria-expanded="'+!ordersCollapsed+'" aria-controls="sailingDetails">'+(ordersCollapsed?'Show details':'Hide details')+'</button>':'')
+    +'<div id="sailingOrders"><div id="sailingDetails" class="sailing-secondary">'+commandAtSea(v)+'</div>'
     +'<div class="sail-actions">'
       +act('course','Plot course',false,'btn-secondary')
       +(s.warMap&&v.auto?[1,2,4].map(rate=>act('clock'+rate,rate+'× time',sailingClockRate===rate||(rate>1&&!canAccelerateSailing()),'btn-secondary')).join(''):'')
