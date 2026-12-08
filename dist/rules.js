@@ -375,6 +375,14 @@ function surrender() {
   f.victoryMorale=Math.max(0,Math.round(s.morale-moraleBefore));
   tip='The enemy has struck its colours.';render();
 }
+// The same deterministic quote is used by the preview and the actual dispatch.
+function prizeDispatchQuote(f){
+  const crew=requiredCrew(f);
+  const distance=gap(s.voyage||at(DENMARK.ports[s.p]),at(DENMARK.ports[0]));
+  const days=Math.max(1,Math.ceil(distance/140));
+  const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
+  return {crew,days,risk,value:prizeValue(f)};
+}
 function resolvePrize(action) {
   const f=s.fight;if(!f?.surrender)return;
   if(action==='take') {
@@ -382,9 +390,7 @@ function resolvePrize(action) {
     if(s.crew-crew<BALANCE.minCrew){notify('Keep six sailors aboard your brig. Release or scuttle this ship.');return;}
     const id='prize-'+f.id;
     if(s.prizes.some(p=>p.id===id))return;
-    const distance=gap(s.voyage||at(DENMARK.ports[s.p]),at(DENMARK.ports[0]));
-    const days=Math.max(1,Math.ceil(distance/140));
-    const risk=Math.min(.65,.03+.1/crew+distance/4000+(100-f.h)/500+(100-f.s)/800);
+    const {days,risk}=prizeDispatchQuote(f);
     s.crew-=crew;s.prizes.push({id,name:f.name,kind:f.kind,level:f.level,faction:'British',hull:f.h,rigging:f.s,armament:f.guns,stores:Array.isArray(f.enemyAmmo)?f.enemyAmmo.slice(0,3):[],remainingCrew:Math.round(f.c),cargo:f.cargo||[],crew,value:prizeValue(f),due:s.day+days,status:'In transit',risk,lost:random()<risk});
     expeditionEvidence('interception');
     finish(f.name+' dispatched to Copenhagen · '+days+' day(s) · '+Math.round(risk*100)+'% loss risk.');
