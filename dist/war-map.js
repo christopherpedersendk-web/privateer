@@ -121,20 +121,24 @@ function citizenReliefPanel(){
  }).join('');
  return '<section class="citizen-relief" aria-label="Citizen relief and reconstruction"><h3>Citizen relief &amp; reconstruction</h3>'+rows+'</section>';
 }
+// One transaction path for voluntary harbour contributions; mission relief and
+// paid blockade manifests retain their distinct eligibility and rewards.
+function voluntaryHarbourDonation(id,good,field,receipt=false){
+ if(s.voyage||s.fight||s.smuggle||s.harbour||s.p!==id)return false;
+ const p=strategicPort(id);
+ if(!p||p.control!=='liberated'||!['supplies','support'].includes(field))return false;
+ const before=p[field],count=Math.min(6,s.cargo[good]||0,Math.max(0,Math.ceil((100-before)/4)));
+ if(!Number.isFinite(count)||count<=0)return false;
+ s.cargo[good]-=count;p[field]=Math.min(100,before+count*4);p.observed=s.day;
+ logTransaction('HarbourDonation',{port:id,good,quantity:count,total:0});
+ const msg='Donated '+count+' '+goods[good].toLowerCase()+' crates at '+ports[id]+'.';
+ record(msg+' · '+field+' '+before+' → '+p[field]+' · no payment.');
+ if(receipt)setCommandReport('Citizen relief',msg,[['Cargo donated',count+' '+goods[good]],['Local '+field,before+' → '+p[field]],['Payment','None']]);
+ return true;
+}
 function harbourGoalAction(a){
  const relief=/^citizen-relief-([01])$/.exec(a);
- if(relief){
-   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
-   const p=strategicPort(s.p),good=Number(relief[1]);
-   if(!p||p.control!=='liberated')return true;
-   const field=good===0?'supplies':'support',before=p[field];
-   const count=Math.min(6,s.cargo[good],Math.max(0,Math.ceil((100-before)/4)));
-   if(count<=0)return true;
-   s.cargo[good]-=count;p[field]=Math.min(100,before+count*4);p.observed=s.day;
-   logTransaction('HarbourDonation',{port:s.p,good,quantity:count,total:0});
-   const msg='Donated '+count+' '+goods[good].toLowerCase()+' crates at '+ports[s.p]+'.';
-   record(msg);setCommandReport('Citizen relief',msg,[['Cargo donated',count+' '+goods[good]],['Local '+field,before+' → '+p[field]],['Payment','None']]);return true;
- }
+ if(relief){const good=Number(relief[1]);voluntaryHarbourDonation(s.p,good,good===0?'supplies':'support',true);return true;}
   if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
   if(a==='goal-reports')return livingWorldAction('living-reports');
   const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
@@ -148,12 +152,7 @@ function harbourGoalAction(a){
   if(match[1]==='track'){s.trackedHarbour=id;return true;}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
   if(match[1]==='plan'){if(id===s.p||!covertApproachAvailable(id))return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
-  const p=strategicPort(id),good=recoveryCargo(id);
-  if(s.p!==id||p.control!=='liberated'||p.supplies>=100)return true;
-  const count=Math.min(6,s.cargo[good],Math.ceil((100-p.supplies)/4));if(!count)return true;
-  const before=p.supplies;s.cargo[good]-=count;p.supplies=Math.min(100,p.supplies+count*4);p.observed=s.day;
-  logTransaction('HarbourDonation',{port:id,good,quantity:count,total:0});
-  record('Donated '+count+' '+goods[good].toLowerCase()+' at '+ports[id]+' · supplies '+before+' → '+p.supplies+' · no payment.');return true;
+  voluntaryHarbourDonation(id,recoveryCargo(id),'supplies');return true;
 }
 function harbourReadiness(id,port){
   const goal=harbourProfiles[id];

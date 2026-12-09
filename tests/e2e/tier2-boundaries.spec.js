@@ -199,6 +199,7 @@ test.describe('Tier 2 — Viewport & Layout Clipping Boundaries', () => {
     await waitTwoFrames(page);
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
 
+    await revealShipInfo(page);
     for (const key of ['sails', 'wind', 'heading']) {
       const loc = page.locator(`#status [data-gauge="${key}"]`);
       await expect(loc).toBeVisible();
@@ -322,6 +323,7 @@ test.describe('Tier 2 — Viewport & Layout Clipping Boundaries', () => {
         .join(' '),
     );
     expect(contactText).toMatch(/HMS Watchful|Brig Fortuna|warship|merchant|hostile/i);
+    await revealContacts(page);
     expect(
       await page.locator('button[data-action^="contact-"], #lookout button, #contacts button').locator('visible=true').count(),
     ).toBeGreaterThan(0);
@@ -1411,3 +1413,13 @@ test.describe('Tier 2 — Phase 4–6 Extreme & Negative Boundaries', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Follow the same disclosure controls available to the player on small screens.
+async function revealShipInfo(page){
+ const control=page.locator('#status .mobile-instruments');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
+async function revealContacts(page){
+ const control=page.locator('[data-action=mobileEncounters]');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}

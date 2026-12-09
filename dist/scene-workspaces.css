@@ -548,14 +548,14 @@ button,select,summary {touch-action:manipulation;}
   body[data-mode="sailing"] #objectiveTracker .f4-actions [data-action="f4-change"]::after {content:"Goal";font-size:12px;}
   body[data-mode="sailing"] .bar {padding:2px;gap:3px;}
   body[data-mode="sailing"] .bar strong {display:none;}
-  body[data-mode="sailing"] #mapTools {display:flex;flex:1;gap:3px;min-width:0;align-items:center;}
-  body[data-mode="sailing"] #mapTools button {min-height:44px;min-width:44px;padding:2px 5px;}
-  body[data-mode="sailing"] #chartLayer {flex:1;max-width:none;width:0;}
+  body[data-mode="sailing"] #mapTools {display:flex;flex:1;gap:3px;min-width:0;max-width:100%;align-items:center;flex-wrap:wrap;}
+  body[data-mode="sailing"] #mapTools button {min-height:44px;min-width:44px;padding:2px 5px;flex:0 1 auto;}
+  body[data-mode="sailing"] #chartLayer {flex:1 1 44px;min-width:0;max-width:100%;width:0;}
   body[data-mode="sailing"] .deck {min-height:0;flex:1;grid-template-rows:minmax(0,1fr) auto;}
   body[data-mode="sailing"] #water {min-height:0;flex:1;}
   body[data-mode="sailing"] .chart-overlay {padding:3px;gap:2px;max-width:100%;pointer-events:none;}
   body[data-mode="sailing"] #routeBar {font-size:10px;padding:3px;gap:4px;}
-  body[data-mode="sailing"] #routeBar .route-weather {display:none;}
+  body[data-mode="sailing"] #routeBar .route-weather {font-size:10px;}
   body[data-mode="sailing"] #lookout {font-size:11px;max-width:80%;padding:2px 4px;}
   body[data-mode="sailing"] #orders,body[data-commissioned="true"][data-mode="sailing"] #orders {height:clamp(7rem,18dvh,9rem);max-height:clamp(7rem,18dvh,9rem);display:flex;flex-direction:column;gap:2px;}
   body[data-mode="sailing"] #sailingOrders,body[data-commissioned="true"][data-mode="sailing"] #sailingOrders {flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);}
@@ -595,7 +595,8 @@ button,select,summary {touch-action:manipulation;}
 .mobile-encounters {display:none;}
 @media(max-width:700px){
  body[data-mode="sailing"]:not([data-submode="fog"]) #orders {
-   display:flex;flex-direction:column;align-items:stretch;position:static;
+   display:flex;flex-direction:column;align-items:stretch;position:relative;
+   inset:auto; /* Reset the legacy floating dock's left/right/bottom offsets. */
    height:auto;max-height:none;overflow:visible;min-height:0;padding:4px;gap:3px;
  }
  body[data-mode="sailing"]:not([data-submode="fog"]) #sailingOrders {
@@ -611,7 +612,7 @@ button,select,summary {touch-action:manipulation;}
  body[data-mode="sailing"] .mobile-encounters {display:block;min-height:44px;order:2;width:100%;font-size:13px;font-weight:650;}
  body[data-mode="sailing"] .orders-toggle {display:none;}
  body[data-mode="sailing"] #sailingEncounterDrawer {
-   display:none;min-height:0;max-height:min(33dvh,220px);overflow-y:auto;overflow-x:hidden;
+   display:none;position:absolute;bottom:100%;right:0;left:0;z-index:12;background:#f8f2e6;border:1px solid #9a8b68;box-shadow:0 -4px 12px #172e3650;min-height:0;max-height:min(33dvh,220px);overflow-y:auto;overflow-x:hidden;
    overscroll-behavior:contain;touch-action:pan-y;
  }
  body[data-mode="sailing"] #sailingOrders[data-mobile-open="true"] #sailingEncounterDrawer {
@@ -630,7 +631,8 @@ button,select,summary {touch-action:manipulation;}
  body[data-mode="sailing"] #sailingEncounterDrawer #horizonStrip {display:flex;flex-direction:column;}
  body[data-mode="sailing"] #sailingEncounterDrawer #horizonStrip:empty {display:none;}
  body[data-mode="sailing"] #sailingEncounterDrawer .sail-actions button {min-height:44px;}
- body[data-mode="sailing"] #status .locker {display:none;}
+ body[data-mode="sailing"] #status:not([data-expanded="true"]) .locker {display:none;}
+ body[data-mode="sailing"] #status[data-expanded="true"] .locker {display:flex;}
  body[data-mode="sailing"] header #headerSound {display:none;}
  body[data-mode="sailing"] header #settingsToggle[hidden] {display:none;}
  body[data-mode="sailing"] #helm :is([data-action="left"],[data-action="right"]) {touch-action:none;user-select:none;-webkit-user-select:none;}
@@ -671,8 +673,17 @@ body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"]
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] .deck {display:block;flex:none;height:auto;}
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] #orders {display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-height:none;}
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] #orders .port-actions {display:flex;flex-wrap:wrap;}
-body[data-mode="port"][data-port-workspace="service"] #objectiveTracker {display:none;}
-body[data-mode="port"][data-port-workspace="service"] .deck {display:none;}
+body[data-mode="port"][data-port-workspace="service"]:not([data-active-port-tab="Market"]) #objectiveTracker {display:none;}
+/* Keep departure and harbour navigation accessible in service workspaces.
+   A compact command strip replaces the old full-height chart/command deck. */
+body[data-mode="port"][data-port-workspace="service"] .deck {display:block;flex:none;height:auto;min-height:0;}
+body[data-mode="port"][data-port-workspace="service"] #orders {display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;max-height:none;min-height:0;}
+body[data-mode="port"][data-port-workspace="service"] #orders .harbour-command {display:none;}
+body[data-mode="port"][data-port-workspace="service"] #orders .port-meta,body[data-mode="port"][data-port-workspace="service"] #orders .crown-alert {display:none;}
+body[data-mode="port"][data-port-workspace="service"] #orders .port-actions {display:flex;flex-wrap:wrap;gap:4px;}
+body[data-mode="port"][data-port-workspace="service"] #orders .harbour-home-link {min-height:36px;}
+body[data-mode="port"][data-port-workspace="service"] #orders .port-dest-row {flex:1 1 11rem;min-width:0;}
+body[data-mode="port"][data-port-workspace="service"] #orders .port-dest-row select {min-width:0;max-width:100%;}
 body[data-mode="port"][data-port-workspace="service"] #ledger {flex:1 1 0;min-height:0;}
 body[data-mode="port"][data-port-workspace="service"] #panel {flex:1 1 0;min-height:0;}
 body[data-mode="port"] .harbour-hero {min-height:54px;}
@@ -701,3 +712,10 @@ body[data-mode="port"] .harbour-service-copy small {font-size:.75rem;}
 .campaign-notices article span {font-size:.85rem;}
 .campaign-notices button {min-height:44px;flex:none;}
 @media(max-width:700px){.campaign-notices article {flex-wrap:wrap;}.campaign-notices article button {width:100%;}}
+
+/* Contain flex/grid intrinsic widths at narrow viewports without hiding controls. */
+@media(max-width:700px){
+ body[data-mode="sailing"] :is(main,.deck,.chart,.bar,#mapTools,#orders,#sailingOrders,#ledger,#panel) {min-width:0;max-width:100%;box-sizing:border-box;}
+ body[data-mode="sailing"] #mapTools button {font-size:12px;}
+ body[data-mode="sailing"] .bar {flex-wrap:wrap;}
+}

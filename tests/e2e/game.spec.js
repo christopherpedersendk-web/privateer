@@ -389,6 +389,15 @@ test.describe('Kattegat Privateer browser E2E', () => {
       innerW: window.innerWidth,
     }));
     expect(sailOverflow.scrollW).toBeLessThanOrEqual(sailOverflow.innerW);
+    // The relative mobile dock must not inherit the legacy floating offsets.
+    const dockGeometry=await page.locator('#orders').evaluate(node=>{
+      const r=node.getBoundingClientRect(),deck=node.closest('.deck').getBoundingClientRect();
+      return {left:r.left,right:r.right,deckLeft:deck.left,deckRight:deck.right,offset:getComputedStyle(node).left};
+    });
+    // CSSOM may resolve auto insets on relatively positioned boxes to 0px.
+    expect(['auto','0px']).toContain(dockGeometry.offset);
+    expect(dockGeometry.left).toBeGreaterThanOrEqual(dockGeometry.deckLeft-1);
+    expect(dockGeometry.right).toBeLessThanOrEqual(dockGeometry.deckRight+1);
 
     // (b) Compass heading stays strictly within 0..359 after repeated port turns (angle < -10 rad)
     const compass = await page.evaluate(() => {
@@ -507,6 +516,8 @@ test('commissioned command deck connects readiness, chart layers and transaction
   await selectArea('Journal');
   await capture('11-journal');
   await selectArea('Chart');
+  await expect(page.locator('#sea')).toBeHidden();
+  await action('planningMap').click();
   await expect(page.locator('#sea')).toBeVisible();
   await page.locator('#chartLayer').selectOption('control');
   await expect(page.locator('#chartIntelligence')).toContainText('British-blockaded');
@@ -582,6 +593,8 @@ test('commissioned layouts keep chart and actions usable at required viewport si
     await page.locator('#newGame').click();
     await page.locator('#restartDialog button[value=restart]').click();
     await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
+    await expect(page.locator('#sea')).toBeHidden();
+    await page.locator('[data-action=planningMap]').click();
     await expect(page.locator('#sea')).toBeVisible();
     await page.waitForFunction(() => frame.docked && chart.complete);
     expect(await page.locator('#sea').evaluate(canvas => canvas.getContext('2d').getImageData(0,0,1,1).data[3])).toBe(255);
@@ -589,7 +602,7 @@ test('commissioned layouts keep chart and actions usable at required viewport si
     await page.screenshot({path:testInfo.outputPath('20-planning-' + width + '.png')});
     await page.locator('[data-action=free]').click();
     await expect(page.locator('#sea')).toBeVisible();
-    await expect(page.locator('[data-action=ordersView]')).toBeVisible();
+    await expect(page.locator(width<=700?'[data-action=mobileEncounters]':'[data-action=ordersView]')).toBeVisible();
     await page.screenshot({path:testInfo.outputPath('21-sailing-' + width + '.png')});
   }
 });
@@ -736,7 +749,9 @@ test('merchant liberates Helsingør and expands the same brig through normal con
     blockadeRuns++;
     await action('blockadeShore').click();
     await expect(page.locator('#orders')).toContainText('Already aboard: ' + grain + ' grain crates');
-    await steer(100, 72);
+    await expect(action('smuggleBegin')).toBeVisible();
+    await steer(100,72);
+    await action('smuggleBegin').click();
     // Read the same ship position drawn by the canvas to time pointer input.
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
     await steer(450, 72);
@@ -869,7 +884,9 @@ for (const career of [
       await chart.click({ position: { x: x * bounds.width / 900, y: y * bounds.height / 630 } });
     };
     const crossingStarted = Date.now();
-    await steer(100, 72);
+    await expect(action('smuggleBegin')).toBeVisible();
+    await steer(100,72);
+    await action('smuggleBegin').click();
     await page.waitForFunction(() => s.smuggle?.y < 98, null, { timeout: 14000 });
     await steer(450, 72);
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing', { timeout: 10000 });
@@ -1038,7 +1055,9 @@ test('F1 Helsingør relief uses normal sailing and consumes distinct supplies on
   await expect(page.locator('#smuggleMeta')).not.toContainText(/Crates|Loot/);
   const chart=page.locator('#sea');
   const steer=async(x,y)=>{const b=await chart.boundingBox();await chart.click({position:{x:x*b.width/900,y:y*b.height/630}});};
+  await expect(action('smuggleBegin')).toBeVisible();
   await steer(100,72);
+  await action('smuggleBegin').click();
   await page.waitForFunction(()=>s.smuggle?.y<98,null,{timeout:14000});
   await steer(450,72);
   await expect(page.locator('body')).toHaveAttribute('data-mode','sailing',{timeout:10000});
@@ -1257,6 +1276,8 @@ test('scene-first harbour, sailing, combat and prize screens retain their essent
   await expect(page.locator('#sceneCampaignProgress')).not.toHaveAttribute('open','');
   await page.screenshot({path:testInfo.outputPath('scene-harbour-'+viewport.width+'.png')});
   await page.locator('.command-nav').getByRole('button',{name:'Chart',exact:true}).click();
+  await expect(canvas).toBeHidden();
+  await orders.locator('[data-action=planningMap]').click();
   await expect(canvas).toBeVisible();
   await expect(body).toHaveAttribute('data-planning-chart','true');
   await expect(orders.locator('[data-action=sail]')).toBeVisible();
@@ -1266,7 +1287,8 @@ test('scene-first harbour, sailing, combat and prize screens retain their essent
   await page.evaluate(()=>{paused=true;render();});
   const seaBox=await canvas.boundingBox(),dockBox=await orders.boundingBox();
   expect(seaBox.height).toBeGreaterThan(100);
-  expect(seaBox.y+seaBox.height).toBeLessThanOrEqual(dockBox.y+1);
+  if(viewport.width>=1000)expect(seaBox.x+seaBox.width).toBeLessThanOrEqual(dockBox.x+1);
+  else expect(seaBox.y+seaBox.height).toBeLessThanOrEqual(dockBox.y+1);
   await expect(orders.locator('[data-action=course]')).toBeVisible();
   if(await orders.locator('#sailingDetails').isVisible())await orders.locator('[data-action=ordersView]').click();
   await expect(orders.locator('#sailingDetails')).toBeHidden();
@@ -1317,7 +1339,7 @@ test('GUI harbour overview gives direct access to six services without changing 
   for(const name of ['Market','Shipyard','Crew','Tavern','Crown','Chart']){
    await panel.locator('.harbour-service[data-tab="'+name+'"]').click();
    await expect(page.locator('body')).toHaveAttribute('data-port-workspace',name==='Chart'?'chart':'service');
-   if(name==='Chart')await expect(page.locator('#sea')).toBeVisible();
+   if(name==='Chart'){await expect(page.locator('#sea')).toBeHidden();await page.locator('[data-action=planningMap]').click();await expect(page.locator('#sea')).toBeVisible();}
    else await expect(page.locator('.deck .chart')).toBeHidden();
    if(name==='Market'){
     await expect(panel.locator('.market-table')).toBeVisible();
@@ -1404,6 +1426,7 @@ test('sailing priority actions and live contact distances remain available with 
     Object.assign(c,{x:v.x+20,y:v.y,cooldown:0,chasing:false});
     sailTraffic(0);updateSailingHud();
   });
+  if(viewport.width<=700)await orders.locator('[data-action=mobileEncounters]').click();
   const contact=orders.locator('.sailing-contact').filter({has:page.locator('.contact-card', {hasText:'British merchant'})}).first();
   await expect(contact.locator('.contact-dist')).toContainText('20 nm');
   await expect(contact.locator('[data-action^=contact-shadow-]')).toBeVisible();
@@ -1417,6 +1440,7 @@ test('sailing priority actions and live contact distances remain available with 
   await expect(dock).toContainText('Copenhagen');
   expect(await dock.evaluate(n=>n.getBoundingClientRect().top>=document.querySelector('#orders').getBoundingClientRect().top-1)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('sailing-priority-'+viewport.width+'.png')});
+  if(viewport.width<=700)await orders.locator('[data-action=mobileEncounters]').click();
   await dock.click();
   await expect(page.locator('body')).toHaveAttribute('data-mode','approach');
  }
