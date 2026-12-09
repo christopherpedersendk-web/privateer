@@ -532,3 +532,24 @@ var count=s.traffic.length;regionalStrategy().convoyLosses[m.home]=1;
 var plan=convoyEscortPlan();var ok=Array.from(plan.values()).some(c=>c.id===m.id)&&new Set(Array.from(plan.values()).map(c=>c.id)).size===plan.size&&s.traffic.length===count;
 regionalStrategy().convoyLosses[m.home]=0;ok&&!Array.from(convoyEscortPlan().values()).some(c=>c.id===m.id);
 `);
+
+scenario('F8 commanders: cautious and aggressive opponents have distinct tactical thresholds',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var cautious=enemyCommanderProfile({kind:'British warship',home:1}),aggressive=enemyCommanderProfile({kind:'British warship',home:2});
+cautious.retreatHull>aggressive.retreatHull&&cautious.engagementRange>aggressive.engagementRange&&enemyCommanderProfile({kind:'British merchant',home:1})===null;
+`);
+scenario('F9 enemy damage: surviving vessel condition persists through reload and re-engagement',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship'),id=c.id;
+engage(c);s.fight.h=61;s.fight.s=43;s.fight.c=72;s.fight.morale=65;
+finish('Disengaged');var ok=c.condition.hull===61&&c.condition.rigging===43&&c.condition.crew===72;
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);c=s.traffic.find(c=>c.id===id);
+engage(c);ok&&s.fight.h===61&&s.fight.s===43&&s.fight.c===72&&s.fight.morale===65;
+`);
+scenario('F9 repairs: assigned depot repairs consume finite stores and do not restore crew',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.assignment?.role==='patrol'&&c.assignment.base),stock=coastalSiteBook()[c.assignment.base];
+c.condition=enemyCondition({hull:50,rigging:30,crew:60,morale:40},c.kind);
+stock.food=2;stock.canvas=1;repairAssignedPatrols();repairAssignedPatrols();
+c.condition.hull===75&&c.condition.rigging===55&&c.condition.crew===60&&c.condition.morale===50&&stock.food===0&&stock.canvas===0;
+`);
