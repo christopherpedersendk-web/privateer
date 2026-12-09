@@ -402,15 +402,22 @@ function aarhusPatrolWarning(from,to){
     ?'Dangerous waters with Danish patrol cover.':'High danger with limited Danish cover.';
   return danger+' British warships and privateers hunt this passage. Darkness narrows their lookout, but the voyage spans multiple watches.';
 }
+// F1 foundation: route assignments are authoritative; pursuit is a temporary
+// interruption. No additional ships, stock or rewards are created by this layer.
+function trafficAssignment(kind,from,to){
+ const role=kind==='Neutral merchant'?'trade':kind==='British merchant'?'supply':kind==='British warship'?'patrol':'hunt';
+ return {role,origin:from,destination:to};
+}
 function makeTraffic(id,from,to,kind){
-  const points=DENMARK.lanes[from][to].map(at);
-  return {id,kind,from,to,home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
+  const points=DENMARK.lanes[from][to].map(p=>({x:p[0],y:p[1]}));
+  return {id,kind,from,to,assignment:trafficAssignment(kind,from,to),home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x),...points[0],cooldown:0};
 }
 function populateTraffic(){
   const pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];
   if(s.openingOperations)pairs.push([0,2],[0,2]);
   const kinds=['British merchant','Neutral merchant','British warship','British privateer'];
   s.traffic??=[];
+  for(const contact of s.traffic)contact.assignment??=trafficAssignment(contact.kind,contact.from,contact.to);
   for(let i=s.traffic.length;i<pairs.length;i++){
     const [from,to]=pairs[i];
     const kind=i===10?'British warship':i===11?'British privateer':kinds[i%4];
@@ -425,7 +432,7 @@ function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
 }
 // P0 T2/T3: real-time observations only. Search never reads the unseen player position.
-// Traffic is reconstructed on load; strategic persistence is a separate F2 milestone.
+// F2 preserves validated contact identity, route progress and local observations.
 const PatrolObservationRules=Object.freeze({
   searchSeconds:8,
   range(base,light,weather,trim){

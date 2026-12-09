@@ -50,6 +50,40 @@ const GameSave = (() => {
       awaitingStart:!!sm.awaitingStart,target,cove:{x:sm.cove.x,y:sm.cove.y,r:sm.cove.r}
     };
   }
+  // Rebuild route geometry and vessel defaults from trusted map data; never
+  // accept saved waypoint arrays or arbitrary vessel names as authoritative.
+  function hydrateTraffic(raw,serial){
+    if(!Array.isArray(raw))return undefined;
+    const contacts=[],ids=new Set();
+    const kinds=['British merchant','Neutral merchant','British warship','British privateer'];
+    for(const entry of raw.slice(0,12)){
+      if(!entry||!Number.isSafeInteger(entry.id)||entry.id<0||entry.id>=serial||ids.has(entry.id)||
+        !kinds.includes(entry.kind)||!Number.isInteger(entry.from)||!Number.isInteger(entry.to)||
+        entry.from===entry.to||!Array.isArray(DENMARK.lanes[entry.from]?.[entry.to])||!point(entry))continue;
+      if(entry.x<0||entry.x>900||entry.y<0||entry.y>630)continue;
+      // Hydration runs before ocean.js initializes its canvas geometry helpers.
+      const contact=makeTraffic(entry.id,entry.from,entry.to,entry.kind);
+      if(!Number.isInteger(entry.index)||entry.index<0||entry.index>=contact.points.length||
+        ![-1,1].includes(entry.direction))continue;
+      contact.x=entry.x;contact.y=entry.y;contact.angle=entry.angle;
+      contact.index=entry.index;contact.direction=entry.direction;
+      contact.cooldown=number(entry.cooldown,0,0,120);
+      contact.shippingPatrol=entry.shippingPatrol===true&&entry.from===0&&entry.to===2&&['British warship','British privateer'].includes(entry.kind);
+      contact.chasing=entry.chasing===true;
+      contact.chaseTime=number(entry.chaseTime,0,0,120);
+      const sighting=entry.lastSighting;
+      if(sighting&&Number.isFinite(sighting.x)&&Number.isFinite(sighting.y)&&sighting.x>=0&&sighting.x<=900&&sighting.y>=0&&sighting.y<=630){
+        contact.searchRemaining=number(entry.searchRemaining,0,0,PatrolObservationRules.searchSeconds);
+        if(contact.searchRemaining>0){
+          contact.lastSighting={x:sighting.x,y:sighting.y};
+          contact.patrolState='searching'; // Reacquire only via a new observation.
+        }
+      }
+      if(!contact.lastSighting)contact.patrolState=contact.chasing?'returning':'patrolling';
+      ids.add(contact.id);contacts.push(contact);
+    }
+    return contacts;
+  }
   function hydrate(raw, stock) {
     if(!raw || typeof raw!=='object' || Array.isArray(raw) || !Array.isArray(raw.stock) || !Array.isArray(raw.cargo))throw Error('Invalid campaign structure');
     if(raw.schemaVersion>schemaVersion)throw Error('Save is from a newer game');
@@ -169,13 +203,13 @@ const GameSave = (() => {
       x:number(c.x,450,0,900),y:number(c.y,315,0,630),r:number(c.r,50,15,220),kind:c.kind,
       windShift:number(c.windShift,0,-Math.PI,Math.PI),vx:number(c.vx,0,-30,30),vy:number(c.vy,0,-30,30)
     }));
-    value.traffic=undefined; // Routes are reconstructed using current chart geometry.
+    value.traffic=raw.brig?hydrateTraffic(raw.traffic,value.serial):undefined;
     value.voyage=point(raw.voyage)?{...cleanObj(raw.voyage),dest:Math.floor(number(raw.voyage.dest,0,0,stock.length-1)),route:(Array.isArray(raw.voyage.route)?raw.voyage.route:[]).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:p.x,y:p.y}))}:null;
     if(value.voyage){
       value.voyage.lowProfile=raw.voyage.lowProfile===true;
       if(!Number.isInteger(value.voyage.routeOrigin)||!stock[value.voyage.routeOrigin])delete value.voyage.routeOrigin;
-      delete value.voyage.shadow;
-    } // Contact identities are rebuilt on load.
+      if(!value.traffic?.some(c=>c.id===value.voyage.shadow))delete value.voyage.shadow;
+    }
     value.fight=raw.fight && point(raw.fight.player)&&point(raw.fight.enemy)?{...cleanObj(raw.fight),player:{...cleanObj(raw.fight.player)},enemy:{...cleanObj(raw.fight.enemy)},h:number(raw.fight.h,100,0,100),s:number(raw.fight.s,100,0,100),c:number(raw.fight.c,100,0,100),balls:[],reload:number(raw.fight.reload,0,0,10),enemyReload:3,enemyTelegraph:0,enemyTelegraphMax:0,enemyTelegraphSide:0,enemyTelegraphShot:0,enemyTelegraphAngle:0,scrapeCooldown:0,scrapeSlow:0,braceTimer:number(raw.fight.braceTimer,0,0,5),braceCooldown:number(raw.fight.braceCooldown,0,0,10),elapsed:number(raw.fight.elapsed,0),level:number(raw.fight.level,1,1,10)}:null;
     value.harbour=value.voyage&&point(raw.harbour)&&raw.harbour.port>=0&&raw.harbour.port<stock.length&&Array.isArray(raw.harbour.layout?.moorings)&&raw.harbour.layout.moorings.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&['start','gate','berth','half','wind','phase'].every(k=>Number.isFinite(raw.harbour.layout[k]))?{...cleanObj(raw.harbour),layout:{...cleanObj(raw.harbour.layout)}}:null;
     value.openingOperations=OpeningRules.hydrate(raw.openingOperations);
