@@ -435,3 +435,25 @@ var rows=campaignNotices(),ok=rows.length===3&&tabBadge('Crown').includes('>3<')
 s.prizes[3].status='Settled';s.prisoners=[];s.dispatches[0].filed=true;
 ok&&campaignNotices().length===0&&tabBadge('CampaignOverview')==='';
 `);
+
+scenario('F1/F2: contact assignment, route progress and last observation survive commissioned reload',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.kind==='British warship'),v=s.voyage;
+var sight={x:v.x,y:v.y};PatrolObservationRules.observe(c,sight,true,0);
+c.chasing=true;c.cooldown=2;
+var before={id:c.id,x:c.x,y:c.y,index:c.index,direction:c.direction,serial:s.serial};
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+var restored=saved.traffic.find(t=>t.id===c.id);
+var ok=restored&&restored.assignment.role==='patrol'&&restored.assignment.origin===c.from&&restored.x===before.x&&restored.y===before.y&&restored.index===before.index&&restored.direction===before.direction&&restored.cooldown===2&&restored.patrolState==='searching'&&restored.lastSighting.x===sight.x&&saved.serial===before.serial;
+s=saved;populateTraffic();
+ok&&s.traffic.some(t=>t.id===before.id)&&s.traffic.length<=12;
+`);
+scenario('F2: malformed traffic records and forged saved routes cannot grant arbitrary movement or identities',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var raw=JSON.parse(JSON.stringify(s)),entry=raw.traffic[0],id=entry.id;
+entry.points=[{x:-9000,y:-9000}];entry.assignment={role:'fake'};
+raw.traffic[1].id=id;raw.traffic[2].from=999;
+var saved=GameSave.hydrate(raw,initial);
+var restored=saved.traffic.find(t=>t.id===id);
+restored&&restored.points.length>1&&restored.points[0].x>=0&&restored.assignment.role==='supply'&&saved.traffic.filter(t=>t.id===id).length===1&&!saved.traffic.some(t=>t.from===999);
+`);
