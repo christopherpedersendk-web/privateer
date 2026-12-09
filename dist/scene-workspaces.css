@@ -596,6 +596,7 @@ button,select,summary {touch-action:manipulation;}
 @media(max-width:700px){
  body[data-mode="sailing"]:not([data-submode="fog"]) #orders {
    display:flex;flex-direction:column;align-items:stretch;position:relative;
+   inset:auto; /* Reset the legacy floating dock's left/right/bottom offsets. */
    height:auto;max-height:none;overflow:visible;min-height:0;padding:4px;gap:3px;
  }
  body[data-mode="sailing"]:not([data-submode="fog"]) #sailingOrders {
