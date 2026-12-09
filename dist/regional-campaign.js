@@ -42,6 +42,7 @@ function campaignPatrolHome(kind,from,to){
   return Object.hasOwn(harbourProfiles,from)?from:Object.hasOwn(harbourProfiles,to)?to:null;
 }
 function campaignPatrolUnavailable(contact){
+  if(!coastalPatrolReady(contact))return true;
   if(!s.warMap||contact.home===null||contact.home===undefined)return false;
   if(contact.shippingPatrol&&contact.kind==='British privateer'&&aarhusPatrolPressure()<=.5)return true;
   const port=strategicPort(contact.home);
@@ -78,6 +79,12 @@ function advanceNationalCampaign(){
     for(const id of Object.keys(harbourProfiles)){
       if(war.convoyLosses[id]>0)war.convoyLosses[id]--;
       if(war.losses[id]<1||strategicPort(id).control==='liberated')continue;
+      const basePatrol=(s.traffic||[]).find(c=>c.home===Number(id)&&c.assignment?.base&&c.assignment.role==='patrol');
+      if(basePatrol){
+        const depot=coastalSiteBook()[basePatrol.assignment.base];
+        if(!depot||depot.food<4||depot.canvas<2)continue;
+        depot.food-=4;depot.canvas-=2;
+      }
       war.losses[id]--;
       strategicPort(id).presence=Math.min(100,strategicPort(id).presence+5);
       strategicPort(id).observed=s.day;

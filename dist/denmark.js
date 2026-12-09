@@ -36,7 +36,8 @@ const DENMARK = (() => {
   // Route along mutually visible offshore marks. Strict coast intersections
   // are checked in the same chart coordinates used by the sailing engine.
   const vertices=land.map(d=>d.slice(1,-1).split('L').map(p=>p.split(',').map(Number)));
-  const nodes=[...ports,...marks,...[[10.76,57.45],[10.86,57.15],[11.30,57.45],[11.48,56.64],[12.52,56.65],[11.03,56.48]].map(xy)];
+  const roadstead=[499.5,157.1];
+  const nodes=[...ports,...marks,roadstead,...[[10.76,57.45],[10.86,57.15],[11.30,57.45],[11.48,56.64],[12.52,56.65],[11.03,56.48]].map(xy)];
   const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   function clear(a,b){
     return !vertices.some(poly=>poly.some((c,i)=>{
@@ -45,7 +46,7 @@ const DENMARK = (() => {
     }));
   }
   const edges=nodes.map((a,i)=>nodes.flatMap((b,j)=>i!==j&&clear(a,b)?[[j,Math.hypot(a[0]-b[0],a[1]-b[1])]]:[]));
-  function routesFrom(start){
+  function routesFrom(start, destinations=ports.map((_,i)=>i)){
     const distance=nodes.map(()=>Infinity),previous=[],visited=new Set();
     distance[start]=0;
     for(;;){
@@ -58,7 +59,7 @@ const DENMARK = (() => {
         if(candidate<distance[to]){distance[to]=candidate;previous[to]=index}
       }
     }
-    return ports.map((_,end)=>{
+    return destinations.map(end=>{
       if(!Number.isFinite(distance[end]))throw Error('Unreachable harbour: '+portNames[end]);
       const route=[nodes[end]];
       while(end!==start){end=previous[end];route.unshift(nodes[end])}
@@ -66,6 +67,7 @@ const DENMARK = (() => {
     });
   }
   const lanes=ports.map((_,i)=>routesFrom(i));
+  const roadsteadRoute=routesFrom(8,[nodes.indexOf(roadstead)])[0];
   const landShape=land.map(d=>'<path class="land" d="'+d+'"/>').join('');
   const labels=[['J U T L A N D',9.32,56.38],['F U N E N',10.34,55.33],['ZEALAND',11.81,55.49],['S W E D E N',13.55,56.76],['Lolland',11.37,54.77],['Læsø',11.04,57.31],['Anholt',11.56,56.68]];
   const names=labels.map(([label,...ll])=>{let [x,y]=xy(ll);return '<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="#655c43" font-size="'+(label.length>7?13:10)+'" font-family="Georgia,serif">'+label+'</text>'}).join('');
@@ -77,5 +79,5 @@ const DENMARK = (() => {
   '<use href="#dkCoasts" stroke="#82a098" stroke-width="9" fill="none" opacity=".43"/><use href="#dkCoasts" stroke="#aac1ab" stroke-width="4" fill="none" opacity=".65"/><use href="#dkCoasts" fill="url(#dkPaper)" stroke="#726f55" stroke-width="1.1" stroke-linejoin="round"/>'+names+
   '<g fill="#e7e8ca" text-anchor="middle" font-family="Georgia,serif" font-style="italic" opacity=".82"><text x="533" y="203" font-size="21" letter-spacing="5" transform="rotate(-10 533 203)">Kattegat</text><text x="218" y="275" font-size="17" letter-spacing="3" transform="rotate(-75 218 275)">North Sea</text><text x="708" y="582" font-size="17" letter-spacing="3">Baltic Sea</text></g>'+portLabels+
   '<g transform="translate(80 110)" stroke="#ddd3aa" fill="none" opacity=".8"><circle r="28"/><circle r="24" stroke-width=".6"/><path d="M0-38 5-5 0 0-5-5ZM0 38-5 5 0 0 5 5ZM38 0 5 5 0 0 5-5ZM-38 0-5-5 0 0-5 5Z"/><path d="m0-38 5 33-5 5Zm38 38L5 5 0 0ZM0 38-5 5 0 0ZM-38 0-5-5 0 0Z" fill="#e6d5a2" stroke="none"/><text y="-44" text-anchor="middle" stroke="none" fill="#eee1ba" font-family="Georgia,serif" font-size="14">N</text></g></svg>';
-  return {width,height,portNames,ports,lanes,land,svg};
+  return {width,height,portNames,ports,lanes,land,svg,roadsteadRoute};
 })();
