@@ -333,6 +333,7 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
     await waitFrames(page, 2);
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
 
+    await revealShipInfo(page);
     for (const key of navGauges) {
       await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeVisible();
     }
@@ -462,6 +463,7 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
     await page.locator('#orders button[data-action="free"]').click();
     await waitFrames(page, 2);
 
+    await revealShipInfo(page);
     await expect(page.locator('#status [data-gauge="wind"]')).toBeVisible();
     await expect(page.locator('#status [data-gauge="heading"]')).toBeVisible();
     expect((await page.locator('#status [data-gauge="wind"]').textContent()).trim().length).toBeGreaterThan(0);
@@ -503,6 +505,7 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
     await page.locator('#orders button[data-action="free"]').click();
     await waitFrames(page, 2);
 
+    await revealShipInfo(page);
     const sailsGauge = page.locator('#status [data-gauge="sails"]');
     await expect(sailsGauge).toBeVisible();
     await expect(sailsGauge).toContainText(/furled|reefed|full/i);
@@ -650,6 +653,7 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
         .join(' '),
     );
     expect(contactText).toMatch(/HMS Lookout Test|warship|hostile/i);
+    await revealContacts(page);
     const contactBtns = page
       .locator('button[data-action^="contact-"], #lookout button, #contacts button')
       .locator('visible=true');
@@ -1371,3 +1375,13 @@ test.describe('Tier 1 — Feature Coverage (Phases 1–6)', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Follow the same disclosure controls available to the player on small screens.
+async function revealShipInfo(page){
+ const control=page.locator('#status .mobile-instruments');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
+async function revealContacts(page){
+ const control=page.locator('[data-action=mobileEncounters]');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
