@@ -114,6 +114,7 @@ function advanceNationalCampaign(){
   const war=regionalStrategy();
   if(s.day>=war.nextPatrol){
     war.nextPatrol=s.day+regionalPatrolInterval;
+    repairAssignedPatrols();
     for(const id of Object.keys(harbourProfiles)){
       war.alerts[id]=Math.max(0,(war.alerts[id]||0)-1);
       if(war.convoyLosses[id]>0)war.convoyLosses[id]--;
