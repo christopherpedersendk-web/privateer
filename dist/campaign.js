@@ -57,7 +57,7 @@ function campaignPanel(name,away){
 function campaignAction(a){
   if(a.startsWith('fog-start-')){startFog((s.traffic||[]).find(c=>c.id===Number(a.slice(10))));return true;}
   if(s.fogEncounter){if(a==='fog-withdraw'){if(paused)return true;finishFog(s.fogEncounter.mode==='evade'?'caught':'withdrawn');return true;}return false;}
-  if(discoveryAction(a)||openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
+  if(coastalSiteAction(a)||discoveryAction(a)||openingAction(a)||livingWorldAction(a)||maritimeAction(a)||escortAction(a)||harbourGoalAction(a))return true;
   if(a==='fieldRiggingCrew'||a==='fieldRiggingCanvas'){
     const material=a==='fieldRiggingCanvas';
     const before=s.rigging;
@@ -406,7 +406,7 @@ function aarhusPatrolWarning(from,to){
 // interruption. No additional ships, stock or rewards are created by this layer.
 function trafficAssignment(kind,from,to){
  const role=kind==='Neutral merchant'?'trade':kind==='British merchant'?'supply':kind==='British warship'?'patrol':'hunt';
- return {role,origin:from,destination:to};
+ return {role,origin:from,destination:to,...(role==='patrol'&&from===4&&to===5?{base:'northern-anchorage'}:{})};
 }
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(p=>({x:p[0],y:p[1]}));
@@ -530,8 +530,9 @@ const DiscoveryRules=Object.freeze({
       const entry=raw?.known?.[site.id];
       if(!entry||!['sighted','confirmed'].includes(entry.status)||!Number.isInteger(entry.day)||entry.day<1||entry.day>day)continue;
       known[site.id]={status:entry.status,day:entry.day};
+      const r=entry.recon;if(entry.status==='confirmed'&&r&&Number.isInteger(r.day)&&r.day>=1&&r.day<=day&&['ships','food','canvas'].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=100))known[site.id].recon={day:r.day,ships:r.ships,food:r.food,canvas:r.canvas};
     }
-    return {version:1,known};
+    return {version:1,known,sites:CoastalSiteRules.hydrate(raw?.sites)};
   },
   visible(site,v,range,line){
     return Math.hypot(site.x-v.x,site.y-v.y)<=range&&line(v,site);
@@ -541,7 +542,7 @@ const DiscoveryRules=Object.freeze({
       const entry=book?.known?.[site.id];if(!entry)return [];
       return [{id:site.id,x:site.x,y:site.y,status:entry.status,day:entry.day,stale:day-entry.day>5,
         label:entry.status==='confirmed'?site.name:'Unidentified coastal activity',
-        kind:entry.status==='confirmed'?site.kind:null}];
+        kind:entry.status==='confirmed'?site.kind:null,recon:entry.status==='confirmed'?entry.recon:undefined}];
     });
   }
 });
@@ -562,6 +563,73 @@ function observeDiscoveries(v,dt){
     }
   }
 }
+// F3/F4: bounded site inventories in the existing discovery book. Site
+// services are offshore interactions, not alternate ordinary harbour entry.
+const CoastalSiteRules=Object.freeze({
+ specs:Object.freeze({
+  'sound-cove':Object.freeze({type:'haven',food:8,canvas:2,recruits:1}),
+  'anholt-haven':Object.freeze({type:'haven',food:12,canvas:3,recruits:2}),
+  'grenaa-landing':Object.freeze({type:'haven',food:6,canvas:1,recruits:2}),
+  'northern-anchorage':Object.freeze({type:'base',food:20,canvas:8,recruits:0})
+ }),
+ hydrate(raw){
+  const out={};
+  for(const [id,d] of Object.entries(this.specs)){
+   const r=raw?.[id],bounded=(key,max)=>Number.isInteger(r?.[key])?Math.max(0,Math.min(max,r[key])):max;
+   out[id]={food:bounded('food',d.food),canvas:bounded('canvas',d.canvas),recruits:bounded('recruits',d.recruits),trust:Number.isInteger(r?.trust)?Math.max(0,Math.min(100,r.trust)):50,exposure:Number.isInteger(r?.exposure)?Math.max(0,Math.min(100,r.exposure)):0};
+  }
+  return out;
+ },
+ quote(state,site,action){
+  const r=state.discoveryBook?.sites?.[site],d=this.specs[site];
+  if(!r||d?.type!=='haven'||r.trust<20||r.exposure>=100)return null;
+  if(action==='food'&&r.food>0)return {cost:4,amount:Math.min(3,r.food),stock:'food'};
+  if(action==='repair'&&r.canvas>0&&state.rigging<80)return {cost:12,amount:1,stock:'canvas'};
+  if(action==='recruit'&&r.recruits>0)return {cost:15,amount:1,stock:'recruits'};
+  return null;
+ }
+});
+function coastalSiteBook(){const b=discoveryBook();return b.sites??=(CoastalSiteRules.hydrate(null));}
+function coastalSiteAccess(site){
+ const v=s.voyage;
+ return !!(s.brig&&v&&!s.fight&&!s.harbour&&!s.smuggle&&!s.fogEncounter&&!paused&&s.speed<=.5&&
+ discoveryBook().known[site.id]?.status==='confirmed'&&DiscoveryRules.visible(site,v,Math.min(12,explorationRange(v)),clearLine));
+}
+function coastalSiteAction(a){
+ const m=/^site-(food|repair|recruit|recon)-([a-z-]+)$/.exec(a);
+ if(!m)return false;
+ const [,action,id]=m,site=DiscoveryRules.sites.find(p=>p.id===id),spec=CoastalSiteRules.specs[id];
+ if(!site||!spec||!coastalSiteAccess(site))return true;
+ const stock=coastalSiteBook()[id];
+ if(action==='recon'){
+  if(spec.type!=='base')return true;
+  const assigned=(s.traffic||[]).filter(c=>c.assignment?.base===id&&!campaignPatrolUnavailable(c));
+  const summary=site.name+' · '+assigned.length+' assigned active vessels · '+stock.food+' provisions · '+stock.canvas+' repair stores.';
+  const b=discoveryBook();b.known[id].day=s.day;b.known[id].recon={day:s.day,ships:assigned.length,food:stock.food,canvas:stock.canvas};
+  record(summary);setCommandReport('Anchorage reconnaissance',summary,[['Active vessels',assigned.length],['Provisions',stock.food],['Repair stores',stock.canvas]]);return true;
+ }
+ const q=CoastalSiteRules.quote(s,id,action);
+ if(!q||s.cash<q.cost||(action==='recruit'&&s.crew>=crewCapacity()))return true;
+ s.cash-=q.cost;stock[q.stock]-=q.amount;
+ if(action==='food')s.grain+=q.amount;
+ if(action==='repair')s.rigging=Math.min(80,s.rigging+25);
+ if(action==='recruit')s.crew++;
+ stock.exposure=Math.min(100,stock.exposure+15);stock.trust=Math.min(100,stock.trust+2);
+ const msg=site.name+' · '+(action==='food'?q.amount+' provisions purchased':action==='repair'?'Rigging repaired to '+Math.round(s.rigging)+'%':'One sailor recruited')+' · '+q.cost+' rdl.';
+ logTransaction('CoastalService',{site:id,service:action,quantity:q.amount,total:q.cost});record(msg);
+ setCommandReport('Haven service',msg,[['Cost',q.cost+' rdl.'],['Exposure',stock.exposure+'/100'],['Trust',stock.trust+'/100']]);return true;
+}
+function coastalSiteControls(p){
+ const d=CoastalSiteRules.specs[p.id];if(!d||p.status!=='confirmed')return '';
+ const enabled=coastalSiteAccess(p);
+ if(d.type==='base')return act('site-recon-'+p.id,'Reconnoitre anchorage',!enabled,'btn-secondary');
+ const stock=coastalSiteBook()[p.id];
+ return '<small>Haven · trust '+stock.trust+' · exposure '+stock.exposure+' · provisions '+stock.food+' · repair stores '+stock.canvas+' · recruits '+stock.recruits+'</small>'+
+ ['food','repair','recruit'].map(action=>{
+  const q=CoastalSiteRules.quote(s,p.id,action);
+  return act('site-'+action+'-'+p.id,({food:'Buy provisions',repair:'Mend rigging',recruit:'Recruit sailor'})[action]+(q?' · '+q.cost+' rdl.':''),!enabled||!q||s.cash<q.cost||(action==='recruit'&&s.crew>=crewCapacity()),'btn-secondary');
+ }).join('');
+}
 function discoveryAction(a){
   const match=/^discover-inspect-([a-z-]+)$/.exec(a);
   if(!match)return false;
@@ -570,7 +638,7 @@ function discoveryAction(a){
   const book=discoveryBook(),site=DiscoveryRules.sites.find(p=>p.id===match[1]);
   if(!site||!book.known[site.id]||!DiscoveryRules.visible(site,v,Math.min(12,explorationRange(v)),clearLine))return true;
   const first=book.known[site.id].status!=='confirmed';
-  book.known[site.id]={status:'confirmed',day:s.day};
+  book.known[site.id]={...book.known[site.id],status:'confirmed',day:s.day};
   const summary=(first?'Discovered ':'Survey refreshed: ')+site.name+' · '+site.kind+'.';
   record(summary);notify(summary);
   if(first)setCommandReport('Location discovered',summary,[['Location',site.name],['Type',site.kind],['Observation','Day '+s.day]]);
@@ -580,7 +648,7 @@ function discoveryPanel(){
   if(!s.brig)return '';
   const known=DiscoveryRules.disclosed(discoveryBook(),s.day);
   return '<section aria-label="Exploration log"><h3>Exploration log</h3>'+
-    (known.length?known.map(p=>'<p><strong>'+commandText(p.label)+'</strong> · '+(p.kind?commandText(p.kind)+' · ':'')+'day '+p.day+(p.stale?' · report may be outdated':'')+'</p>').join(''):'<p>No coastal discoveries yet. Explore outside familiar shipping lanes.</p>')+'</section>';
+    (known.length?known.map(p=>'<p><strong>'+commandText(p.label)+'</strong> · '+(p.kind?commandText(p.kind)+' · ':'')+'day '+p.day+(p.stale?' · report may be outdated':'')+(p.recon?' · reconnaissance day '+p.recon.day+': '+p.recon.ships+' assigned vessels, '+p.recon.food+' provisions, '+p.recon.canvas+' repair stores':'')+'</p>').join(''):'<p>No coastal discoveries yet. Explore outside familiar shipping lanes.</p>')+'</section>';
 }
 function updateDiscoveryActions(){
   const slot=el('discoveryActions');if(!slot||!s.brig||!s.voyage)return;
@@ -588,7 +656,7 @@ function updateDiscoveryActions(){
   const nearby=DiscoveryRules.disclosed(discoveryBook(),s.day).filter(p=>DiscoveryRules.visible(p,v,explorationRange(v),clearLine));
   const html=nearby.map(p=>'<div class="discovery-contact"><strong>'+commandText(p.label)+'</strong><small> · '+Math.round(gap(p,v))+' nm</small> '+
     act('discover-inspect-'+p.id,p.status==='confirmed'?'Refresh survey':'Investigate',paused||s.speed>.5||gap(p,v)>Math.min(12,explorationRange(v)),'btn-secondary')+
-    (s.speed>.5?'<small> Reef sails to investigate.</small>':'')+'</div>').join('');
+    (s.speed>.5?'<small> Reef sails to investigate.</small>':'')+coastalSiteControls(p)+'</div>').join('');
   if(slot.dataset.discoveryHtml!==html){slot.dataset.discoveryHtml=html;slot.innerHTML=html;}
 }
 function drawDiscoveries(){
