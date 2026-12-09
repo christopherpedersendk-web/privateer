@@ -491,7 +491,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
 // Presentation only: rebuild contact cards even when simulation is paused.
 function renderNearbyContacts(v){
   if(!v)return;
-  const near=s.traffic.filter(c=>contactInRange(c,v));
+  const near=(s.traffic||[]).filter(c=>contactInRange(c,v));
   const box=el('contacts');
   if(box){
     const ordered=s.brig?near.slice().sort((a,b)=>Number(!!b.chasing)-Number(!!a.chasing)||a.id-b.id):near;
