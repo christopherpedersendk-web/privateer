@@ -11,11 +11,9 @@ function sizeChart(){
   camera.dpr=dpr;camera.cssW=cssW;camera.cssH=cssH;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
 }
-// Overview fits the entire region. Navigation fills the viewport where possible;
-// wide screens retain at most 100% of the chart width and pan vertically.
+// Overview fits the entire region. Navigation follows the ship at a closer scale.
 function navigationScale(width,height,zoom,follow){
   const fit=Math.min(width/chartBounds.width,height/chartBounds.height);
-  const fill=Math.max(width/chartBounds.width,height/chartBounds.height);
   // A navigation view covers roughly 100 chart units on its short axis;
   // overview retains the complete region. Aspect ratio is never distorted.
   return (follow||zoom>1?Math.max(fit,Math.min(width,height)/100/navigationZoom):fit)*zoom;
