@@ -409,8 +409,8 @@ function trafficAssignment(kind,from,to){
  return {role,origin:from,destination:to};
 }
 function makeTraffic(id,from,to,kind){
-  const points=DENMARK.lanes[from][to].map(at);
-  return {id,kind,from,to,assignment:trafficAssignment(kind,from,to),home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:bearing(points[0],points[1]),...points[0],cooldown:0};
+  const points=DENMARK.lanes[from][to].map(p=>({x:p[0],y:p[1]}));
+  return {id,kind,from,to,assignment:trafficAssignment(kind,from,to),home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x),...points[0],cooldown:0};
 }
 function populateTraffic(){
   const pairs=[[0,2],[0,3],[1,3],[2,3],[3,0],[2,0],[4,5],[6,7],[8,9],[5,9]];
