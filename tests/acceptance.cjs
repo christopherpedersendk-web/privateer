@@ -489,3 +489,26 @@ s.crew=crewCapacity();coastalSiteAction('site-recruit-sound-cove');var ok=s.cash
 stock.exposure=100;coastalSiteAction('site-food-sound-cove');
 ok&&s.cash===cash&&stock.food===8;
 `);
+
+scenario('F5 supply convoy: actual roadstead arrival replenishes finite stores once per loaded leg',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.assignment?.role==='supply'&&c.assignment.base==='northern-anchorage'),stock=coastalSiteBook()['northern-anchorage'];
+stock.food=3;stock.canvas=1;
+var end=c.points.length-1,site=DiscoveryRules.sites.find(p=>p.id==='northern-anchorage');
+var ok=gap(c.points[end],site)<.001;
+c.loaded=true;coastalRouteArrival(c,end);coastalRouteArrival(c,end);
+ok=ok&&stock.food===9&&stock.canvas===3&&!c.loaded;
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);s=saved;c=s.traffic.find(t=>t.id===c.id);stock=coastalSiteBook()['northern-anchorage'];
+coastalRouteArrival(c,end);ok=ok&&stock.food===9&&stock.canvas===3;
+coastalRouteArrival(c,0);coastalRouteArrival(c,end);
+ok&&stock.food===15&&stock.canvas===5;
+`);
+scenario('F6: depot shortage disables assigned patrol and reinforcement consumes finite stocks',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.assignment?.role==='patrol'&&c.assignment.base),stock=coastalSiteBook()[c.assignment.base],war=regionalStrategy();
+stock.food=0;stock.canvas=8;
+var ok=campaignPatrolUnavailable(c);war.losses[c.home]=1;s.day=war.nextPatrol;
+advanceNationalCampaign();ok=ok&&war.losses[c.home]===1&&stock.canvas===8;
+stock.food=8;s.day=war.nextPatrol;advanceNationalCampaign();
+ok&&war.losses[c.home]===0&&stock.food===4&&stock.canvas===6;
+`);
