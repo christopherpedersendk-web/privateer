@@ -550,6 +550,23 @@ scenario('F9 repairs: assigned depot repairs consume finite stores and do not re
 s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
 var c=s.traffic.find(c=>c.assignment?.role==='patrol'&&c.assignment.base),stock=coastalSiteBook()[c.assignment.base];
 c.condition=enemyCondition({hull:50,rigging:30,crew:60,morale:40},c.kind);
-stock.food=2;stock.canvas=1;repairAssignedPatrols();repairAssignedPatrols();
-c.condition.hull===75&&c.condition.rigging===55&&c.condition.crew===60&&c.condition.morale===50&&stock.food===0&&stock.canvas===0;
+stock.food=2;stock.canvas=1;repairAssignedPatrols();
+var noRemoteRepair=c.condition.hull===50&&stock.food===2;
+var site=DiscoveryRules.sites.find(p=>p.id===c.assignment.base);
+Object.assign(c,{x:site.x,y:site.y});depotRepairJourney(c,.05);
+repairAssignedPatrols();repairAssignedPatrols();
+noRemoteRepair&&c.condition.hull===75&&c.condition.rigging===55&&c.condition.crew===60&&c.condition.morale===50&&stock.food===0&&stock.canvas===0;
+`);
+
+scenario('F9 physical repair: damaged patrol arrival is required and docking persists',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var c=s.traffic.find(c=>c.assignment?.role==='patrol'&&c.assignment.base);
+var site=DiscoveryRules.sites.find(p=>p.id===c.assignment.base);
+c.condition=enemyCondition({hull:50,rigging:50},c.kind);
+Object.assign(c,{x:site.x,y:site.y+5});
+var before=gap(c,site);depotRepairJourney(c,1);
+var ok=gap(c,site)<before&&!c.repairDocked;
+Object.assign(c,{x:site.x,y:site.y});depotRepairJourney(c,.05);
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&saved.traffic.find(t=>t.id===c.id).repairDocked===true;
 `);
