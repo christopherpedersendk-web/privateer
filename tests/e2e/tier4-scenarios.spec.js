@@ -397,6 +397,7 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
       await waitFrames(page, 2);
     }
 
+    await revealShipInfo(page);
     for (const key of ['sails', 'wind', 'heading']) {
       const g = page.locator(`#status [data-gauge="${key}"]`);
       await expect(g).toBeVisible();
@@ -708,3 +709,13 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Follow the same disclosure controls available to the player on small screens.
+async function revealShipInfo(page){
+ const control=page.locator('#status .mobile-instruments');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
+async function revealContacts(page){
+ const control=page.locator('[data-action=mobileEncounters]');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
