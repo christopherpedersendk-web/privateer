@@ -493,7 +493,8 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
   const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
   const hostile=c.kind==='British warship'||c.kind==='British privateer';
-  const radius=s.brig?PatrolObservationRules.range(chaseR,1,1,s.speed):chaseR;
+  const alert=s.brig&&s.warMap?(regionalStrategy().alerts?.[c.home]||0):0;
+  const radius=s.brig?PatrolObservationRules.range(chaseR,1+alert*.12,1,s.speed):chaseR;
   const seen=!c.cooldown&&hostile&&d<radius&&clearLine(c,v);
   const target=s.brig&&hostile&&!c.cooldown?PatrolObservationRules.observe(c,v,seen,dt):null;
   if(seen){
