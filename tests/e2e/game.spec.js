@@ -389,6 +389,14 @@ test.describe('Kattegat Privateer browser E2E', () => {
       innerW: window.innerWidth,
     }));
     expect(sailOverflow.scrollW).toBeLessThanOrEqual(sailOverflow.innerW);
+    // The relative mobile dock must not inherit the legacy floating offsets.
+    const dockGeometry=await page.locator('#orders').evaluate(node=>{
+      const r=node.getBoundingClientRect(),deck=node.closest('.deck').getBoundingClientRect();
+      return {left:r.left,right:r.right,deckLeft:deck.left,deckRight:deck.right,offset:getComputedStyle(node).left};
+    });
+    expect(dockGeometry.offset).toBe('auto');
+    expect(dockGeometry.left).toBeGreaterThanOrEqual(dockGeometry.deckLeft-1);
+    expect(dockGeometry.right).toBeLessThanOrEqual(dockGeometry.deckRight+1);
 
     // (b) Compass heading stays strictly within 0..359 after repeated port turns (angle < -10 rad)
     const compass = await page.evaluate(() => {
