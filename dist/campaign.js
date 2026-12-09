@@ -413,8 +413,8 @@ function makeTraffic(id,from,to,kind){
   // The supply ship approaches the roadstead from the northern shipping lane
   // rather than teleporting supplies from a distant harbour.
   if(kind==='British merchant'&&from===8&&to===9){
-    const lane=DENMARK.lanes[8][6].map(p=>({x:p[0],y:p[1]}));
-    points.splice(0,points.length,...lane,{x:499.5,y:157.1});
+    const lane=DENMARK.roadsteadRoute.map(p=>({x:p[0],y:p[1]}));
+    points.splice(0,points.length,...lane);
   }
   return {id,kind,from,to,assignment:trafficAssignment(kind,from,to),home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x),...points[0],cooldown:0};
 }
