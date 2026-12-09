@@ -410,6 +410,12 @@ function trafficAssignment(kind,from,to){
 }
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(p=>({x:p[0],y:p[1]}));
+  // The supply ship approaches the roadstead from the northern shipping lane
+  // rather than teleporting supplies from a distant harbour.
+  if(kind==='British merchant'&&from===8&&to===9){
+    const lane=DENMARK.lanes[8][6].map(p=>({x:p[0],y:p[1]}));
+    points.splice(0,points.length,...lane,{x:499.5,y:157.1});
+  }
   return {id,kind,from,to,assignment:trafficAssignment(kind,from,to),home:campaignPatrolHome(kind,from,to),faction:kind==='Neutral merchant'?'Neutral':'British',captain:captainLevel(id),guns:kind==='British warship'?20:12,crew:kind==='British warship'?60:30,cargo:kind==='British merchant'?[6,4,2,1]:[0,0,0,0],name:shipNames[id%shipNames.length]+' '+(1+Math.floor(id/shipNames.length)),points,index:1,direction:1,angle:Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x),...points[0],cooldown:0};
 }
 function populateTraffic(){
@@ -433,7 +439,7 @@ function populateTraffic(){
 function coastalRouteArrival(c,endpoint){
  if(c.placing||!s.brig||c.assignment?.role!=='supply'||!c.assignment.base)return;
  const stock=coastalSiteBook()[c.assignment.base];
- if(!stock)return;
+ if(!stock||c.disabledUntil)return;
  if(endpoint===0){c.loaded=true;return;}
  if(endpoint!==c.points.length-1||c.loaded===false)return;
  c.loaded=false;
@@ -441,6 +447,10 @@ function coastalRouteArrival(c,endpoint){
  stock.food+=food;stock.canvas+=canvas;
 }
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0||c.index===c.points.length-1)coastalRouteArrival(c,c.index);if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
+function coastalPatrolReady(contact){
+ if(!s.brig||!contact.assignment?.base||contact.assignment.role!=='patrol')return true;
+ const stock=coastalSiteBook()[contact.assignment.base];return !!stock&&stock.food>0&&stock.canvas>0;
+}
 function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
 }
