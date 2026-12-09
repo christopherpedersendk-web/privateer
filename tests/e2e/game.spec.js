@@ -394,7 +394,8 @@ test.describe('Kattegat Privateer browser E2E', () => {
       const r=node.getBoundingClientRect(),deck=node.closest('.deck').getBoundingClientRect();
       return {left:r.left,right:r.right,deckLeft:deck.left,deckRight:deck.right,offset:getComputedStyle(node).left};
     });
-    expect(dockGeometry.offset).toBe('auto');
+    // CSSOM may resolve auto insets on relatively positioned boxes to 0px.
+    expect(['auto','0px']).toContain(dockGeometry.offset);
     expect(dockGeometry.left).toBeGreaterThanOrEqual(dockGeometry.deckLeft-1);
     expect(dockGeometry.right).toBeLessThanOrEqual(dockGeometry.deckRight+1);
 
