@@ -1705,3 +1705,15 @@ test('combat redraw clears previous frames, including after camera movement and 
  expect(result.opaque).toBe(true);
  expect(result.same).toBe(true);
 });
+
+
+test('commissioned traffic and campaign survive a cold browser reload without save recovery',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Start commission'}).click();
+ await page.locator('#restartDialog button[value=restart]').click();
+ const before=await page.evaluate(()=>({ids:s.traffic.map(c=>c.id),day:s.day,cash:s.cash}));
+ await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ expect(await page.evaluate(()=>({ids:s.traffic.map(c=>c.id),day:s.day,cash:s.cash}))).toEqual(before);
+ expect(await page.evaluate(()=>!!localStorage.getItem('kattegat.recovery'))).toBe(false);
+});
