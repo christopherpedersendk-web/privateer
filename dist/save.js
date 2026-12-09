@@ -223,6 +223,7 @@ const GameSave = (() => {
     EquipmentRules.hydrate(value,raw);
     if(value.fight){const pending=EquipmentRules.pending(value,value.fight);if(pending)value.fight.pendingTreasure=pending;else delete value.fight.pendingTreasure;}
     OpeningRules.validateAssignments(value);
+    value.worldDayProcessed=Number.isSafeInteger(raw.worldDayProcessed)?Math.max(1,Math.min(value.day,raw.worldDayProcessed)):value.day;
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
     if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
     value.livingWorld=value.warMap&&value.openingOperations?LivingWorldRules.hydrate(raw.livingWorld):null;
