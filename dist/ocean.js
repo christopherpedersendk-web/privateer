@@ -1354,7 +1354,7 @@ function draw(){
   ctx.restore();
   drawWeatherOverlay(W,H);
   drawWindCompass(W-56,56,40);
-  if(!f.surrender){ctx.save();ctx.fillStyle='rgba(12,28,30,.85)';ctx.fillRect(12,12,240,40);ctx.fillStyle='#fff4d8';ctx.font='bold 14px Georgia';ctx.fillText('Separation: '+Math.round(gap(f.player,f.enemy))+' / '+BattleEscapeRules.distance+' yd',20,29);ctx.font='12px Georgia';ctx.fillText(f.escapeTime>0?'Breaking contact: '+f.escapeTime.toFixed(1)+' / 3 s':f.retreating?'Enemy attempting escape':'Open water · no fixed boundary',20,44);ctx.restore();}
+  if(!f.surrender){ctx.save();ctx.fillStyle='rgba(12,28,30,.85)';ctx.fillRect(12,12,240,40);ctx.fillStyle='#fff4d8';ctx.font='bold 14px Georgia';ctx.fillText('Separation: '+Math.round(gap(f.player,f.enemy))+' / '+BattleEscapeRules.distance+' yd',20,29);ctx.font='12px Georgia';ctx.fillText(f.escapeTime>0?'Breaking contact: '+f.escapeTime.toFixed(1)+' / '+BattleEscapeRules.seconds+' s':f.retreating?'Enemy attempting escape':'Open water · no fixed boundary',20,44);ctx.restore();}
   if(paused)drawPauseOverlay(W,H);
   ctx.restore();
 }
