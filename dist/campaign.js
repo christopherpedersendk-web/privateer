@@ -272,7 +272,7 @@ function adjustContactCourse(command,contact){
 function updateShadowCourse(voyage){
   if(voyage.shadow===undefined)return;
   const contact=s.traffic.find(c=>c.id===voyage.shadow&&!c.cooldown&&!campaignPatrolUnavailable(c));
-  if(!contact||gap(voyage,contact)>90){
+  if(!contact||gap(voyage,contact)>90||!clearLine(voyage,contact)){
     delete voyage.shadow;
     voyage.route=[];voyage.stopped=true;
     notify('Lost sight of the shadowed contact.');
@@ -458,17 +458,41 @@ function retainEnemyDamage(contact,fight){
  contact.condition=enemyCondition({hull:fight.h,rigging:fight.s,crew:fight.c,morale:fight.morale},contact.kind);
  contact.chasing=false;contact.chaseTime=0;contact.searchRemaining=0;delete contact.lastSighting;
 }
+function needsDepotRepair(c){
+ return c.assignment?.role==='patrol'&&c.assignment.base==='northern-anchorage'&&c.condition&&(c.condition.hull<75||c.condition.rigging<75);
+}
+function depotRepairJourney(c,dt){
+ if(!needsDepotRepair(c)&&!c.repairing)return false;
+ if(c.assignment?.base!=='northern-anchorage'||!c.condition)return false;
+ const site=DiscoveryRules.sites.find(p=>p.id===c.assignment.base);
+ if(!site)return false;
+ c.repairing=true;
+ if(gap(c,site)<=2){c.x=site.x;c.y=site.y;c.repairDocked=true;return true;}
+ c.repairDocked=false;
+ const route=DENMARK.roadsteadApproaches.map(points=>points.map(p=>({x:p[0],y:p[1]}))).filter(points=>clearLine(c,points[0])).sort((a,b)=>{
+  const length=p=>gap(c,p[0])+p.slice(1).reduce((sum,q,i)=>sum+gap(p[i],q),0);
+  return length(a)-length(b);
+ })[0];
+ if(route&&dt>0){
+  const next=route.find(p=>gap(c,p)>1&&clearLine(c,p));
+  if(next){c.angle=bearing(c,next);move(c,Math.min(gap(c,next),Math.max(2,6*(c.condition.rigging/100))*dt),1);}
+ }
+ return true;
+}
 function repairAssignedPatrols(){
  for(const contact of s.traffic||[]){
-  if(contact.assignment?.role!=='patrol'||!contact.assignment.base||!contact.condition)continue;
+  if(!contact.repairDocked||!contact.repairing||!contact.condition)continue;
+  const site=DiscoveryRules.sites.find(p=>p.id===contact.assignment?.base);
+  if(!site||gap(contact,site)>2)continue;
   const stock=coastalSiteBook()[contact.assignment.base],c=contact.condition;
-  if(!stock||stock.food<2||stock.canvas<1||(c.hull>=100&&c.rigging>=100))continue;
-  // This is a scheduled depot repair allocation, not physical dock travel.
+  if(!stock||stock.food<2||stock.canvas<1)continue;
   stock.food-=2;stock.canvas--;c.hull=Math.min(100,c.hull+25);c.rigging=Math.min(100,c.rigging+25);c.morale=Math.min(100,c.morale+10);
+  if(c.hull>=75&&c.rigging>=75){contact.repairing=false;contact.repairDocked=false;contact.escortReturning=true;}
  }
 }
 function coastalPatrolReady(contact){
  if(!s.brig||!contact.assignment?.base||contact.assignment.role!=='patrol')return true;
+ if(contact.repairing||needsDepotRepair(contact))return true; // Damaged ships remain observable during retreat.
  const stock=coastalSiteBook()[contact.assignment.base];return !!stock&&stock.food>0&&stock.canvas>0;
 }
 function contactInRange(contact,voyage){
@@ -505,7 +529,7 @@ function convoyEscortPlan(){
  const traffic=s.traffic||[],used=new Set();
  const merchants=traffic.filter(c=>c.assignment?.role==='supply'&&c.home!=null&&(regionalStrategy().convoyLosses[c.home]||0)>=1&&!campaignPatrolUnavailable(c)).sort((a,b)=>a.id-b.id);
  for(const merchant of merchants){
-   const escort=traffic.filter(c=>c.kind==='British warship'&&!used.has(c.id)&&!c.cooldown&&!c.chasing&&!campaignPatrolUnavailable(c)&&gap(c,merchant)<=100&&clearLine(c,merchant)).sort((a,b)=>gap(a,merchant)-gap(b,merchant)||a.id-b.id)[0];
+   const escort=traffic.filter(c=>c.kind==='British warship'&&!used.has(c.id)&&!c.cooldown&&!c.chasing&&!c.repairing&&!needsDepotRepair(c)&&!campaignPatrolUnavailable(c)&&gap(c,merchant)<=100&&clearLine(c,merchant)).sort((a,b)=>gap(a,merchant)-gap(b,merchant)||a.id-b.id)[0];
    if(escort){used.add(escort.id);result.set(escort.id,merchant);}
  }
  return result;
@@ -527,7 +551,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const exposed=hunting&&aarhusPatrolWaters(v)&&
     ![0,2].some(id=>gap(v,at(DENMARK.ports[id]))<24);
   const pressure=exposed?aarhusPatrolPressure():0;
-  for(const c of s.traffic){if(campaignPatrolUnavailable(c))continue;c.cooldown=Math.max(0,c.cooldown-dt);let d=gap(v,c);
+  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);if(s.brig&&c.home!=null&&strategicPort(c.home)?.control!=='liberated'&&!(regionalStrategy().losses[c.home]>=1)&&depotRepairJourney(c,dt))continue;if(campaignPatrolUnavailable(c))continue;let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
   const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;

@@ -72,6 +72,7 @@ const GameSave = (() => {
       contact.loaded=entry.loaded!==false;
       if(entry.condition&&typeof entry.condition==='object')contact.condition=enemyCondition(entry.condition,contact.kind);
       contact.escortReturning=entry.escortReturning===true;
+      if(contact.assignment?.role==='patrol'&&contact.assignment.base&&contact.condition){contact.repairing=entry.repairing===true;contact.repairDocked=contact.repairing&&entry.repairDocked===true;}
       contact.chasing=entry.chasing===true;
       contact.chaseTime=number(entry.chaseTime,0,0,120);
       const sighting=entry.lastSighting;
