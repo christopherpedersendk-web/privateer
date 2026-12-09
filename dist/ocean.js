@@ -331,6 +331,7 @@ function orders(){
     +'<p id="seaNote" class="meta"></p>'+'</div></div>';
   helm.innerHTML=helmControls(false);
   notify(tip);
+  renderNearbyContacts(v);
   updateSailingHud();
 }
 
