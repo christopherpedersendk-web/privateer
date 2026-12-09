@@ -439,7 +439,7 @@ function populateTraffic(){
 function coastalRouteArrival(c,endpoint){
  if(c.placing||!s.brig||c.assignment?.role!=='supply'||!c.assignment.base)return;
  const stock=coastalSiteBook()[c.assignment.base];
- if(!stock||c.disabledUntil)return;
+ if(!stock)return;
  if(endpoint===0){c.loaded=true;return;}
  if(endpoint!==c.points.length-1||c.loaded===false)return;
  c.loaded=false;
