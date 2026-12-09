@@ -406,7 +406,7 @@ function aarhusPatrolWarning(from,to){
 // interruption. No additional ships, stock or rewards are created by this layer.
 function trafficAssignment(kind,from,to){
  const role=kind==='Neutral merchant'?'trade':kind==='British merchant'?'supply':kind==='British warship'?'patrol':'hunt';
- return {role,origin:from,destination:to,...(role==='patrol'&&from===4&&to===5?{base:'northern-anchorage'}:{})};
+ return {role,origin:from,destination:to,...(role==='patrol'&&from===4&&to===5?{base:'northern-anchorage'}:role==='supply'&&from===8&&to===9?{base:'northern-anchorage'}:{})};
 }
 function makeTraffic(id,from,to,kind){
   const points=DENMARK.lanes[from][to].map(p=>({x:p[0],y:p[1]}));
@@ -423,11 +423,24 @@ function populateTraffic(){
     const kind=i===10?'British warship':i===11?'British privateer':kinds[i%4];
     const contact=makeTraffic(s.serial++,from,to,kind);
     if(i>=10)contact.shippingPatrol=true;
-    moveContact(contact,i>=10?100+(i-10)*70:16+i*23);
+    // Initial placement must not deliver supplies or consume strategic stock.
+    contact.placing=true;moveContact(contact,i>=10?100+(i-10)*70:16+i*23);delete contact.placing;
     s.traffic.push(contact);
   }
 }
-function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
+// A delivery is earned only by completing the loaded leg of the assigned
+// route. A return leg reloads the ship, not the depot. No render-time ticks.
+function coastalRouteArrival(c,endpoint){
+ if(c.placing||!s.brig||c.assignment?.role!=='supply'||!c.assignment.base)return;
+ const stock=coastalSiteBook()[c.assignment.base];
+ if(!stock)return;
+ if(endpoint===0){c.loaded=true;return;}
+ if(endpoint!==c.points.length-1||c.loaded===false)return;
+ c.loaded=false;
+ const food=Math.min(6,Math.max(0,20-stock.food)),canvas=Math.min(2,Math.max(0,8-stock.canvas));
+ stock.food+=food;stock.canvas+=canvas;
+}
+function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0||c.index===c.points.length-1)coastalRouteArrival(c,c.index);if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
 function contactInRange(contact,voyage){
   return !campaignPatrolUnavailable(contact)&&!contact.cooldown&&gap(contact,voyage)<65;
 }
