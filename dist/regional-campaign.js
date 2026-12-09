@@ -37,6 +37,7 @@ function hydrateRegionalStrategy(raw,day){
 // Reports are derived from actual recorded changes, not live enemy locations.
 // A one-day transmission delay and finite lifetime keep rumours imperfect.
 const regionalRumourText=Object.freeze({
+ escort:['Merchant crews','British merchants have been seen sailing with armed escorts'],
  alert:['Fishermen','British lookouts are keeping a closer watch'],
  reinforcement:['Harbour pilots','A replacement British patrol has entered service'],
  shortage:['Merchant crews','British patrol replacements are delayed by shortages'],
