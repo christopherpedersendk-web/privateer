@@ -447,6 +447,26 @@ function coastalRouteArrival(c,endpoint){
  stock.food+=food;stock.canvas+=canvas;
 }
 function moveContact(c,step){while(step>.01){let t=c.points[c.index],d=gap(c,t);if(d>.01)c.angle=bearing(c,t);if(d>step){move(c,step,1);return}c.x=t.x;c.y=t.y;step-=d;if(c.index===0||c.index===c.points.length-1)coastalRouteArrival(c,c.index);if(c.index===0)c.direction=1;else if(c.index===c.points.length-1)c.direction=-1;c.index+=c.direction}}
+// Surviving contacts keep the condition of their last engagement. A depot
+// can restore hull and rigging only during a scheduled repair check.
+function enemyCondition(raw,kind){
+ const cap=(v,fallback,min)=>Number.isFinite(v)?Math.max(min,Math.min(100,v)):fallback;
+ return {hull:cap(raw?.hull,100,1),rigging:cap(raw?.rigging,100,0),crew:cap(raw?.crew,kind==='British merchant'?55:100,1),morale:cap(raw?.morale,100,0)};
+}
+function retainEnemyDamage(contact,fight){
+ if(!s.brig||!contact||fight.surrender||fight.h<=0)return;
+ contact.condition=enemyCondition({hull:fight.h,rigging:fight.s,crew:fight.c,morale:fight.morale},contact.kind);
+ contact.chasing=false;contact.chaseTime=0;contact.searchRemaining=0;delete contact.lastSighting;
+}
+function repairAssignedPatrols(){
+ for(const contact of s.traffic||[]){
+  if(contact.assignment?.role!=='patrol'||!contact.assignment.base||!contact.condition)continue;
+  const stock=coastalSiteBook()[contact.assignment.base],c=contact.condition;
+  if(!stock||stock.food<2||stock.canvas<1||(c.hull>=100&&c.rigging>=100))continue;
+  // This is a scheduled depot repair allocation, not physical dock travel.
+  stock.food-=2;stock.canvas--;c.hull=Math.min(100,c.hull+25);c.rigging=Math.min(100,c.rigging+25);c.morale=Math.min(100,c.morale+10);
+ }
+}
 function coastalPatrolReady(contact){
  if(!s.brig||!contact.assignment?.base||contact.assignment.role!=='patrol')return true;
  const stock=coastalSiteBook()[contact.assignment.base];return !!stock&&stock.food>0&&stock.canvas>0;
