@@ -463,6 +463,7 @@ function needsDepotRepair(c){
 }
 function depotRepairJourney(c,dt){
  if(!needsDepotRepair(c)&&!c.repairing)return false;
+ if(c.assignment?.base!=='northern-anchorage'||!c.condition)return false;
  const site=DiscoveryRules.sites.find(p=>p.id===c.assignment.base);
  if(!site)return false;
  c.repairing=true;
@@ -473,7 +474,7 @@ function depotRepairJourney(c,dt){
   return length(a)-length(b);
  })[0];
  if(route&&dt>0){
-  const next=route.find(p=>gap(c,p)>1);
+  const next=route.find(p=>gap(c,p)>1&&clearLine(c,p));
   if(next){c.angle=bearing(c,next);move(c,Math.min(gap(c,next),Math.max(2,6*(c.condition.rigging/100))*dt),1);}
  }
  return true;
@@ -491,6 +492,7 @@ function repairAssignedPatrols(){
 }
 function coastalPatrolReady(contact){
  if(!s.brig||!contact.assignment?.base||contact.assignment.role!=='patrol')return true;
+ if(contact.repairing||needsDepotRepair(contact))return true; // Damaged ships remain observable during retreat.
  const stock=coastalSiteBook()[contact.assignment.base];return !!stock&&stock.food>0&&stock.canvas>0;
 }
 function contactInRange(contact,voyage){
@@ -549,7 +551,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const exposed=hunting&&aarhusPatrolWaters(v)&&
     ![0,2].some(id=>gap(v,at(DENMARK.ports[id]))<24);
   const pressure=exposed?aarhusPatrolPressure():0;
-  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);if(s.brig&&depotRepairJourney(c,dt))continue;if(campaignPatrolUnavailable(c))continue;let d=gap(v,c);
+  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);if(s.brig&&c.home!=null&&strategicPort(c.home)?.control!=='liberated'&&!(regionalStrategy().losses[c.home]>=1)&&depotRepairJourney(c,dt))continue;if(campaignPatrolUnavailable(c))continue;let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
   const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
