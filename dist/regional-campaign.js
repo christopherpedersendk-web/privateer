@@ -6,6 +6,18 @@ const regionalCommanders=Object.freeze({
   5:'Commander Blake',6:'Captain Fenwick',7:'Commander Ashcombe'
 });
 
+// Named regional commanders have stable, bounded tactical preferences.
+const commanderProfiles=Object.freeze({
+ 1:Object.freeze({style:'Cautious',retreatHull:36,retreatMorale:28,engagementRange:345}),
+ 2:Object.freeze({style:'Aggressive',retreatHull:18,retreatMorale:14,engagementRange:270}),
+ 4:Object.freeze({style:'Defensive',retreatHull:32,retreatMorale:25,engagementRange:350}),
+ 5:Object.freeze({style:'Methodical',retreatHull:27,retreatMorale:22,engagementRange:310}),
+ 6:Object.freeze({style:'Aggressive',retreatHull:18,retreatMorale:14,engagementRange:270}),
+ 7:Object.freeze({style:'Cautious',retreatHull:36,retreatMorale:28,engagementRange:345})
+});
+function enemyCommanderProfile(fight){
+ return s.brig&&fight.kind!=='British merchant'?commanderProfiles[fight.home]||null:null;
+}
 function regionalFleet(state=s){
   return state.prizes.filter(prize=>prize.status==='Settled'&&
     Object.hasOwn(fleetAssignments,prize.disposition)&&Number.isFinite(prize.refitUntil)&&prize.refitUntil<=state.day);
