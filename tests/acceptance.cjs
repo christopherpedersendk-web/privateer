@@ -570,3 +570,24 @@ Object.assign(c,{x:site.x,y:site.y});depotRepairJourney(c,.05);
 var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
 ok&&saved.traffic.find(t=>t.id===c.id).repairDocked===true;
 `);
+
+scenario('S1 world director: batch days equal individual days and cannot repeat same day',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();s.rng=12345;
+var start=JSON.stringify(s);advance(9);
+var snapshot=JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+var repeat=runWorldDay()===false;
+s=GameSave.hydrate(JSON.parse(start),initial);
+for(var i=0;i<9;i++)advance(1);
+repeat&&snapshot===JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook})&&GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial).worldDayProcessed===s.day;
+`);
+scenario('S3 reconstruction: liberated harbour contributions are bounded, persistent and unlock real service benefit once',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.p=2;s.cash=300;s.cargo[1]=8;
+reconstructionAction('rebuild-gold');var ok=s.cash===300;
+strategicPort(2).control='liberated';var before=portMod(2).repairRate;
+reconstructionAction('rebuild-gold');reconstructionAction('rebuild-gold');reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ok=ok&&s.cash===150&&s.cargo[1]===2&&reconstructionComplete(2)&&portMod(2).repairRate<before;
+reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&s.cash===150&&s.cargo[1]===2&&reconstructionComplete(2)&&portMod(2).repairRate<before;
+`);
