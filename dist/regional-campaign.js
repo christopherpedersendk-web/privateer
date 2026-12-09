@@ -30,9 +30,33 @@ function hydrateRegionalStrategy(raw,day){
   const fleetRoute=raw?.fleetRoute;
   const validRoute=fleetRoute&&Object.hasOwn(harbourProfiles,fleetRoute.port)&&
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
-  return {alerts:Object.fromEntries(Object.keys(harbourProfiles).map(id=>[id,Math.min(3,control(raw?.alerts?.[id]))])),convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
+  return {rumours:hydrateRegionalRumours(raw?.rumours,day),alerts:Object.fromEntries(Object.keys(harbourProfiles).map(id=>[id,Math.min(3,control(raw?.alerts?.[id]))])),convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
     nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
+}
+// Reports are derived from actual recorded changes, not live enemy locations.
+// A one-day transmission delay and finite lifetime keep rumours imperfect.
+const regionalRumourText=Object.freeze({
+ alert:['Fishermen','British lookouts are keeping a closer watch'],
+ reinforcement:['Harbour pilots','A replacement British patrol has entered service'],
+ shortage:['Merchant crews','British patrol replacements are delayed by shortages'],
+ raid:['Coastal messengers','A British raid is reported to be forming']
+});
+function hydrateRegionalRumours(raw,day){
+ return (Array.isArray(raw)?raw:[]).filter(r=>r&&Object.hasOwn(regionalRumourText,r.kind)&&Object.hasOwn(harbourProfiles,r.port)&&Number.isInteger(r.day)&&r.day>=1&&r.day<=day&&day-r.day<=12).slice(-24).map(r=>({kind:r.kind,port:Number(r.port),day:r.day}));
+}
+function regionalRumour(kind,port){
+ const w=regionalStrategy();
+ w.rumours=hydrateRegionalRumours(w.rumours,s.day);
+ if(!w.rumours.some(r=>r.kind===kind&&r.port===Number(port)&&r.day===s.day))w.rumours.push({kind,port:Number(port),day:s.day});
+ w.rumours=w.rumours.slice(-24);
+}
+function regionalRumourPanel(tavern=false){
+ if(!s.warMap||s.voyage||s.fight||s.smuggle||s.harbour||!ordinaryHarbourAccess(s.p))return '';
+ const reports=(regionalStrategy().rumours||[]).filter(r=>s.day-r.day>=1&&s.day-r.day<=(tavern?10:5)&&(tavern||r.port===s.p||s.p===0)).slice().reverse().slice(0,tavern?8:3);
+ return '<section class="regional-rumours" aria-label="'+(tavern?'Tavern rumours':'Harbour news')+'"><h3>'+(tavern?'Around the tavern':'Harbour news')+'</h3>'+
+ (reports.length?reports.map(r=>{const [source,news]=regionalRumourText[r.kind];return '<p><strong>'+source+'</strong> · '+(s.day-r.day)+'d ago<br>'+news+' near '+commandText(ports[r.port])+'. <small>Unconfirmed report.</small></p>';}).join(''):'<p>No recent reports from these waters.</p>')+
+ (!tavern?'<button data-tab="Tavern">Hear tavern rumours</button>':'')+'</section>';
 }
 function regionalStrategy(){
   return s.warMap.strategy??=hydrateRegionalStrategy(null,s.day);
@@ -61,7 +85,7 @@ function recordRegionalPatrolLoss(fight){
   if(!s.warMap||fight.home===null||fight.home===undefined||!Object.hasOwn(harbourProfiles,fight.home))return;
   const map=regionalStrategy();
   const local=strategicPort(fight.home);
-  if(local.control!=='liberated')map.alerts[fight.home]=Math.min(3,(map.alerts[fight.home]||0)+1);
+  if(local.control!=='liberated'){const before=map.alerts[fight.home]||0;map.alerts[fight.home]=Math.min(3,before+1);if(map.alerts[fight.home]>before)regionalRumour('alert',fight.home);}
   if(fight.kind==='British merchant'){
     map.convoyLosses[fight.home]=Math.min(2,map.convoyLosses[fight.home]+1);
     return;
@@ -84,10 +108,10 @@ function advanceNationalCampaign(){
       const basePatrol=(s.traffic||[]).find(c=>c.home===Number(id)&&c.assignment?.base&&c.assignment.role==='patrol');
       if(basePatrol){
         const depot=coastalSiteBook()[basePatrol.assignment.base];
-        if(!depot||depot.food<4||depot.canvas<2)continue;
+        if(!depot||depot.food<4||depot.canvas<2){regionalRumour('shortage',id);continue;}
         depot.food-=4;depot.canvas-=2;
       }
-      war.losses[id]--;
+      war.losses[id]--;regionalRumour('reinforcement',id);
       strategicPort(id).presence=Math.min(100,strategicPort(id).presence+5);
       strategicPort(id).observed=s.day;
     }
@@ -129,7 +153,7 @@ function advanceNationalCampaign(){
     const recovered=nationalRecovery().recovered;
     if(recovered.length>=2&&recovered.length<Object.keys(harbourProfiles).length){
       const target=s.openingOperations?[...recovered].sort((a,b)=>rivalPressure(b)-rivalPressure(a)||strategicPort(a).support-strategicPort(b).support||b-a)[0]:recovered.at(-1);
-      war.threat={port:target,due:s.day+4};
+      war.threat={port:target,due:s.day+4};regionalRumour('raid',target);
       record('Lookouts report a British raid forming against '+ports[war.threat.port]+'.');
     }
   }
