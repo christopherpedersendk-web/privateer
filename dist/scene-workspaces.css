@@ -548,9 +548,9 @@ button,select,summary {touch-action:manipulation;}
   body[data-mode="sailing"] #objectiveTracker .f4-actions [data-action="f4-change"]::after {content:"Goal";font-size:12px;}
   body[data-mode="sailing"] .bar {padding:2px;gap:3px;}
   body[data-mode="sailing"] .bar strong {display:none;}
-  body[data-mode="sailing"] #mapTools {display:flex;flex:1;gap:3px;min-width:0;align-items:center;}
-  body[data-mode="sailing"] #mapTools button {min-height:44px;min-width:44px;padding:2px 5px;}
-  body[data-mode="sailing"] #chartLayer {flex:1;max-width:none;width:0;}
+  body[data-mode="sailing"] #mapTools {display:flex;flex:1;gap:3px;min-width:0;max-width:100%;align-items:center;flex-wrap:wrap;}
+  body[data-mode="sailing"] #mapTools button {min-height:44px;min-width:44px;padding:2px 5px;flex:0 1 auto;}
+  body[data-mode="sailing"] #chartLayer {flex:1 1 44px;min-width:0;max-width:100%;width:0;}
   body[data-mode="sailing"] .deck {min-height:0;flex:1;grid-template-rows:minmax(0,1fr) auto;}
   body[data-mode="sailing"] #water {min-height:0;flex:1;}
   body[data-mode="sailing"] .chart-overlay {padding:3px;gap:2px;max-width:100%;pointer-events:none;}
@@ -672,7 +672,7 @@ body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"]
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] .deck {display:block;flex:none;height:auto;}
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] #orders {display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-height:none;}
 body[data-mode="port"][data-port-workspace="chart"][data-planning-chart="false"] #orders .port-actions {display:flex;flex-wrap:wrap;}
-body[data-mode="port"][data-port-workspace="service"] #objectiveTracker {display:none;}
+body[data-mode="port"][data-port-workspace="service"]:not([data-active-port-tab="Market"]) #objectiveTracker {display:none;}
 /* Keep departure and harbour navigation accessible in service workspaces.
    A compact command strip replaces the old full-height chart/command deck. */
 body[data-mode="port"][data-port-workspace="service"] .deck {display:block;flex:none;height:auto;min-height:0;}
@@ -711,3 +711,10 @@ body[data-mode="port"] .harbour-service-copy small {font-size:.75rem;}
 .campaign-notices article span {font-size:.85rem;}
 .campaign-notices button {min-height:44px;flex:none;}
 @media(max-width:700px){.campaign-notices article {flex-wrap:wrap;}.campaign-notices article button {width:100%;}}
+
+/* Contain flex/grid intrinsic widths at narrow viewports without hiding controls. */
+@media(max-width:700px){
+ body[data-mode="sailing"] :is(main,.deck,.chart,.bar,#mapTools,#orders,#sailingOrders,#ledger,#panel) {min-width:0;max-width:100%;box-sizing:border-box;}
+ body[data-mode="sailing"] #mapTools button {font-size:12px;}
+ body[data-mode="sailing"] .bar {flex-wrap:wrap;}
+}
