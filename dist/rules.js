@@ -18,8 +18,14 @@ function portMod(portId=s.p){
     control==='liberated'&&portId===5?{repairRate:.55,hireCost:18,rationCost:6}:
     restored?.hireCost?{...PORT_MODIFIERS.Liberated,hireCost:restored.hireCost}:
     PORT_MODIFIERS[local||portInfo[portId]?.faction]||PORT_MODIFIERS.Danish;
-  if(!LivingWorldRules.localComplete(s,portId))return base;
   const mod={...base};
+  if(reconstructionComplete(portId)){
+    if(portId===1)mod.repairRate*=.9;
+    if(portId===2)mod.repairRate*=.85;
+    if(portId===5)mod.rationCost=Math.max(1,mod.rationCost-1);
+    if(portId===6)mod.hireCost=Math.max(1,mod.hireCost-2);
+  }
+  if(!LivingWorldRules.localComplete(s,portId))return mod;
   if(portId===1)mod.repairRate*=.8;
   if(portId===2)mod.repairRate*=.85;
   if(portId===5)mod.rationCost=Math.max(1,mod.rationCost-1);
