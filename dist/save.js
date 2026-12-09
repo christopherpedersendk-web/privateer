@@ -60,7 +60,8 @@ const GameSave = (() => {
       if(!entry||!Number.isSafeInteger(entry.id)||entry.id<0||entry.id>=serial||ids.has(entry.id)||
         !kinds.includes(entry.kind)||!Number.isInteger(entry.from)||!Number.isInteger(entry.to)||
         entry.from===entry.to||!Array.isArray(DENMARK.lanes[entry.from]?.[entry.to])||!point(entry))continue;
-      if(!water(entry.x,entry.y))continue;
+      if(entry.x<0||entry.x>900||entry.y<0||entry.y>630)continue;
+      // Hydration runs before ocean.js initializes its canvas geometry helpers.
       const contact=makeTraffic(entry.id,entry.from,entry.to,entry.kind);
       if(!Number.isInteger(entry.index)||entry.index<0||entry.index>=contact.points.length||
         ![-1,1].includes(entry.direction))continue;
@@ -71,7 +72,7 @@ const GameSave = (() => {
       contact.chasing=entry.chasing===true;
       contact.chaseTime=number(entry.chaseTime,0,0,120);
       const sighting=entry.lastSighting;
-      if(sighting&&Number.isFinite(sighting.x)&&Number.isFinite(sighting.y)&&water(sighting.x,sighting.y)){
+      if(sighting&&Number.isFinite(sighting.x)&&Number.isFinite(sighting.y)&&sighting.x>=0&&sighting.x<=900&&sighting.y>=0&&sighting.y<=630){
         contact.searchRemaining=number(entry.searchRemaining,0,0,PatrolObservationRules.searchSeconds);
         if(contact.searchRemaining>0){
           contact.lastSighting={x:sighting.x,y:sighting.y};
