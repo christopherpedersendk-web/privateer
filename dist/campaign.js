@@ -486,6 +486,11 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const threat=s.traffic.filter(c=>!campaignPatrolUnavailable(c)&&(c.kind==='British warship'||c.kind==='British privateer')&&!c.cooldown&&gap(c,v)<115*lookoutMult).sort((a,b)=>gap(a,v)-gap(b,v))[0];
   const report=threat?(threat.patrolState==='searching'?'Hostile searching last sighting.':threat.chasing?'Hostile closing.':threat.kind+' sighted.')+' Change course to evade.':'';
   if(el('lookout').textContent!==report)el('lookout').textContent=report;
+  renderNearbyContacts(v);
+}
+// Presentation only: rebuild contact cards even when simulation is paused.
+function renderNearbyContacts(v){
+  if(!v)return;
   const near=s.traffic.filter(c=>contactInRange(c,v));
   const box=el('contacts');
   if(box){
