@@ -548,6 +548,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Interactions', () => {
     await page.locator('#orders button[data-action="sail"]').click();
     await waitFrames(page, 2);
     await expect(page.locator('body')).toHaveAttribute('data-mode', 'sailing');
+    await revealShipInfo(page);
 
     for (const key of ['sails', 'wind', 'heading']) {
       await expect(page.locator(`#status [data-gauge="${key}"]`)).toBeVisible();
@@ -698,6 +699,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Interactions', () => {
         .join(' '),
     );
     expect(contactText).toMatch(/HMS Lookout Brig|warship|hostile/i);
+    await revealContacts(page);
     expect(
       await page.locator('button[data-action^="contact-"], #lookout button, #contacts button').locator('visible=true').count(),
     ).toBeGreaterThan(0);
@@ -775,3 +777,13 @@ test.describe('Tier 3 — Cross-Feature Pairwise Interactions', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Follow the same disclosure controls available to the player on small screens.
+async function revealShipInfo(page){
+ const control=page.locator('#status .mobile-instruments');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
+async function revealContacts(page){
+ const control=page.locator('[data-action=mobileEncounters]');
+ if(await control.isVisible()&&await control.getAttribute('aria-expanded')!=='true')await control.click();
+}
