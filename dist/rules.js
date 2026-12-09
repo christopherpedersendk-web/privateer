@@ -666,9 +666,10 @@ function battleStep(dt) {
   }
   const toward=bearing(e,p),distance=gap(e,p),side=wrap(toward-e.angle)>=0?1:-1;
   const isMerchant=f.kind==='British merchant',isPrivateer=f.kind==='British privateer',isWarship=f.kind==='British warship';
-  f.retreating=(isMerchant?(f.h<42||f.morale<35):(f.h<24||f.morale<18))&&f.s>25;
+  const commander=enemyCommanderProfile(f);
+  f.retreating=(isMerchant?(f.h<42||f.morale<35):(f.h<(commander?.retreatHull??24)||f.morale<(commander?.retreatMorale??18)))&&f.s>25;
   if(dt>0) {
-    let desired=f.retreating?toward+Math.PI:distance>330?toward:toward-side*Math.PI/2;
+    let desired=f.retreating?toward+Math.PI:distance>(commander?.engagementRange??330)?toward:toward-side*Math.PI/2;
     if(!f.retreating&&isPrivateer&&distance>185&&s.rigging<=55)desired=toward; // Privateers close once player sails are crippled
     else if(!f.retreating&&isWarship&&!hasWeatherGage(e,p)&&distance>160)desired=wrap(desired+wrap(windDirection()+Math.PI-desired)*0.22); // Warships contest Weather Gage
     angleToward(e,desired,(isPrivateer?1.45:isMerchant?1.15:1.3)*dt);
