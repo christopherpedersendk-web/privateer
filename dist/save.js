@@ -69,6 +69,7 @@ const GameSave = (() => {
       contact.index=entry.index;contact.direction=entry.direction;
       contact.cooldown=number(entry.cooldown,0,0,120);
       contact.shippingPatrol=entry.shippingPatrol===true&&entry.from===0&&entry.to===2&&['British warship','British privateer'].includes(entry.kind);
+      contact.loaded=entry.loaded!==false;
       contact.chasing=entry.chasing===true;
       contact.chaseTime=number(entry.chaseTime,0,0,120);
       const sighting=entry.lastSighting;
