@@ -457,3 +457,35 @@ var saved=GameSave.hydrate(raw,initial);
 var restored=saved.traffic.find(t=>t.id===id);
 restored&&restored.points.length>1&&restored.points[0].x>=0&&restored.assignment.role==='supply'&&saved.traffic.filter(t=>t.id===id).length===1&&!saved.traffic.some(t=>t.from===999);
 `);
+
+scenario('F4 haven: confirmed nearby refuge sells finite provisions and repairs rigging without opening a harbour',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var site=DiscoveryRules.sites.find(p=>p.id==='anholt-haven');Object.assign(s.voyage,{x:site.x,y:site.y});s.speed=.5;paused=false;
+var cash=s.cash,food=s.grain;
+coastalSiteAction('site-food-anholt-haven');
+var ok=s.cash===cash&&s.grain===food;
+discoveryBook().known[site.id]={status:'confirmed',day:s.day};
+var stock=coastalSiteBook()[site.id];stock.food=2;
+coastalSiteAction('site-food-anholt-haven');coastalSiteAction('site-food-anholt-haven');
+ok=ok&&s.cash===cash-4&&s.grain===food+2&&stock.food===0&&stock.exposure===15;
+s.rigging=50;coastalSiteAction('site-repair-anholt-haven');
+var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&s.rigging===75&&s.cash===cash-16&&saved.discoveryBook.sites[site.id].food===0&&saved.discoveryBook.sites[site.id].canvas===2&&!!s.voyage&&!s.harbour;
+`);
+scenario('F3 anchorage: reconnaissance discloses only assigned operational vessels and a saved observation',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var site=DiscoveryRules.sites.find(p=>p.id==='northern-anchorage');Object.assign(s.voyage,{x:site.x,y:site.y});s.speed=.5;paused=false;
+var cash=s.cash;coastalSiteAction('site-recon-northern-anchorage');var ok=!discoveryBook().known[site.id];
+discoveryBook().known[site.id]={status:'confirmed',day:s.day};
+coastalSiteAction('site-recon-northern-anchorage');
+var recon=discoveryBook().known[site.id].recon,saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&recon?.ships===(s.traffic||[]).filter(c=>c.assignment?.base===site.id&&!campaignPatrolUnavailable(c)).length&&recon.food===20&&saved.discoveryBook.known[site.id].recon?.canvas===8&&s.cash===cash&&!s.harbour;
+`);
+scenario('F4 haven: exposure and crew capacity prevent unrestricted services',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var site=DiscoveryRules.sites.find(p=>p.id==='sound-cove');Object.assign(s.voyage,{x:site.x,y:site.y});s.speed=.5;paused=false;
+discoveryBook().known[site.id]={status:'confirmed',day:s.day};var stock=coastalSiteBook()[site.id],cash=s.cash;
+s.crew=crewCapacity();coastalSiteAction('site-recruit-sound-cove');var ok=s.cash===cash&&stock.recruits===1;
+stock.exposure=100;coastalSiteAction('site-food-sound-cove');
+ok&&s.cash===cash&&stock.food===8;
+`);
