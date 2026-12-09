@@ -506,8 +506,10 @@ ok&&stock.food===15&&stock.canvas===5;
 scenario('F6: depot shortage disables assigned patrol and reinforcement consumes finite stocks',`
 s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
 var c=s.traffic.find(c=>c.assignment?.role==='patrol'&&c.assignment.base),stock=coastalSiteBook()[c.assignment.base],war=regionalStrategy();
+// Regional replacement clock unlocks after first liberation.
+strategicPort(1).control='liberated';
 stock.food=0;stock.canvas=8;
-var ok=campaignPatrolUnavailable(c);war.losses[c.home]=1;s.day=war.nextPatrol;
+var ok=hasRegionalOperations()&&campaignPatrolUnavailable(c);war.losses[c.home]=1;s.day=war.nextPatrol;
 advanceNationalCampaign();ok=ok&&war.losses[c.home]===1&&stock.canvas===8;
 stock.food=8;s.day=war.nextPatrol;advanceNationalCampaign();
 ok&&war.losses[c.home]===0&&stock.food===4&&stock.canvas===6;
