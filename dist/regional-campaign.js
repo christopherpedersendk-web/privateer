@@ -30,7 +30,7 @@ function hydrateRegionalStrategy(raw,day){
   const fleetRoute=raw?.fleetRoute;
   const validRoute=fleetRoute&&Object.hasOwn(harbourProfiles,fleetRoute.port)&&
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
-  return {convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
+  return {alerts:Object.fromEntries(Object.keys(harbourProfiles).map(id=>[id,Math.min(3,control(raw?.alerts?.[id]))])),convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
     nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
 }
@@ -61,6 +61,7 @@ function recordRegionalPatrolLoss(fight){
   if(!s.warMap||fight.home===null||fight.home===undefined||!Object.hasOwn(harbourProfiles,fight.home))return;
   const map=regionalStrategy();
   const local=strategicPort(fight.home);
+  if(local.control!=='liberated')map.alerts[fight.home]=Math.min(3,(map.alerts[fight.home]||0)+1);
   if(fight.kind==='British merchant'){
     map.convoyLosses[fight.home]=Math.min(2,map.convoyLosses[fight.home]+1);
     return;
@@ -77,6 +78,7 @@ function advanceNationalCampaign(){
   if(s.day>=war.nextPatrol){
     war.nextPatrol=s.day+regionalPatrolInterval;
     for(const id of Object.keys(harbourProfiles)){
+      war.alerts[id]=Math.max(0,(war.alerts[id]||0)-1);
       if(war.convoyLosses[id]>0)war.convoyLosses[id]--;
       if(war.losses[id]<1||strategicPort(id).control==='liberated')continue;
       const basePatrol=(s.traffic||[]).find(c=>c.home===Number(id)&&c.assignment?.base&&c.assignment.role==='patrol');
