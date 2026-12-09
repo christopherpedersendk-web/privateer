@@ -514,3 +514,21 @@ advanceNationalCampaign();ok=ok&&war.losses[c.home]===1&&stock.canvas===8;
 stock.food=8;s.day=war.nextPatrol;advanceNationalCampaign();
 ok&&war.losses[c.home]===0&&stock.food===4&&stock.canvas===6;
 `);
+
+scenario('F7 rumours: observed losses produce delayed bounded reports that persist and expire',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var war=regionalStrategy();recordRegionalPatrolLoss({home:4,kind:'British merchant'});
+recordRegionalPatrolLoss({home:4,kind:'British merchant'});
+var ok=war.alerts[4]===2&&war.rumours.filter(r=>r.kind==='alert'&&r.port===4).length===1&&!regionalRumourPanel(true).includes('closer watch');
+s.day++;ok=ok&&regionalRumourPanel(true).includes('closer watch')&&regionalRumourPanel(true).includes('Grenaa');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);ok=ok&&regionalStrategy().alerts[4]===2&&regionalRumourPanel(true).includes('Fishermen');
+s.day+=11;ok&&!regionalRumourPanel(true).includes('closer watch');
+`);
+scenario('F7 escorts: merchant losses reassign at most one existing available warship without creating vessels',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();travel(false);
+var m=s.traffic.find(c=>c.kind==='British merchant'&&c.home!=null),e=s.traffic.find(c=>c.kind==='British warship'&&!campaignPatrolUnavailable(c));
+var point=DiscoveryRules.sites[1];Object.assign(m,{x:point.x,y:point.y});Object.assign(e,{x:point.x,y:point.y});e.cooldown=0;e.chasing=false;
+var count=s.traffic.length;regionalStrategy().convoyLosses[m.home]=1;
+var plan=convoyEscortPlan();var ok=Array.from(plan.values()).some(c=>c.id===m.id)&&new Set(Array.from(plan.values()).map(c=>c.id)).size===plan.size&&s.traffic.length===count;
+regionalStrategy().convoyLosses[m.home]=0;ok&&!Array.from(convoyEscortPlan().values()).some(c=>c.id===m.id);
+`);
