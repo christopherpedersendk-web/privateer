@@ -14,8 +14,45 @@ const harbourProfiles=Object.freeze({
   6:{role:'British fleet base',good:2,rate:50,supplies:70,resistance:78,support:58,presence:15,finalCargo:6,service:'Naval recruitment',hireCost:10},
   7:{role:'Resistance intelligence hub',good:2,rate:50,supplies:55,resistance:80,support:36,presence:25,finalCargo:4,service:'Canvas market',stock:[0,0,8,0]}
 });
+// S3: additional local projects complement, rather than revoke, existing
+// liberation benefits. Donations are consumed once; project completion grants
+// a lasting service improvement in the canonical harbour record.
+const reconstructionProjects=Object.freeze({
+ 1:Object.freeze({name:'Coastal pilot station',gold:100,good:1,quantity:5,benefit:'10% cheaper ship repairs'}),
+ 2:Object.freeze({name:'Naval drydock',gold:150,good:1,quantity:6,benefit:'15% cheaper ship repairs'}),
+ 4:Object.freeze({name:'Commercial warehouses',gold:100,good:1,quantity:5,benefit:'Extra grain market stock'}),
+ 5:Object.freeze({name:'Island provision stores',gold:80,good:0,quantity:6,benefit:'Cheaper provisions'}),
+ 6:Object.freeze({name:'Naval recruitment office',gold:120,good:2,quantity:5,benefit:'Cheaper sailor recruitment'}),
+ 7:Object.freeze({name:'Sailmaker workshop',gold:100,good:2,quantity:5,benefit:'Extra canvas market stock'})
+});
+function reconstructionComplete(id){return strategicPort(id)?.control==='liberated'&&strategicPort(id)?.reconstruction?.completed===true;}
+function reconstructionPanel(){
+ const id=s.p,p=strategicPort(id),q=reconstructionProjects[id];
+ if(!q||p?.control!=='liberated'||s.voyage||s.fight||s.harbour||s.smuggle)return '';
+ const r=p.reconstruction||{gold:0,goods:0,completed:false};
+ return '<section class="citizen-relief" aria-label="Harbour reconstruction"><h3>'+q.name+'</h3><p>'+q.benefit+' · '+(r.completed?'Completed':'Funding '+r.gold+'/'+q.gold+' rdl. · '+goods[q.good]+' '+r.goods+'/'+q.quantity+' crates')+'</p>'+
+ (r.completed?'':act('rebuild-gold','Contribute '+Math.min(50,q.gold-r.gold)+' rdl.',r.gold>=q.gold||s.cash<Math.min(50,q.gold-r.gold),'btn-secondary')+act('rebuild-goods','Contribute '+Math.min(q.quantity-r.goods,s.cargo[q.good])+' '+goods[q.good],r.goods>=q.quantity||!s.cargo[q.good],'btn-secondary'))+'</section>';
+}
+function reconstructionAction(a){
+ if(!['rebuild-gold','rebuild-goods'].includes(a))return false;
+ const id=s.p,p=strategicPort(id),q=reconstructionProjects[id];
+ if(!q||p?.control!=='liberated'||s.voyage||s.fight||s.harbour||s.smuggle)return true;
+ const r=p.reconstruction??={gold:0,goods:0,completed:false};
+ if(r.completed)return true;
+ const gold=a==='rebuild-gold',amount=gold?Math.min(50,q.gold-r.gold):Math.min(q.quantity-r.goods,s.cargo[q.good]);
+ if(amount<=0||(gold&&s.cash<amount))return true;
+ if(gold){s.cash-=amount;r.gold+=amount;}else{s.cargo[q.good]-=amount;r.goods+=amount;}
+ r.completed=r.gold===q.gold&&r.goods===q.quantity;
+ p.observed=s.day;
+ logTransaction('HarbourReconstruction',{port:id,good:gold?null:q.good,quantity:gold?0:amount,total:gold?amount:0});
+ const msg=q.name+(r.completed?' completed. '+q.benefit+'.':' contribution received.');
+ record(msg);setCommandReport('Harbour reconstruction',msg,[['Funding',r.gold+'/'+q.gold+' rdl.'],['Materials',r.goods+'/'+q.quantity+' '+goods[q.good]]]);return true;
+}
 function restoredHarbour(id){
-  return strategicPort(id)?.control==='liberated'?harbourProfiles[id]:undefined;
+  const profile=strategicPort(id)?.control==='liberated'?harbourProfiles[id]:undefined;
+  if(!profile||!reconstructionComplete(id))return profile;
+  if(id===4||id===7){const stock=[...(profile.stock||[0,0,0,0])];stock[id===4?0:2]+=6;return {...profile,stock};}
+  return profile;
 }
 function recoveryCargo(id){return harbourProfiles[id]?.good??0;}
 function recoveryCargoRate(id){
@@ -69,7 +106,12 @@ function hydrateWarMap(raw){
       if(Number.isSafeInteger(saved[key]))port[key]=Math.max(0,Math.min(100,saved[key]));
     }
     if(Number.isSafeInteger(saved.observed))port.observed=Math.max(1,saved.observed);
-    if(port.control==='liberated')port.presence=0;
+    if(port.control==='liberated'){
+      port.presence=0;
+      const q=reconstructionProjects[index],r=saved.reconstruction;
+      if(q&&r){const bounded=(v,max)=>Number.isSafeInteger(v)?Math.max(0,Math.min(max,v)):0;
+        const gold=bounded(r.gold,q.gold),goods=bounded(r.goods,q.quantity);port.reconstruction={gold,goods,completed:gold===q.gold&&goods===q.quantity};}
+    }
     return port;
   })};
 }
@@ -137,6 +179,7 @@ function voluntaryHarbourDonation(id,good,field,receipt=false){
  return true;
 }
 function harbourGoalAction(a){
+ if(reconstructionAction(a))return true;
  const relief=/^citizen-relief-([01])$/.exec(a);
  if(relief){const good=Number(relief[1]);voluntaryHarbourDonation(s.p,good,good===0?'supplies':'support',true);return true;}
   if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
