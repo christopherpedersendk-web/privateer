@@ -14,7 +14,7 @@ function createHarbourCampaignRules(){
  function firstFree(map,version){return version===2?ports.find(p=>map?.ports?.[p]?.control==='liberated')??null:map?.ports?.[1]?.control==='liberated'?1:null;}
  function access(map,version,opening,living,p){
   if(!ports.includes(p)||!['contested','military'].includes(map?.ports?.[p]?.control))return false;
-  if(firstFree(map,version)!==null)return true;
+  if(firstFree(map,version)!==null||(version===2&&map?.ports?.some(port=>port.everLiberated===true)))return true;
   if(version!==2)return p===2&&(opening?.gold?.status==='accepted'||living?.operations?.some(e=>e.port===2&&e.status==='accepted'));
   // Before the first liberation, use a real commission/contact rather than unrestricted access.
   return (p===2&&['accepted','completed','late'].includes(opening?.gold?.status))||!!living?.operations?.some(e=>e.port===p&&e.status==='accepted')||(living?.local?.[p]?.done??0)>0;
@@ -28,6 +28,8 @@ function createHarbourCampaignRules(){
  function ready(s,p){
   if(!enabled(s))return true;
   if(!ports.includes(p))return false;
+  // Previously completed local objectives remain earned after a counterattack.
+  if(s.warMap.ports[p]?.everLiberated===true)return true;
   const n=count(s,p);
   switch(p){
    case 1:return n>=1||success(s.openingOperations?.storm)||event(s,'helsingor-dispatch-delivered');
