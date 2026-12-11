@@ -131,6 +131,18 @@ function warMapJournal(){
       ' · Day '+port.observed+(harbourProfiles[index]?' · '+harbourProfiles[index].role+harbourReadiness(index,port):'')+'</li>').join('')+'</ul></section>';
 }
 function harbourGoalTarget(){return Object.hasOwn(harbourProfiles,s.trackedHarbour)?s.trackedHarbour:Object.hasOwn(harbourProfiles,dest)?dest:Object.hasOwn(harbourProfiles,s.p)?s.p:liberationPort;}
+function harbourDefencePanel(id,away){
+ const threat=s.warMap?.strategy?.threat,p=strategicPort(id);
+ if(!threat||threat.port!==id||p?.control!=='liberated')return '';
+ const fleet=regionalFleet().some(v=>v.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,v.id)&&!LivingWorldRules.busy(s.livingWorld,v.id));
+ const supplyNeed=Math.max(0,85-p.supplies),supportNeed=Math.max(0,65-p.support);
+ const safe=fleet||supportNeed===0||(threat.funded&&supplyNeed===0);
+ return '<section aria-label="Harbour defence"><h3>Incoming British raid · '+ports[id]+'</h3><p>Earliest arrival: Day '+threat.due+' · '+(safe?'Defence ready':'Defence needed')+'</p>'+
+ '<p>Local support '+p.support+'/65 · '+(threat.funded?'Supplies '+p.supplies+'/85 · ':'')+(fleet?'Defence vessel available':'No available defence vessel')+'.</p>'+
+ (threat.funded?'<p>Intercept the raiding warship or deliver '+Math.ceil(supplyNeed/4)+' grain crates to civilian stores. Timber donations increase local support.</p>':'')+
+ act('goal-defend-'+id,'Plot relief passage',away||s.p===id,'btn-primary')+
+ (s.p===id&&!away?citizenReliefPanel():'')+'</section>';
+}
 function harbourGoalsPanel(away){
   if(!s.warMap)return '';
   const id=harbourGoalTarget(),p=strategicPort(id),goal=harbourProfiles[id],good=recoveryCargo(id),local=HarbourCampaignRules.status(s,id),ready=liberationReady(p,id),free=p.control==='liberated';
@@ -151,7 +163,7 @@ function harbourGoalsPanel(away){
   return '<section class="harbour-goal" aria-label="Harbour goals"><h2>Harbour goals · '+ports[id]+'</h2><div class="goal-select">'+Object.keys(harbourProfiles).map(p=>act('goal-track-'+p,ports[p]+(+p===id?' ✓':''),false)).join('')+'</div><p>'+campaignPortLabels[p.control]+' · '+goal.role+'</p><p><strong>'+(free?'Harbour recovered':ready?'Ready for final liberation':local&&!local.ready?'Establish local support':'Prepare liberation')+'</strong> · '+met+'/4 readiness requirements met.</p>'+f4Details('Detailed harbour ratings','<ul>'+rows+'</ul>')+
    (local?'<p><strong>Campaign stage: '+(free?'4 · Liberation complete':ready?'3 · Final operation':local.stage==='local-objectives'?'1 · Local objectives':'2 · Strategic preparation')+'</strong></p>':'')+
    (local?'<p><strong>Local prerequisite: '+(local.ready?'met':'outstanding')+'</strong> · '+local.description+'</p>':'')+
-   '<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+courier+reports+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
+   harbourDefencePanel(id,away)+'<h3>Next action</h3><p>'+recommendation+'</p>'+localControls+courier+reports+(operation?'<p>Local report: '+LivingWorldRules.spec(operation).name+' · '+operation.status+' · due day '+operation.due+'.</p>':'')+'<p>'+s.cargo[good]+' '+goods[good].toLowerCase()+' aboard · '+(free?'voluntary contribution, no payment':'paid blockade delivery '+recoveryCargoRate(id)+' rdl. per eligible crate; final run requires '+goal.finalCargo)+'</p>'+
    (free?act('goal-donate-'+id,'Donate '+quantity+' '+goods[good].toLowerCase()+' · no payment',!canDonate,'btn-primary')+
     (canDonate?'<p>Improves supplies by up to '+quantity*4+'.</p>':'<p>Donate only while berthed here with cargo and unmet supply needs.</p>'):
     act('goal-plan-'+id,ready?'Plan final liberation':'Contribute supplies · plan delivery',away||s.p===id||!allowed,'btn-primary')+
@@ -190,7 +202,7 @@ function harbourGoalAction(a){
  if(relief){const good=Number(relief[1]);voluntaryHarbourDonation(s.p,good,good===0?'supplies':'support',true);return true;}
   if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
   if(a==='goal-reports')return livingWorldAction('living-reports');
-  const match=/^goal-(track|plan|donate)-(\d+)$/.exec(a);
+  const match=/^goal-(track|plan|donate|defend)-(\d+)$/.exec(a);
   const open=/^goal-opening-(storm|gold)$/.exec(a);if(open)return openingAction('opening-'+open[1]);
   const local=/^goal-(local|report)-(\d+)$/.exec(a);if(local)return livingWorldAction('living-'+(local[1]==='local'?'accept':'request')+'-'+local[2]);
   if(a==='goal-market'){tab='Market';return true;}
@@ -200,6 +212,7 @@ function harbourGoalAction(a){
   const id=Number(match[2]);if(!s.warMap||!Object.hasOwn(harbourProfiles,id))return true;
   if(match[1]==='track'){s.trackedHarbour=id;return true;}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(match[1]==='defend'){if(id===s.p||strategicPort(id)?.control!=='liberated'||s.warMap.strategy?.threat?.port!==id)return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
   if(match[1]==='plan'){if(id===s.p||!covertApproachAvailable(id))return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
   voluntaryHarbourDonation(id,recoveryCargo(id),'supplies');return true;
 }
