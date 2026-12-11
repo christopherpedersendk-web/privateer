@@ -614,3 +614,22 @@ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
 if(s.worldDayProcessed!==91||runWorldDay()!==false)throw new Error('Reload lost daily processing marker');
 true;
 `);
+
+scenario('S3 all six reconstruction projects: exact costs, partial funding, reload and no duplicate contributions',`
+for(const [id,q] of Object.entries(reconstructionProjects)){
+ s=fresh({modular:true});initialiseCampaign();migrateProgression();s.p=Number(id);s.cash=q.gold+100;s.cargo[q.good]=q.quantity+2;
+ const cash=s.cash,cargo=s.cargo[q.good];
+ reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ if(s.cash!==cash||s.cargo[q.good]!==cargo)throw new Error('Locked project '+id);
+ strategicPort(s.p).control='liberated';
+ reconstructionAction('rebuild-gold');
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ for(let i=0;i<10;i++)reconstructionAction('rebuild-gold');
+ reconstructionAction('rebuild-goods');
+ if(!reconstructionComplete(s.p)||s.cash!==100||s.cargo[q.good]!==2)throw new Error('Incorrect project cost '+id);
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ if(!reconstructionComplete(s.p)||s.cash!==100||s.cargo[q.good]!==2)throw new Error('Duplicate or lost project '+id);
+}
+true;
+`);
