@@ -599,3 +599,18 @@ reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
 s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
 ok&&s.cash===150&&s.cargo[1]===2&&reconstructionComplete(2)&&portMod(2).repairRate<before;
 `);
+
+scenario('S1 stability: ninety elapsed days, daily equivalence and persisted day marker',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();s.rng=12345;
+var start=JSON.stringify(s);
+var capture=()=>JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+advance(90);var expected=capture();
+if(s.day!==91||runWorldDay()!==false||capture()!==expected)throw new Error('Invalid elapsed day or repeated mutation');
+if(!s.stock.every(row=>row.every(n=>Number.isSafeInteger(n)&&n>=0)))throw new Error('Invalid market stock');
+s=GameSave.hydrate(JSON.parse(start),initial);
+for(let i=0;i<90;i++)advance(1);
+if(capture()!==expected)throw new Error('Ninety-day batch divergence');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+if(s.worldDayProcessed!==91||runWorldDay()!==false)throw new Error('Reload lost daily processing marker');
+true;
+`);
