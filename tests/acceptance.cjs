@@ -672,3 +672,24 @@ if(strategicPort(1).supplies<85)throw new Error('Relief did not reinforce stores
 s.day=war.threat.due;advanceNationalCampaign();
 strategicPort(1).control==='liberated'&&war.threat===null&&strategicPort(1).supplies>=85;
 `);
+
+scenario('S4 raid interception: one physical contact persists, victory cancels only its own raid',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:60});
+Object.assign(strategicPort(2),{control:'liberated',support:100,supplies:60});
+var war=regionalStrategy();war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+var depot=coastalSiteBook()['northern-anchorage'];depot.food=4;depot.canvas=2;
+advanceNationalCampaign();
+var id=war.threat?.shipId,due=war.threat?.due;
+var raid=s.traffic.find(c=>c.id===id);
+if(!raid||raid.to!==1||campaignPatrolUnavailable(raid)||raid.assignment.role!=='raid')throw new Error('Raid ship missing');
+advanceNationalCampaign();
+if(s.traffic.filter(c=>c.id===id).length!==1)throw new Error('Duplicate raid');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();raid=s.traffic.find(c=>c.id===id);
+if(!raid||raid.name!=='British raiding warship'||war.threat?.shipId!==id)throw new Error('Raid identity lost');
+if(stopRaidByBattle({id:id+1,h:0})||stopRaidByBattle({id,h:50}))throw new Error('Incorrect cancellation');
+dest=1;travel(false);engage(raid);s.fight.h=0;finish('Raid intercepted');
+if(war.threat||s.traffic.some(c=>c.id===id))throw new Error('Raid survived victory');
+s.day=due;advanceNationalCampaign();
+strategicPort(1).control==='liberated'&&strategicPort(1).supplies===60;
+`);
