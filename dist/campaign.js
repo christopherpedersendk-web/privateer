@@ -529,7 +529,7 @@ function convoyEscortPlan(){
  const traffic=s.traffic||[],used=new Set();
  const merchants=traffic.filter(c=>c.assignment?.role==='supply'&&c.home!=null&&(regionalStrategy().convoyLosses[c.home]||0)>=1&&!campaignPatrolUnavailable(c)).sort((a,b)=>a.id-b.id);
  for(const merchant of merchants){
-   const escort=traffic.filter(c=>c.kind==='British warship'&&!used.has(c.id)&&!c.cooldown&&!c.chasing&&!c.repairing&&!needsDepotRepair(c)&&!campaignPatrolUnavailable(c)&&gap(c,merchant)<=100&&clearLine(c,merchant)).sort((a,b)=>gap(a,merchant)-gap(b,merchant)||a.id-b.id)[0];
+   const escort=traffic.filter(c=>c.kind==='British warship'&&!raidContact(c)&&!used.has(c.id)&&!c.cooldown&&!c.chasing&&!c.repairing&&!needsDepotRepair(c)&&!campaignPatrolUnavailable(c)&&gap(c,merchant)<=100&&clearLine(c,merchant)).sort((a,b)=>gap(a,merchant)-gap(b,merchant)||a.id-b.id)[0];
    if(escort){used.add(escort.id);result.set(escort.id,merchant);}
  }
  return result;
@@ -551,7 +551,7 @@ function sailTraffic(dt){let v=s.voyage;populateTraffic();
   const exposed=hunting&&aarhusPatrolWaters(v)&&
     ![0,2].some(id=>gap(v,at(DENMARK.ports[id]))<24);
   const pressure=exposed?aarhusPatrolPressure():0;
-  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);if(s.brig&&c.home!=null&&strategicPort(c.home)?.control!=='liberated'&&!(regionalStrategy().losses[c.home]>=1)&&depotRepairJourney(c,dt))continue;if(campaignPatrolUnavailable(c))continue;let d=gap(v,c);
+  for(const c of s.traffic){c.cooldown=Math.max(0,c.cooldown-dt);if(s.brig&&c.home!=null&&strategicPort(c.home)?.control!=='liberated'&&!(regionalStrategy().losses[c.home]>=1)&&depotRepairJourney(c,dt))continue;if(campaignPatrolUnavailable(c))continue;if(raidContact(c))continue;let d=gap(v,c);
   const nearBlockade=patrolAreas.some(pt=>gap(c,pt)<75);
   const notoriety=s.warMap?Math.min(3,Math.floor(regionalStrategy().navalDefeats/2)):0;
   const chaseR=((nearBlockade?44:36)+notoriety*3+Math.min(4,s.warMap?(regionalStrategy().rivals[c.home]??0):0)+49*pressure)*light*vis;
