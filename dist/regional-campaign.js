@@ -78,7 +78,7 @@ function campaignPatrolHome(kind,from,to){
   if(kind==='Neutral merchant')return null;
   return Object.hasOwn(harbourProfiles,from)?from:Object.hasOwn(harbourProfiles,to)?to:null;
 }
-function raidContact(contact,state=s){return !!contact&&state.warMap?.strategy?.threat?.shipId===contact.id;}
+function raidContact(contact,state=s){const id=state.warMap?.strategy?.threat?.shipId;return Number.isSafeInteger(id)&&id>=0&&contact?.id===id;}
 function configureRaidContact(contact){contact.name='British raiding warship';contact.home=null;contact.assignment={role:'raid',origin:contact.from,destination:contact.to};return contact;}
 function deployRaidContact(threat){
  if(!threat.funded||Number.isSafeInteger(threat.shipId))return;
