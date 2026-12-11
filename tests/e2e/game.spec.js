@@ -1711,6 +1711,8 @@ test('commissioned traffic and campaign survive a cold browser reload without sa
  await page.goto('/');
  await page.getByRole('button',{name:'Start commission'}).click();
  await page.locator('#restartDialog button[value=restart]').click();
+ await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
+ await expect.poll(()=>page.evaluate(()=>s.traffic.length)).toBe(12);
  const before=await page.evaluate(()=>({ids:s.traffic.map(c=>c.id),day:s.day,cash:s.cash}));
  await page.reload();
  await expect(page.locator('body')).toHaveAttribute('data-commissioned','true');
