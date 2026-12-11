@@ -578,7 +578,15 @@ var snapshot=JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWor
 var repeat=runWorldDay()===false;
 s=GameSave.hydrate(JSON.parse(start),initial);
 for(var i=0;i<9;i++)advance(1);
-repeat&&snapshot===JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook})&&GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial).worldDayProcessed===s.day;
+var actual=JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+if(!repeat)throw new Error('World director processed the same day twice');
+if(snapshot!==actual){
+ const expected=JSON.parse(snapshot),observed=JSON.parse(actual);
+ const differences=Object.keys(expected).filter(key=>JSON.stringify(expected[key])!==JSON.stringify(observed[key]));
+ throw new Error('World director divergence: '+differences.map(key=>key+' expected='+JSON.stringify(expected[key])+' actual='+JSON.stringify(observed[key])).join('; '));
+}
+if(GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial).worldDayProcessed!==s.day)throw new Error('World day marker lost on hydration');
+true;
 `);
 scenario('S3 reconstruction: liberated harbour contributions are bounded, persistent and unlock real service benefit once',`
 s=fresh({modular:true});initialiseCampaign();migrateProgression();
