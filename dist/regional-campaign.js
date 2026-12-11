@@ -201,6 +201,7 @@ function advanceNationalCampaign(){
     record(defended?'Danish forces repelled the raid on '+ports[war.threat.port]+'.':
       contested?'British forces contested '+ports[war.threat.port]+'. Restore readiness and complete another covert landing; previous investments remain.':
       'A British raid damaged supply stores at '+ports[war.threat.port]+'. Danish pilots kept the harbour open.');
+    setCommandReport('Harbour defence outcome',defended?'The raid was repelled.':contested?'Harbour control is contested.':'Supply stores were damaged.',[['Harbour',ports[war.threat.port]],['Control',target.control],['Supplies',target.supplies+'/100']]);
     if(Number.isSafeInteger(war.threat.shipId))s.traffic=(s.traffic||[]).filter(c=>c.id!==war.threat.shipId);
     war.threat=null;
     war.nextThreat=s.day+18;
@@ -216,7 +217,9 @@ function advanceNationalCampaign(){
         depot.food-=4;depot.canvas-=2;
       }
       war.threat={port:target,due:s.day+4,...(s.harbourCampaignVersion===2?{funded:true}:{})};deployRaidContact(war.threat);regionalRumour('raid',target);
-      record('Lookouts report a British raid forming against '+ports[war.threat.port]+'.');
+      const warning='Lookouts report a British raid forming against '+ports[war.threat.port]+'.';
+      record(warning);
+      setCommandReport('British counterattack warning',warning,[['Target',ports[target]],['Earliest arrival','Day '+war.threat.due],['Defence','65 local support, available defence vessel'+(war.threat.funded?', 85 supplies or intercept the raider':'')]]);
     }
   }
 }
