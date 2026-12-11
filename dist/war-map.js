@@ -69,7 +69,7 @@ function liberationReady(port,id=liberationPort){
     port.support>=requirement.support&&port.presence<=requirement.presence&&HarbourCampaignRules.ready(s,id);
 }
 function hasRegionalOperations(map=s.warMap,version=s.harbourCampaignVersion){
-  return HarbourCampaignRules.firstFree(map,version)!==null;
+  return HarbourCampaignRules.firstFree(map,version)!==null||(version===2&&!!map?.ports?.some(p=>p.everLiberated===true));
 }
 function covertApproachAvailable(id,map=s.warMap,opening=s.openingOperations,living=s.livingWorld,version=s.harbourCampaignVersion){
   return map?.ports[id]?.control==='blockaded'||HarbourCampaignRules.access(map,version,opening,living,id);
@@ -103,12 +103,16 @@ function hydrateWarMap(raw){
     if(!saved||!['blockaded','contested','military'].includes(original.control))return original;
     const port={...original};
     if(harbourProfiles[index]&&saved.control==='liberated')port.control='liberated';
+    if(harbourProfiles[index]&&(saved.everLiberated===true||saved.control==='liberated')){
+      port.everLiberated=true;
+      if(saved.control==='contested')port.control='contested';
+    }
     for(const key of ['presence','supplies','resistance','support']){
       if(Number.isSafeInteger(saved[key]))port[key]=Math.max(0,Math.min(100,saved[key]));
     }
     if(Number.isSafeInteger(saved.observed))port.observed=Math.max(1,saved.observed);
-    if(port.control==='liberated'){
-      port.presence=0;
+    if(port.control==='liberated')port.presence=0;
+    if(port.everLiberated){
       const q=reconstructionProjects[index],r=saved.reconstruction;
       if(q&&r){const bounded=(v,max)=>Number.isSafeInteger(v)?Math.max(0,Math.min(max,v)):0;
         const gold=bounded(r.gold,q.gold),goods=bounded(r.goods,q.quantity);port.reconstruction={gold,goods,completed:gold===q.gold&&goods===q.quantity};}
@@ -271,11 +275,13 @@ function finishBlockadeRun(mission,success,msg){
   record(grain?'Delivered '+grain+' '+goods[good].toLowerCase()+' crates to '+ports[mission.port]+' · '+payment+' rdl.':'Reached the landing at '+ports[mission.port]+'.');
   if(mission.port===liberationPort)deliverHelsingorDispatch(port);
   if(liberates){
-    const first=s.harbourCampaignVersion===2?!hasRegionalOperations():mission.port===liberationPort;
+    const previouslyLiberated=port.everLiberated===true;
+    const first=!previouslyLiberated&&(s.harbourCampaignVersion===2?!hasRegionalOperations():mission.port===liberationPort);
+    port.everLiberated=true;
     port.control='liberated';
     port.presence=0;
     delete s.blockades[mission.port];
-    eventOnce(first?'first-harbour-liberated':'harbour-liberated-'+mission.port,ports[mission.port]+' liberated',0);
+    if(!previouslyLiberated)eventOnce(first?'first-harbour-liberated':'harbour-liberated-'+mission.port,ports[mission.port]+' liberated',0);
     record(ports[mission.port]+' is free. Danish pilots have reopened its harbour.'+
       (first?' The Crown authorises a brig expansion and regional operations.':''));
   }
