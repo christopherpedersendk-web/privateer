@@ -654,6 +654,21 @@ if(strategicPort(1).control!=='contested'||!strategicPort(1).everLiberated||war.
 strategicPort(2).control='contested';strategicPort(2).everLiberated=true;
 s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
 if(!hasRegionalOperations()||!covertApproachAvailable(1)||!HarbourCampaignRules.ready(s,1)||!strategicPort(1).reconstruction?.completed)throw new Error('Recovery deadlock or lost investment');
-strategicPort(1).control='liberated';
-reconstructionComplete(1);
+var eventsBefore=s.events.filter(e=>e.id==='first-harbour-liberated'||e.id==='harbour-liberated-1').length;
+Object.assign(strategicPort(1),{supplies:90,resistance:90,support:90,presence:0});
+s.cargo[0]=4;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1};enterHarbour(1);
+if(!s.smuggle?.mission?.liberation)throw new Error('Recovery landing unavailable');
+endSmuggleRun('Reached cove',true);
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+reconstructionComplete(1)&&s.events.filter(e=>e.id==='first-harbour-liberated'||e.id==='harbour-liberated-1').length===eventsBefore;
+`);
+
+scenario('S4 local relief: high supply stores prevent contested control without a defence vessel',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.p=1;Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:65,presence:0});
+var war=regionalStrategy();war.nextPatrol=999;war.nextSupport=999;war.threat={port:1,due:s.day+4,funded:true};
+s.cargo[0]=5;harbourGoalAction('goal-donate-1');
+if(strategicPort(1).supplies<85)throw new Error('Relief did not reinforce stores');
+s.day=war.threat.due;advanceNationalCampaign();
+strategicPort(1).control==='liberated'&&war.threat===null&&strategicPort(1).supplies>=85;
 `);
