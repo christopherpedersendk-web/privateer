@@ -38,7 +38,11 @@ function createHarbourCampaignRules(){
    case 7:return n>=2;
   }
  }
- function status(s,p){return enabled(s)&&ports.includes(p)?{ready:ready(s,p),description:descriptions[p]}:null;}
+ function status(s,p){
+  if(!enabled(s)||!ports.includes(p))return null;
+  const local=ready(s,p),port=s.warMap.ports[p];
+  return {ready:local,description:descriptions[p],stage:port.control==='liberated'?'recovered':local?'readiness-and-final-operation':'local-objectives'};
+ }
  return Object.freeze({enabled,firstFree,access,ready,status,descriptions});
 }
 const HarbourCampaignRules=createHarbourCampaignRules();
