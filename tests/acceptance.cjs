@@ -570,3 +570,158 @@ Object.assign(c,{x:site.x,y:site.y});depotRepairJourney(c,.05);
 var saved=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
 ok&&saved.traffic.find(t=>t.id===c.id).repairDocked===true;
 `);
+
+scenario('S1 world director: batch days equal individual days and cannot repeat same day',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();s.rng=12345;
+var start=JSON.stringify(s);advance(9);
+var snapshot=JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+var repeat=runWorldDay()===false;
+s=GameSave.hydrate(JSON.parse(start),initial);
+for(var i=0;i<9;i++)advance(1);
+var actual=JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+if(!repeat)throw new Error('World director processed the same day twice');
+if(snapshot!==actual){
+ const expected=JSON.parse(snapshot),observed=JSON.parse(actual);
+ const differences=Object.keys(expected).filter(key=>JSON.stringify(expected[key])!==JSON.stringify(observed[key]));
+ throw new Error('World director divergence: '+differences.map(key=>key+' expected='+JSON.stringify(expected[key])+' actual='+JSON.stringify(observed[key])).join('; '));
+}
+if(GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial).worldDayProcessed!==s.day)throw new Error('World day marker lost on hydration');
+true;
+`);
+scenario('S3 reconstruction: liberated harbour contributions are bounded, persistent and unlock real service benefit once',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.p=2;s.cash=300;s.cargo[1]=8;
+reconstructionAction('rebuild-gold');var ok=s.cash===300;
+strategicPort(2).control='liberated';var before=portMod(2).repairRate;
+reconstructionAction('rebuild-gold');reconstructionAction('rebuild-gold');reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ok=ok&&s.cash===150&&s.cargo[1]===2&&reconstructionComplete(2)&&portMod(2).repairRate<before;
+reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ok&&s.cash===150&&s.cargo[1]===2&&reconstructionComplete(2)&&portMod(2).repairRate<before;
+`);
+
+scenario('S1 stability: ninety elapsed days, daily equivalence and persisted day marker',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();s.rng=12345;
+var start=JSON.stringify(s);
+var capture=()=>JSON.stringify({day:s.day,stock:s.stock,rng:s.rng,world:s.livingWorld,war:s.warMap,opening:s.openingOperations,maritime:s.maritimeBook});
+advance(90);var expected=capture();
+if(s.day!==91||runWorldDay()!==false||capture()!==expected)throw new Error('Invalid elapsed day or repeated mutation');
+if(!s.stock.every(row=>row.every(n=>Number.isSafeInteger(n)&&n>=0)))throw new Error('Invalid market stock');
+s=GameSave.hydrate(JSON.parse(start),initial);
+for(let i=0;i<90;i++)advance(1);
+if(capture()!==expected)throw new Error('Ninety-day batch divergence');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+if(s.worldDayProcessed!==91||runWorldDay()!==false)throw new Error('Reload lost daily processing marker');
+true;
+`);
+
+scenario('S3 all six reconstruction projects: exact costs, partial funding, reload and no duplicate contributions',`
+for(const [id,q] of Object.entries(reconstructionProjects)){
+ s=fresh({modular:true});initialiseCampaign();migrateProgression();s.p=Number(id);s.cash=q.gold+100;s.cargo[q.good]=q.quantity+2;
+ const cash=s.cash,cargo=s.cargo[q.good];
+ reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ if(s.cash!==cash||s.cargo[q.good]!==cargo)throw new Error('Locked project '+id);
+ strategicPort(s.p).control='liberated';
+ reconstructionAction('rebuild-gold');
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ for(let i=0;i<10;i++)reconstructionAction('rebuild-gold');
+ reconstructionAction('rebuild-goods');
+ if(!reconstructionComplete(s.p)||s.cash!==100||s.cargo[q.good]!==2)throw new Error('Incorrect project cost '+id);
+ s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+ reconstructionAction('rebuild-gold');reconstructionAction('rebuild-goods');
+ if(!reconstructionComplete(s.p)||s.cash!==100||s.cargo[q.good]!==2)throw new Error('Duplicate or lost project '+id);
+}
+true;
+`);
+
+scenario('S4 funded raid: finite depot mobilisation, persistence, contested control and recovery eligibility',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+strategicPort(1).control='liberated';strategicPort(2).control='liberated';
+strategicPort(1).support=40;strategicPort(2).support=100;
+strategicPort(1).supplies=60;strategicPort(1).reconstruction={gold:100,goods:5,completed:true};
+var depot=coastalSiteBook()['northern-anchorage'],war=regionalStrategy();
+depot.food=3;depot.canvas=2;war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+advanceNationalCampaign();
+if(war.threat||depot.food!==3||depot.canvas!==2)throw new Error('Unfunded raid');
+depot.food=4;war.nextThreat=s.day;advanceNationalCampaign();
+if(war.threat?.port!==1||!war.threat.funded||war.threat.due!==s.day+4||depot.food!==0||depot.canvas!==0)throw new Error('Raid mobilisation');
+advanceNationalCampaign();
+if(depot.food!==0||depot.canvas!==0)throw new Error('Duplicate mobilisation');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();
+if(!war.threat?.funded)throw new Error('Lost funded raid');
+while(war.threat&&s.day<war.threat.due){s.day++;advanceNationalCampaign();}
+if(strategicPort(1).control!=='contested'||!strategicPort(1).everLiberated||war.threat||reconstructionComplete(1))throw new Error('Contested harbour');
+strategicPort(2).control='contested';strategicPort(2).everLiberated=true;
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+if(!hasRegionalOperations()||!covertApproachAvailable(1)||!HarbourCampaignRules.ready(s,1)||!strategicPort(1).reconstruction?.completed)throw new Error('Recovery deadlock or lost investment');
+var eventsBefore=s.events.filter(e=>e.id==='first-harbour-liberated'||e.id==='harbour-liberated-1').length;
+Object.assign(strategicPort(1),{supplies:90,resistance:90,support:90,presence:0});
+s.cargo[0]=4;s.voyage={...at(DENMARK.ports[1]),angle:0,route:[],dest:1};enterHarbour(1);
+if(!s.smuggle?.mission?.liberation)throw new Error('Recovery landing unavailable');
+endSmuggleRun('Reached cove',true);
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+reconstructionComplete(1)&&s.events.filter(e=>e.id==='first-harbour-liberated'||e.id==='harbour-liberated-1').length===eventsBefore;
+`);
+
+scenario('S4 local relief: high supply stores prevent contested control without a defence vessel',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+s.p=1;Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:65,presence:0});
+var war=regionalStrategy();war.nextPatrol=999;war.nextSupport=999;war.threat={port:1,due:s.day+4,funded:true};
+s.cargo[0]=5;harbourGoalAction('goal-donate-1');
+if(strategicPort(1).supplies<85)throw new Error('Relief did not reinforce stores');
+s.day=war.threat.due;advanceNationalCampaign();
+strategicPort(1).control==='liberated'&&war.threat===null&&strategicPort(1).supplies>=85;
+`);
+
+scenario('S4 raid interception: one physical contact persists, victory cancels only its own raid',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:60});
+Object.assign(strategicPort(2),{control:'liberated',support:100,supplies:60});
+var war=regionalStrategy();war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+var depot=coastalSiteBook()['northern-anchorage'];depot.food=4;depot.canvas=2;
+advanceNationalCampaign();
+var id=war.threat?.shipId,due=war.threat?.due;
+var raid=s.traffic.find(c=>c.id===id);
+if(!raid||raid.to!==1||campaignPatrolUnavailable(raid)||raid.assignment.role!=='raid')throw new Error('Raid ship missing');
+advanceNationalCampaign();
+if(s.traffic.filter(c=>c.id===id).length!==1)throw new Error('Duplicate raid');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();raid=s.traffic.find(c=>c.id===id);
+if(!raid||raid.name!=='British raiding warship'||war.threat?.shipId!==id)throw new Error('Raid identity lost');
+if(stopRaidByBattle({id:id+1,h:0})||stopRaidByBattle({id,h:50}))throw new Error('Incorrect cancellation');
+dest=1;travel(false);engage(raid);s.fight.h=0;finish('Raid intercepted');
+if(war.threat||s.traffic.some(c=>c.id===id))throw new Error('Raid survived victory');
+s.day=due;advanceNationalCampaign();
+strategicPort(1).control==='liberated'&&strategicPort(1).supplies===60;
+`);
+
+scenario('S4 raid identity never exempts ordinary or unidentified contacts',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var ordinary={kind:'British warship',home:2};
+var convoy={kind:'British merchant',home:2};
+strategicPort(2).control='liberated';
+regionalStrategy().convoyLosses[2]=2;
+if(raidContact(ordinary)||raidContact(convoy)||raidContact({id:0})||!campaignPatrolUnavailable(ordinary)||!campaignPatrolUnavailable(convoy))throw new Error('Normal patrol restrictions bypassed');
+regionalStrategy().threat={port:1,due:s.day+4,funded:true,shipId:0};
+raidContact({id:0})&&!raidContact({id:1})&&!raidContact(ordinary)&&campaignPatrolUnavailable(convoy);
+`);
+
+scenario('S4 raid arrival: rigging damage delays physical landfall across save and reload',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:60});
+Object.assign(strategicPort(2),{control:'liberated',support:100,supplies:60});
+var war=regionalStrategy();war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+var depot=coastalSiteBook()['northern-anchorage'];depot.food=4;depot.canvas=2;
+advanceNationalCampaign();
+var id=war.threat.shipId,due=war.threat.due,ship=s.traffic.find(c=>c.id===id);
+ship.condition=enemyCondition({rigging:50},ship.kind);
+advance(4);
+if(!war.threat||s.day!==due||strategicPort(1).control!=='liberated')throw new Error('Raid attacked before physical arrival');
+var position=JSON.stringify(s.traffic.find(c=>c.id===id));
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();
+ship=s.traffic.find(c=>c.id===id);
+if(!ship||ship.condition.rigging!==50||!war.threat)throw new Error('Raid delay lost on reload');
+advance(3);
+if(!war.threat||strategicPort(1).control!=='liberated')throw new Error('Damaged raid arrived too early');
+advance(1);
+!war.threat&&strategicPort(1).control==='contested'&&!s.traffic.some(c=>c.id===id);
+`);

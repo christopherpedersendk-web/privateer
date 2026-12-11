@@ -56,7 +56,7 @@ const GameSave = (() => {
     if(!Array.isArray(raw))return undefined;
     const contacts=[],ids=new Set();
     const kinds=['British merchant','Neutral merchant','British warship','British privateer'];
-    for(const entry of raw.slice(0,12)){
+    for(const entry of raw.slice(0,13)){
       if(!entry||!Number.isSafeInteger(entry.id)||entry.id<0||entry.id>=serial||ids.has(entry.id)||
         !kinds.includes(entry.kind)||!Number.isInteger(entry.from)||!Number.isInteger(entry.to)||
         entry.from===entry.to||!Array.isArray(DENMARK.lanes[entry.from]?.[entry.to])||!point(entry))continue;
@@ -223,8 +223,13 @@ const GameSave = (() => {
     EquipmentRules.hydrate(value,raw);
     if(value.fight){const pending=EquipmentRules.pending(value,value.fight);if(pending)value.fight.pendingTreasure=pending;else delete value.fight.pendingTreasure;}
     OpeningRules.validateAssignments(value);
+    value.worldDayProcessed=Number.isSafeInteger(raw.worldDayProcessed)?Math.max(1,Math.min(value.day,raw.worldDayProcessed)):value.day;
     value.warMap=value.brig?hydrateWarMap(raw.warMap):null;
-    if(value.warMap)value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
+    if(value.warMap){
+      value.warMap.strategy=hydrateRegionalStrategy(raw.warMap?.strategy,value.day);
+      const raid=value.traffic?.find(c=>raidContact(c,value)&&c.kind==='British warship'&&c.to===value.warMap.strategy.threat.port);
+      if(raid)configureRaidContact(raid);
+    }
     value.livingWorld=value.warMap&&value.openingOperations?LivingWorldRules.hydrate(raw.livingWorld):null;
     LivingWorldRules.validateAssignments(value);
     // Existing saves keep their original liberation contract; no retroactive prerequisite.

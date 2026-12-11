@@ -161,7 +161,7 @@ function harbourHomePanel(){
     '<button class="harbour-service" data-tab="'+target+'"><img src="assets/'+asset+'" alt="" loading="lazy"><span class="harbour-service-copy"><strong>'+title+tabBadge(target)+'</strong><small>'+description+'</small></span></button>').join('');
   return '<section class="harbour-home" aria-label="Harbour overview"><div class="harbour-hero"><img src="assets/harbor-'+s.p+'.webp" alt=""><div><h2>'+commandText(ports[s.p])+'</h2><p>'+commandText(portInfo[s.p].faction)+'</p></div></div>'+
     (!ordinaryHarbourAccess(s.p)?'<p class="harbour-closed">Ordinary services are closed. Inspect the chart for authorised operations or sail to a friendly harbour.</p>':'')+
-    regionalRumourPanel()+citizenReliefPanel()+'<div class="harbour-services">'+cards+'</div></section>';
+    regionalRumourPanel()+citizenReliefPanel()+reconstructionPanel()+'<div class="harbour-services">'+cards+'</div></section>';
 }
 function helmHelp(){return '<h2>Helm and gunnery</h2><p>Left and right steer. Up/W raises sails, down/S lowers them. Tap water to set a waypoint. Drag the chart to pan, then use Follow to centre your brig. Space fires, B braces, E boards, 1–4 or C selects ammo, R toggles half rations at sea, N skips shanty, M mutes, P pauses.</p><p>Round shot damages hull and guns. Chain shot slows sails. Grapeshot weakens crew at close range. Match speed before boarding. Open a gap of 650 yards for three seconds to disengage. The enemy can also retreat.</p><p>At sea, H hails the nearest neutral merchant, I intercepts the nearest eligible vessel, and D approaches a nearby harbour or starts its blockade run. Navigate between the breakwaters and berth at half sail or less. Trade, recruit and repair after docking. Deliver captured prizes to Copenhagen for settlement.</p><p>World days advance per 85 chart distance sailed or a day of dock work. Combat, harbour manoeuvres, ledgers and pause freeze the world calendar. Music begins after a tap when enabled.</p>';}
 function updateCommandSettings(){
@@ -198,20 +198,31 @@ if(tab==='Crown'&&s.rank>=3){
   content+='<div class="event-strip"><img src="assets/banner-victory.webp" alt="Order of the Dannebrog" loading="lazy"><div><strong>Order of the Dannebrog · Voyage Summary</strong><span>Day '+s.day+' · Purse '+s.cash+' rdl. · Royal Service '+(s.service||0)+' · Crew '+s.crew+' · Officers '+officersCount+' · Prizes '+prizesCount+'</span></div></div>';
 }
 el('panel').innerHTML=(f?'<p>Port services resume when you dock.</p>':'')+content;for(const id of openDetails){const d=el(id);if(d)d.open=true;}if(focusKey&&focusRegion&&typeof document.querySelectorAll==='function'&&document.activeElement!==focused){const buttons=[...el(focusRegion).querySelectorAll('button')];const next=buttons.find(b=>b.dataset[focusKind]===focusKey&&!b.disabled&&!b.hidden&&b.getClientRects().length);const fallback=focusRegion==='objectiveTracker'?el(focusRegion).querySelector('[data-objective-heading]'):focusRegion==='panel'&&focusKey==='repairAll'?el(focusRegion).querySelector('.ship-maintenance h2'):null;(next??fallback)?.focus({preventScroll:true});}}
+// S1: all elapsed days pass through one canonical director. Immediate mission
+// settlement remains separate from daily scheduling.
 function advance(n){
-  s.day+=n;
-  s.stock.forEach((row,port)=>{
-    const boost=restoredHarbour(port)?.stock;
-    row.forEach((stock,good)=>{
-      const target=initial[port][good]+(boost?.[good]??0);
-      row[good]+=Math.sign(target-stock)*Math.min(n,Math.abs(target-stock));
-    });
-  });
-  advanceOpeningOperations();
-  advanceLivingWorld();
-  advanceMaritimeReports();
-  if(s.escortTarget&&!EscortRules.assignment(s,s.escortTarget))s.escortTarget=null;
-  advanceNationalCampaign();
+ if(!Number.isSafeInteger(n)||n<=0)return;
+ for(let i=0;i<n;i++){
+  s.day++;
+  runWorldDay();
+ }
+}
+function runWorldDay(){
+ if(s.worldDayProcessed===s.day)return false;
+ s.worldDayProcessed=s.day;
+ s.stock.forEach((row,port)=>{
+   const boost=restoredHarbour(port)?.stock;
+   row.forEach((stock,good)=>{
+     const target=initial[port][good]+(boost?.[good]??0);
+     row[good]+=Math.sign(target-stock)*Math.min(1,Math.abs(target-stock));
+   });
+ });
+ advanceOpeningOperations();
+ advanceLivingWorld();
+ advanceMaritimeReports();
+ if(s.escortTarget&&!EscortRules.assignment(s,s.escortTarget))s.escortTarget=null;
+ advanceNationalCampaign();
+ return true;
 }
 document.addEventListener('input',event=>{
   const match=/^tradeQty([0-3])$/.exec(event.target.id||'');

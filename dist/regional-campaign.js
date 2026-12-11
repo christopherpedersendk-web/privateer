@@ -44,7 +44,7 @@ function hydrateRegionalStrategy(raw,day){
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
   return {rumours:hydrateRegionalRumours(raw?.rumours,day),alerts:Object.fromEntries(Object.keys(harbourProfiles).map(id=>[id,Math.min(3,control(raw?.alerts?.[id]))])),convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
-    nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due)}:null};
+    nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due),...(threat.funded===true?{funded:true}:{}),...(threat.commission===true?{commission:true}:{}),...(threat.relief===true?{relief:true}:{}),...(Number.isSafeInteger(threat.shipId)&&threat.shipId>=0?{shipId:threat.shipId}:{})}:null};
 }
 // Reports are derived from actual recorded changes, not live enemy locations.
 // A one-day transmission delay and finite lifetime keep rumours imperfect.
@@ -78,7 +78,49 @@ function campaignPatrolHome(kind,from,to){
   if(kind==='Neutral merchant')return null;
   return Object.hasOwn(harbourProfiles,from)?from:Object.hasOwn(harbourProfiles,to)?to:null;
 }
+function raidContact(contact,state=s){const id=state.warMap?.strategy?.threat?.shipId;return Number.isSafeInteger(id)&&id>=0&&contact?.id===id;}
+function configureRaidContact(contact){contact.name='British raiding warship';contact.home=null;contact.assignment={role:'raid',origin:contact.from,destination:contact.to};return contact;}
+function deployRaidContact(threat){
+ if(!threat.funded||Number.isSafeInteger(threat.shipId))return;
+ populateTraffic();
+ const from=[6,7,4,5,2,1].find(id=>id!==threat.port&&strategicPort(id).control!=='liberated')??8;
+ const contact=configureRaidContact(makeTraffic(s.serial++,from,threat.port,'British warship'));
+ threat.shipId=contact.id;s.traffic.push(contact);
+}
+// Advance the raid on the canonical daily clock, even while the player is docked.
+function advanceRaidJourney(threat){
+ const ship=(s.traffic||[]).find(c=>raidContact(c));
+ if(!ship)return false;
+ const points=ship.points;
+ const length=points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0);
+ let budget=(length/4+0.001)*Math.max(.15,(ship.condition?.rigging??100)/100);
+ while(budget>0&&ship.index<points.length){
+   const p=points[ship.index],dx=p.x-ship.x,dy=p.y-ship.y,d=Math.hypot(dx,dy);
+   if(d>0)ship.angle=Math.atan2(dy,dx);
+   if(d>budget){ship.x+=dx*budget/d;ship.y+=dy*budget/d;return false;}
+   ship.x=p.x;ship.y=p.y;budget-=d;
+   if(ship.index===points.length-1)return true;
+   ship.index++;
+ }
+ return false;
+}
+function settleDefenceCommission(threat,method){
+ if(!threat?.commission||!Number.isSafeInteger(threat.shipId)||!['interception','relief'].includes(method))return 0;
+ if(!eventOnce('defence-commission-'+threat.shipId,'Harbour defence commission completed',0))return 0;
+ const reward=40;s.cash+=reward;
+ logTransaction('DefenceCommission',{port:threat.port,total:reward});
+ record('Defence commission completed at '+ports[threat.port]+' · '+reward+' rdl.');
+ return reward;
+}
+function stopRaidByBattle(fight){
+ const war=s.warMap?.strategy;
+ if(!war?.threat||war.threat.shipId!==fight.id||!(fight.surrender||fight.h<=0))return false;
+ record('British raid on '+ports[war.threat.port]+' thwarted at sea.');
+ const reward=settleDefenceCommission(war.threat,'interception');if(reward)fight.defenceReward=reward;
+ war.threat=null;war.nextThreat=s.day+18;return true;
+}
 function campaignPatrolUnavailable(contact){
+  if(raidContact(contact))return false;
   if(!coastalPatrolReady(contact))return true;
   if(!s.warMap||contact.home===null||contact.home===undefined)return false;
   if(contact.shippingPatrol&&contact.kind==='British privateer'&&aarhusPatrolPressure()<=.5)return true;
@@ -147,11 +189,18 @@ function advanceNationalCampaign(){
       }
     }
   }
-  if(war.threat&&s.day>=war.threat.due){
+  const raidArrived=war.threat&&Number.isSafeInteger(war.threat.shipId)?advanceRaidJourney(war.threat):true;
+  if(war.threat&&s.day>=war.threat.due&&raidArrived){
     const target=strategicPort(war.threat.port);
-    const defended=target.support>=65||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
+    const defended=target.control!=='liberated'||target.support>=65||(war.threat.funded&&target.supplies>=85)||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
+    const contested=!defended&&war.threat.funded===true&&s.harbourCampaignVersion===2;
     if(!defended){
       target.supplies=Math.max(0,target.supplies-12);
+      if(contested){
+        target.everLiberated=true;
+        target.control='contested';
+        target.presence=Math.min(100,harbourProfiles[war.threat.port].presence+12);
+      }
       if(s.harbourCampaignVersion===2&&!s.blockades[war.threat.port]&&Object.keys(s.blockades).length<2){
         s.blockades[war.threat.port]={kind:'shortage',good:recoveryCargo(war.threat.port),untilDay:s.day+7};
         record('The raid created an emergency shortage at '+ports[war.threat.port]+'. Local relief reports can resolve it.');
@@ -159,7 +208,11 @@ function advanceNationalCampaign(){
     }
     target.observed=s.day;
     record(defended?'Danish forces repelled the raid on '+ports[war.threat.port]+'.':
+      contested?'British forces contested '+ports[war.threat.port]+'. Restore readiness and complete another covert landing; previous investments remain.':
       'A British raid damaged supply stores at '+ports[war.threat.port]+'. Danish pilots kept the harbour open.');
+    const reward=defended&&target.control==='liberated'&&war.threat.relief&&(target.support>=65||(war.threat.funded&&target.supplies>=85))?settleDefenceCommission(war.threat,'relief'):0;
+    setCommandReport('Harbour defence outcome',defended?'The raid was repelled.':contested?'Harbour control is contested.':'Supply stores were damaged.',[['Harbour',ports[war.threat.port]],['Control',target.control],['Supplies',target.supplies+'/100'],...(reward?[['Commission payment',reward+' rdl.']]:[])]);
+    if(Number.isSafeInteger(war.threat.shipId))s.traffic=(s.traffic||[]).filter(c=>c.id!==war.threat.shipId);
     war.threat=null;
     war.nextThreat=s.day+18;
   }
@@ -167,8 +220,16 @@ function advanceNationalCampaign(){
     const recovered=nationalRecovery().recovered;
     if(recovered.length>=2&&recovered.length<Object.keys(harbourProfiles).length){
       const target=s.openingOperations?[...recovered].sort((a,b)=>rivalPressure(b)-rivalPressure(a)||strategicPort(a).support-strategicPort(b).support||b-a)[0]:recovered.at(-1);
-      war.threat={port:target,due:s.day+4};regionalRumour('raid',target);
-      record('Lookouts report a British raid forming against '+ports[war.threat.port]+'.');
+      // Allocate existing depot stores once, at mobilisation, not at impact.
+      if(s.harbourCampaignVersion===2){
+        const depot=coastalSiteBook()['northern-anchorage'];
+        if(!depot||depot.food<4||depot.canvas<2){war.nextThreat=s.day+6;regionalRumour('shortage',target);return;}
+        depot.food-=4;depot.canvas-=2;
+      }
+      war.threat={port:target,due:s.day+4,...(s.harbourCampaignVersion===2?{funded:true}:{})};deployRaidContact(war.threat);regionalRumour('raid',target);
+      const warning='Lookouts report a British raid forming against '+ports[war.threat.port]+'.';
+      record(warning);
+      setCommandReport('British counterattack warning',warning,[['Target',ports[target]],['Earliest arrival','Day '+war.threat.due],['Defence','65 local support, available defence vessel'+(war.threat.funded?', 85 supplies or intercept the raider':'')]]);
     }
   }
 }
@@ -191,8 +252,8 @@ function campaignConclusion(){
     (rivals.length?'<p>Known British commanders: '+rivals.join(' · ')+'.</p>':'')+
     (depleted.length?'<p>British convoy shortages: '+depleted.join(' · ')+'.</p>':'')+
     (strategy.fleetRoute&&result.ships?'<p>Danish support passage reported toward '+ports[strategy.fleetRoute.port]+'.</p>':'')+
-    (threat?'<p>British raid expected at '+ports[threat.port]+' on Day '+threat.due+
-      '. A regional defence ship or 65 local support can protect the stores.</p>':'')+
+    (threat?'<p>British raid earliest arrival at '+ports[threat.port]+' on Day '+threat.due+
+      '. A free regional defence ship, 65 local support'+(threat.funded?' or 85 local supplies can prevent contested control. Intercept the raiding warship at sea to cancel the raid.':' can protect the stores.')+'</p>':'')+
     (finished?'<p>Nation Reclaimed. The fleet convened at Aarhus, and your commission remains open for free sailing.</p>':
       issued?'<p>Carry the final Admiralty colours to the liberated naval yard at Aarhus.</p>':
       result.ready?'<p>The Crown is ready to recognise the recovered fleet. Accept the final colours in Copenhagen.</p>':
