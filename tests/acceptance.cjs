@@ -633,3 +633,27 @@ for(const [id,q] of Object.entries(reconstructionProjects)){
 }
 true;
 `);
+
+scenario('S4 funded raid: finite depot mobilisation, persistence, contested control and recovery eligibility',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+strategicPort(1).control='liberated';strategicPort(2).control='liberated';
+strategicPort(1).support=40;strategicPort(2).support=100;
+strategicPort(1).supplies=60;strategicPort(1).reconstruction={gold:100,goods:5,completed:true};
+var depot=coastalSiteBook()['northern-anchorage'],war=regionalStrategy();
+depot.food=3;depot.canvas=2;war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+advanceNationalCampaign();
+if(war.threat||depot.food!==3||depot.canvas!==2)throw new Error('Unfunded raid');
+depot.food=4;war.nextThreat=s.day;advanceNationalCampaign();
+if(war.threat?.port!==1||!war.threat.funded||war.threat.due!==s.day+4||depot.food!==0||depot.canvas!==0)throw new Error('Raid mobilisation');
+advanceNationalCampaign();
+if(depot.food!==0||depot.canvas!==0)throw new Error('Duplicate mobilisation');
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();
+if(!war.threat?.funded)throw new Error('Lost funded raid');
+s.day=war.threat.due;advanceNationalCampaign();
+if(strategicPort(1).control!=='contested'||!strategicPort(1).everLiberated||war.threat||reconstructionComplete(1))throw new Error('Contested harbour');
+strategicPort(2).control='contested';strategicPort(2).everLiberated=true;
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
+if(!hasRegionalOperations()||!covertApproachAvailable(1)||!HarbourCampaignRules.ready(s,1)||!strategicPort(1).reconstruction?.completed)throw new Error('Recovery deadlock or lost investment');
+strategicPort(1).control='liberated';
+reconstructionComplete(1);
+`);
