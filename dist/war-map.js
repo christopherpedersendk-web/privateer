@@ -140,6 +140,7 @@ function harbourDefencePanel(id,away){
  return '<section aria-label="Harbour defence"><h3>Incoming British raid · '+ports[id]+'</h3><p>Earliest arrival: Day '+threat.due+' · '+(safe?'Defence ready':'Defence needed')+'</p>'+
  '<p>Local support '+p.support+'/65 · '+(threat.funded?'Supplies '+p.supplies+'/85 · ':'')+(fleet?'Defence vessel available':'No available defence vessel')+'.</p>'+
  (threat.funded?'<p>Intercept the raiding warship or deliver '+Math.ceil(supplyNeed/4)+' grain crates to civilian stores. Timber donations increase local support.</p>':'')+
+ (threat.funded&&Number.isSafeInteger(threat.shipId)?'<p>Defence commission: '+(threat.commission?'Accepted':'40 rdl. for a successful interception or effective relief')+'</p>'+act('goal-commission-'+id,'Accept defence commission',away||threat.commission===true):'')+
  act('goal-defend-'+id,'Plot relief passage',away||s.p===id,'btn-primary')+
  (s.p===id&&!away?citizenReliefPanel():'')+'</section>';
 }
@@ -190,6 +191,9 @@ function voluntaryHarbourDonation(id,good,field,receipt=false){
  const before=p[field],count=Math.min(6,s.cargo[good]||0,Math.max(0,Math.ceil((100-before)/4)));
  if(!Number.isFinite(count)||count<=0)return false;
  s.cargo[good]-=count;p[field]=Math.min(100,before+count*4);p.observed=s.day;
+ const threat=s.warMap?.strategy?.threat;
+ const threshold=field==='supplies'?85:65;
+ if(threat?.commission&&threat.port===id&&before<threshold&&p[field]>=threshold)threat.relief=true;
  logTransaction('HarbourDonation',{port:id,good,quantity:count,total:0});
  const msg='Donated '+count+' '+goods[good].toLowerCase()+' crates at '+ports[id]+'.';
  record(msg+' · '+field+' '+before+' → '+p[field]+' · no payment.');
@@ -202,7 +206,7 @@ function harbourGoalAction(a){
  if(relief){const good=Number(relief[1]);voluntaryHarbourDonation(s.p,good,good===0?'supplies':'support',true);return true;}
   if(a==='goal-courier'){if(!s.voyage&&!s.fight&&!s.smuggle&&!s.harbour){acceptHelsingorDispatch();s.trackedHarbour=1;dest=1;expeditionBook().destination=1;}return true;}
   if(a==='goal-reports')return livingWorldAction('living-reports');
-  const match=/^goal-(track|plan|donate|defend)-(\d+)$/.exec(a);
+  const match=/^goal-(track|plan|donate|defend|commission)-(\d+)$/.exec(a);
   const open=/^goal-opening-(storm|gold)$/.exec(a);if(open)return openingAction('opening-'+open[1]);
   const local=/^goal-(local|report)-(\d+)$/.exec(a);if(local)return livingWorldAction('living-'+(local[1]==='local'?'accept':'request')+'-'+local[2]);
   if(a==='goal-market'){tab='Market';return true;}
@@ -212,6 +216,7 @@ function harbourGoalAction(a){
   const id=Number(match[2]);if(!s.warMap||!Object.hasOwn(harbourProfiles,id))return true;
   if(match[1]==='track'){s.trackedHarbour=id;return true;}
   if(s.voyage||s.fight||s.smuggle||s.harbour)return true;
+  if(match[1]==='commission'){const threat=s.warMap.strategy?.threat;if(threat?.funded&&Number.isSafeInteger(threat.shipId)&&threat.port===id&&strategicPort(id)?.control==='liberated')threat.commission=true;return true;}
   if(match[1]==='defend'){if(id===s.p||strategicPort(id)?.control!=='liberated'||s.warMap.strategy?.threat?.port!==id)return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
   if(match[1]==='plan'){if(id===s.p||!covertApproachAvailable(id))return true;s.trackedHarbour=id;dest=id;expeditionBook().destination=id;tab='Chart';return true;}
   voluntaryHarbourDonation(id,recoveryCargo(id),'supplies');return true;
