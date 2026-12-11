@@ -474,8 +474,8 @@ test('a warned counteroffensive resolves once after reload and a fleet defender 
       advance(3);
       const grace=strategicPort(2).supplies===60;
       advance(1);advanceNationalCampaign();
-      announced&&grace&&regionalStrategy().threat===null&&strategicPort(2).control==='liberated'&&
-        strategicPort(2).supplies===${defended?60:48}
+      announced&&grace&&regionalStrategy().threat===null&&strategicPort(2).control===${JSON.stringify(defended?'liberated':'contested')}&&
+        strategicPort(2).everLiberated===true&&strategicPort(2).supplies===${defended?60:48}
     `),true);
   }
 });
