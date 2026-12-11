@@ -44,7 +44,7 @@ function hydrateRegionalStrategy(raw,day){
     Number.isSafeInteger(fleetRoute.depart)&&fleetRoute.depart>0&&fleetRoute.depart<=day;
   return {rumours:hydrateRegionalRumours(raw?.rumours,day),alerts:Object.fromEntries(Object.keys(harbourProfiles).map(id=>[id,Math.min(3,control(raw?.alerts?.[id]))])),convoyLosses:Object.fromEntries(convoyLosses),rivals:Object.fromEntries(rivals),rivalRecords,fleetRoute:validRoute?{port:+fleetRoute.port,depart:fleetRoute.depart}:null,navalDefeats:control(raw?.navalDefeats),losses:Object.fromEntries(losses),nextPatrol:control(raw?.nextPatrol)||day+regionalPatrolInterval,
     nextSupport:control(raw?.nextSupport)||day+fleetSupportInterval,
-    nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due),...(threat.funded===true?{funded:true}:{}),...(Number.isSafeInteger(threat.shipId)&&threat.shipId>=0?{shipId:threat.shipId}:{})}:null};
+    nextThreat:control(raw?.nextThreat)||day+18,threat:validThreat?{port:+threat.port,due:control(threat.due),...(threat.funded===true?{funded:true}:{}),...(threat.commission===true?{commission:true}:{}),...(threat.relief===true?{relief:true}:{}),...(Number.isSafeInteger(threat.shipId)&&threat.shipId>=0?{shipId:threat.shipId}:{})}:null};
 }
 // Reports are derived from actual recorded changes, not live enemy locations.
 // A one-day transmission delay and finite lifetime keep rumours imperfect.
@@ -104,10 +104,19 @@ function advanceRaidJourney(threat){
  }
  return false;
 }
+function settleDefenceCommission(threat,method){
+ if(!threat?.commission||!Number.isSafeInteger(threat.shipId)||!['interception','relief'].includes(method))return 0;
+ if(!eventOnce('defence-commission-'+threat.shipId,'Harbour defence commission completed',0))return 0;
+ const reward=40;s.cash+=reward;
+ logTransaction('DefenceCommission',{port:threat.port,total:reward});
+ record('Defence commission completed at '+ports[threat.port]+' · '+reward+' rdl.');
+ return reward;
+}
 function stopRaidByBattle(fight){
  const war=s.warMap?.strategy;
  if(!war?.threat||war.threat.shipId!==fight.id||!(fight.surrender||fight.h<=0))return false;
  record('British raid on '+ports[war.threat.port]+' thwarted at sea.');
+ const reward=settleDefenceCommission(war.threat,'interception');if(reward)fight.defenceReward=reward;
  war.threat=null;war.nextThreat=s.day+18;return true;
 }
 function campaignPatrolUnavailable(contact){
@@ -201,7 +210,8 @@ function advanceNationalCampaign(){
     record(defended?'Danish forces repelled the raid on '+ports[war.threat.port]+'.':
       contested?'British forces contested '+ports[war.threat.port]+'. Restore readiness and complete another covert landing; previous investments remain.':
       'A British raid damaged supply stores at '+ports[war.threat.port]+'. Danish pilots kept the harbour open.');
-    setCommandReport('Harbour defence outcome',defended?'The raid was repelled.':contested?'Harbour control is contested.':'Supply stores were damaged.',[['Harbour',ports[war.threat.port]],['Control',target.control],['Supplies',target.supplies+'/100']]);
+    const reward=defended&&target.control==='liberated'&&war.threat.relief&&(target.support>=65||(war.threat.funded&&target.supplies>=85))?settleDefenceCommission(war.threat,'relief'):0;
+    setCommandReport('Harbour defence outcome',defended?'The raid was repelled.':contested?'Harbour control is contested.':'Supply stores were damaged.',[['Harbour',ports[war.threat.port]],['Control',target.control],['Supplies',target.supplies+'/100'],...(reward?[['Commission payment',reward+' rdl.']]:[])]);
     if(Number.isSafeInteger(war.threat.shipId))s.traffic=(s.traffic||[]).filter(c=>c.id!==war.threat.shipId);
     war.threat=null;
     war.nextThreat=s.day+18;
