@@ -87,6 +87,23 @@ function deployRaidContact(threat){
  const contact=configureRaidContact(makeTraffic(s.serial++,from,threat.port,'British warship'));
  threat.shipId=contact.id;s.traffic.push(contact);
 }
+// Advance the raid on the canonical daily clock, even while the player is docked.
+function advanceRaidJourney(threat){
+ const ship=(s.traffic||[]).find(c=>raidContact(c));
+ if(!ship)return false;
+ const points=ship.points;
+ const length=points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0);
+ let budget=(length/4+0.001)*Math.max(.15,(ship.condition?.rigging??100)/100);
+ while(budget>0&&ship.index<points.length){
+   const p=points[ship.index],dx=p.x-ship.x,dy=p.y-ship.y,d=Math.hypot(dx,dy);
+   if(d>0)ship.angle=Math.atan2(dy,dx);
+   if(d>budget){ship.x+=dx*budget/d;ship.y+=dy*budget/d;return false;}
+   ship.x=p.x;ship.y=p.y;budget-=d;
+   if(ship.index===points.length-1)return true;
+   ship.index++;
+ }
+ return false;
+}
 function stopRaidByBattle(fight){
  const war=s.warMap?.strategy;
  if(!war?.threat||war.threat.shipId!==fight.id||!(fight.surrender||fight.h<=0))return false;
@@ -163,7 +180,8 @@ function advanceNationalCampaign(){
       }
     }
   }
-  if(war.threat&&s.day>=war.threat.due){
+  const raidArrived=war.threat&&Number.isSafeInteger(war.threat.shipId)?advanceRaidJourney(war.threat):true;
+  if(war.threat&&s.day>=war.threat.due&&raidArrived){
     const target=strategicPort(war.threat.port);
     const defended=target.control!=='liberated'||target.support>=65||(war.threat.funded&&target.supplies>=85)||regionalFleet().some(p=>p.disposition==='defence'&&!OpeningRules.vesselBusy(s.openingOperations,p.id)&&!LivingWorldRules.busy(s.livingWorld,p.id));
     const contested=!defended&&war.threat.funded===true&&s.harbourCampaignVersion===2;
@@ -221,7 +239,7 @@ function campaignConclusion(){
     (rivals.length?'<p>Known British commanders: '+rivals.join(' · ')+'.</p>':'')+
     (depleted.length?'<p>British convoy shortages: '+depleted.join(' · ')+'.</p>':'')+
     (strategy.fleetRoute&&result.ships?'<p>Danish support passage reported toward '+ports[strategy.fleetRoute.port]+'.</p>':'')+
-    (threat?'<p>British raid expected at '+ports[threat.port]+' on Day '+threat.due+
+    (threat?'<p>British raid earliest arrival at '+ports[threat.port]+' on Day '+threat.due+
       '. A free regional defence ship, 65 local support'+(threat.funded?' or 85 local supplies can prevent contested control. Intercept the raiding warship at sea to cancel the raid.':' can protect the stores.')+'</p>':'')+
     (finished?'<p>Nation Reclaimed. The fleet convened at Aarhus, and your commission remains open for free sailing.</p>':
       issued?'<p>Carry the final Admiralty colours to the liberated naval yard at Aarhus.</p>':
