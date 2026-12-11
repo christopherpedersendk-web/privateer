@@ -118,7 +118,7 @@ function finish(msg,lost=false){let f=s.fight,c=s.traffic?.find(c=>c.id===f.id);
   const end=commandSnapshot(), start=f.commandStart;
   const prize=s.prizes.find(p=>p.id==='prize-'+f.id);
   setCommandReport('Engagement report',msg,[
-    ...(raidStopped?[['Harbour defence','British raid prevented']]:[]),...(f.surrender?victoryRewardRows(f):[]),...(f.salvageRows??[]),
+    ...(raidStopped?[['Harbour defence','British raid prevented']]:[]),...(f.defenceReward?[['Defence commission',f.defenceReward+' rdl.']]:[]),...(f.surrender?victoryRewardRows(f):[]),...(f.salvageRows??[]),
     ...(prize?[['Prize dispatched',prize.name+' → Copenhagen'],['Expected arrival','Day '+prize.due],['Loss risk',Math.round(prize.risk*100)+'% · payment not yet received']]:[]),
     ['Hull at end',Math.round(end.hull)+' points'],
     ['Rigging at end',Math.round(end.rigging)+'%'],
