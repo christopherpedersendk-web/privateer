@@ -649,7 +649,7 @@ advanceNationalCampaign();
 if(depot.food!==0||depot.canvas!==0)throw new Error('Duplicate mobilisation');
 s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();
 if(!war.threat?.funded)throw new Error('Lost funded raid');
-s.day=war.threat.due;advanceNationalCampaign();
+while(war.threat&&s.day<war.threat.due){s.day++;advanceNationalCampaign();}
 if(strategicPort(1).control!=='contested'||!strategicPort(1).everLiberated||war.threat||reconstructionComplete(1))throw new Error('Contested harbour');
 strategicPort(2).control='contested';strategicPort(2).everLiberated=true;
 s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);
@@ -703,4 +703,25 @@ regionalStrategy().convoyLosses[2]=2;
 if(raidContact(ordinary)||raidContact(convoy)||raidContact({id:0})||!campaignPatrolUnavailable(ordinary)||!campaignPatrolUnavailable(convoy))throw new Error('Normal patrol restrictions bypassed');
 regionalStrategy().threat={port:1,due:s.day+4,funded:true,shipId:0};
 raidContact({id:0})&&!raidContact({id:1})&&!raidContact(ordinary)&&campaignPatrolUnavailable(convoy);
+`);
+
+scenario('S4 raid arrival: rigging damage delays physical landfall across save and reload',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+Object.assign(strategicPort(1),{control:'liberated',support:40,supplies:60});
+Object.assign(strategicPort(2),{control:'liberated',support:100,supplies:60});
+var war=regionalStrategy();war.nextThreat=s.day;war.nextPatrol=999;war.nextSupport=999;
+var depot=coastalSiteBook()['northern-anchorage'];depot.food=4;depot.canvas=2;
+advanceNationalCampaign();
+var id=war.threat.shipId,due=war.threat.due,ship=s.traffic.find(c=>c.id===id);
+ship.condition=enemyCondition({rigging:50},ship.kind);
+advance(4);
+if(!war.threat||s.day!==due||strategicPort(1).control!=='liberated')throw new Error('Raid attacked before physical arrival');
+var position=JSON.stringify(s.traffic.find(c=>c.id===id));
+s=GameSave.hydrate(JSON.parse(JSON.stringify(s)),initial);war=regionalStrategy();
+ship=s.traffic.find(c=>c.id===id);
+if(!ship||ship.condition.rigging!==50||!war.threat)throw new Error('Raid delay lost on reload');
+advance(3);
+if(!war.threat||strategicPort(1).control!=='liberated')throw new Error('Damaged raid arrived too early');
+advance(1);
+!war.threat&&strategicPort(1).control==='contested'&&!s.traffic.some(c=>c.id===id);
 `);
