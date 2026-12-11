@@ -693,3 +693,14 @@ if(war.threat||s.traffic.some(c=>c.id===id))throw new Error('Raid survived victo
 s.day=due;advanceNationalCampaign();
 strategicPort(1).control==='liberated'&&strategicPort(1).supplies===60;
 `);
+
+scenario('S4 raid identity never exempts ordinary or unidentified contacts',`
+s=fresh({modular:true});initialiseCampaign();migrateProgression();
+var ordinary={kind:'British warship',home:2};
+var convoy={kind:'British merchant',home:2};
+strategicPort(2).control='liberated';
+regionalStrategy().convoyLosses[2]=2;
+if(raidContact(ordinary)||raidContact(convoy)||raidContact({id:0})||!campaignPatrolUnavailable(ordinary)||!campaignPatrolUnavailable(convoy))throw new Error('Normal patrol restrictions bypassed');
+regionalStrategy().threat={port:1,due:s.day+4,funded:true,shipId:0};
+raidContact({id:0})&&!raidContact({id:1})&&!raidContact(ordinary)&&campaignPatrolUnavailable(convoy);
+`);
