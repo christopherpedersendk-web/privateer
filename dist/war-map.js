@@ -84,6 +84,7 @@ function newWarMap(){
   const controls=['stronghold','blockaded','contested','neutral','blockaded','contested','military','blockaded','neutral','neutral'];
   return {
     version:1,
+    strategy:hydrateRegionalStrategy(null,1),
     ports:controls.map(control=>({
       control,
       presence:{blockaded:65,contested:40,military:90}[control]??0,
